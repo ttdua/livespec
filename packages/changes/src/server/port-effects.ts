@@ -2,9 +2,6 @@ import { err, type DomainError, type Result, type SessionId } from "@livespec/co
 import type { Change } from "../domain/change.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
 
-export const mainSessionOf = (change: Change): SessionId | undefined =>
-  change.state.stage === "started" ? change.state.mainSession : undefined;
-
 /** A port call that may reject: a throw becomes the failure `thrown`, so it stays post-commit. */
 export async function attempt<T>(
   call: () => Promise<Result<T, DomainError<string>>>,
@@ -33,12 +30,24 @@ export function logPortFailure(
   });
 }
 
-/** Closes the main session a change had before it closed; failures are logged. */
-export async function closeMainSession(deps: ChangesServiceDeps, before: Change): Promise<void> {
-  const session = mainSessionOf(before);
-  if (session === undefined) return;
+/** The session that holds the change's main role; a failed read is logged and answers none. */
+export async function currentSessionOf(
+  deps: ChangesServiceDeps,
+  change: Change,
+): Promise<SessionId | undefined> {
   try {
-    await deps.sessions.close(session);
+    return await deps.sessions.current(change.id);
+  } catch {
+    logPortFailure(deps, "MainSessions.current", change, "current-threw");
+    return undefined;
+  }
+}
+
+/** Closes the main sessions of a change that was started before it closed; failures are logged. */
+export async function closeMainSession(deps: ChangesServiceDeps, before: Change): Promise<void> {
+  if (before.state.stage !== "started") return;
+  try {
+    await deps.sessions.close(before.id);
   } catch {
     logPortFailure(deps, "MainSessions.close", before, "close-failed");
   }

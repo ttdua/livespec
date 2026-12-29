@@ -600,7 +600,7 @@ describe("Merge recorded", () => {
     const h = await setup();
     const a = await started(h, "a");
     const b = await create(h, "b", { dependsOn: [a.id] });
-    const session = a.state.stage === "started" ? a.state.mainSession : undefined;
+    const session = await h.service.mainSession(a.id);
     const merged = await merge(h, a.id, "abc");
     expect(merged.state).toMatchObject({
       stage: "closed",

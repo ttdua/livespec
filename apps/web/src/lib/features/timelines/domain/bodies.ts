@@ -18,7 +18,7 @@ export function changeBody(input: ChangeBodyInput): ChangeBody {
   const status = input.changes.find((c) => c.id === change.id)?.status;
   const names = new Map(input.changes.map((c) => [c.id, c.name]));
   const main =
-    state.stage === "started" ? input.sessions.find((s) => s.id === state.mainSession) : undefined;
+    state.stage === "started" ? input.sessions.findLast((s) => s.role === "main") : undefined;
   return {
     projectId: change.projectId,
     status: status?.status ?? "",

@@ -4,6 +4,7 @@ import type {
   Priority,
   ProjectId,
   RequestId,
+  SessionId,
   Span,
   SpanAttributes,
 } from "@livespec/contracts";
@@ -44,6 +45,8 @@ export type ChangesService = {
   start(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   ensureMainSession(id: ChangeId): Async<Change, ChangeErrorCode>;
   replaceMainSession(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
+  /** The session that holds the change's main role now; a failed read rejects. */
+  mainSession(id: ChangeId): Promise<SessionId | undefined>;
   pause(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   resume(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   interrupt(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
@@ -136,6 +139,8 @@ function flowCommands(deps: ChangesServiceDeps) {
 function readsOf(deps: ChangesServiceDeps) {
   const read = readOf(deps);
   return {
+    mainSession: (id: ChangeId) =>
+      read("mainSession", { "change.id": id }, () => deps.sessions.current(id)),
     get: (id: ChangeId) => read("get", { "change.id": id }, () => reads.getChange(deps, id)),
     listChanges: (projectId: ProjectId) =>
       read("listChanges", { "project.id": projectId }, () => reads.listChanges(deps, projectId)),

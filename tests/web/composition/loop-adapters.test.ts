@@ -49,8 +49,7 @@ const STARTED: Extract<State, { stage: "started" }> = {
   pin: { packId: "pk", versionId: "pv", number: 1 },
   phase: { phaseId: "review", kind: "review", iteration: 2 },
   paused: false,
-  mainSession: MAIN,
-  sessionGeneration: 1,
+  mainSessionOpened: true,
   startedAt: at(0),
   changeIterations: 0,
   leftPlan: true,
@@ -71,6 +70,7 @@ const changesOf = (change: Change | undefined, steps: readonly TimelineStep[] = 
   get: async () => change,
   timeline: async () => steps,
 });
+const mains = { current: async () => MAIN };
 const step = (seq: number, kind: TimelineStep["kind"]): TimelineStep => ({
   changeId: C,
   seq,
@@ -82,7 +82,7 @@ const step = (seq: number, kind: TimelineStep["kind"]): TimelineStep => ({
 describe("loopChangesOf", () => {
   test("a started change with its latest interrupt and main session", async () => {
     const steps = [step(1, "interrupted"), step(2, "interrupted"), step(3, "resumed")];
-    expect(await loopChangesOf(changesOf(changeOf(), steps)).get(C)).toEqual({
+    expect(await loopChangesOf(changesOf(changeOf(), steps), mains).get(C)).toEqual({
       id: C,
       projectId: P,
       name: "per-ip-cap",
@@ -96,16 +96,18 @@ describe("loopChangesOf", () => {
 
   test("not started, closed and unknown changes have no phase", async () => {
     const base = { id: C, projectId: P, name: "per-ip-cap", paused: false };
-    expect(await loopChangesOf(changesOf(changeOf({ stage: "not-started" }))).get(C)).toEqual({
+    expect(
+      await loopChangesOf(changesOf(changeOf({ stage: "not-started" })), mains).get(C),
+    ).toEqual({
       ...base,
       stage: "not-started",
     });
     const closed = { stage: "closed", outcome: { kind: "abandoned" }, closedAt: at(1) } as const;
-    expect(await loopChangesOf(changesOf(changeOf(closed))).get(C)).toEqual({
+    expect(await loopChangesOf(changesOf(changeOf(closed)), mains).get(C)).toEqual({
       ...base,
       stage: "closed",
     });
-    expect(await loopChangesOf(changesOf(undefined)).get(C)).toBeUndefined();
+    expect(await loopChangesOf(changesOf(undefined), mains).get(C)).toBeUndefined();
   });
 });
 
@@ -481,6 +483,7 @@ function sessionsOf(over: Partial<LoopSessionsDeps> = {}) {
   const deps: LoopSessionsDeps = {
     repo,
     changes: changesOf(changeOf()),
+    mains,
     models: () => ({
       listModels: async () => [
         {

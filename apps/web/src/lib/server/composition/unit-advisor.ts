@@ -6,10 +6,12 @@ import type { ModelPools } from "@livespec/model-pools/server";
 import type { ProjectService } from "@livespec/projects";
 import { errorName, type SessionRepository } from "@livespec/session-pool";
 import type { BuildModeAdvisor } from "@livespec/units";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 
 export type AdvisorDeps = {
   readonly deciders: Pick<DeciderList, "decideBuildMode">;
   readonly changes: Pick<ChangeRepository, "get">;
+  readonly mains: MainSessionReader;
   readonly projects: Pick<ProjectService, "get">;
   readonly sessions: Pick<SessionRepository, "find">;
   readonly pools: Pick<ModelPools, "offeredEfforts">;
@@ -44,7 +46,8 @@ async function mainFacts(
 ): Promise<MainFacts> {
   const { mode, orchestratorModel } = settings;
   const change = await deps.changes.get(req.changeId);
-  const sessionId = change?.state.stage === "started" ? change.state.mainSession : undefined;
+  const sessionId =
+    change?.state.stage === "started" ? await deps.mains.current(req.changeId) : undefined;
   const session = sessionId === undefined ? undefined : await deps.sessions.find(sessionId);
   return { mode, mainModel: session?.model ?? orchestratorModel };
 }

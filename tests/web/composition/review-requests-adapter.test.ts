@@ -9,12 +9,14 @@ import {
   type RequestsService,
 } from "@livespec/requests";
 import type { ReviewRequestOpener } from "@livespec/reviews";
+import { sessionsMigrations } from "@livespec/session-pool";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { createTestStore } from "@livespec/store/testing";
 import {
   findingDecisionsOf,
   reviewRequestsOf,
 } from "../../../apps/web/src/lib/server/composition/review-requests.ts";
-import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import type { AppDatabase, Store } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 const P = idOf("project", "p-1");
 const C = idOf("change", "c-1");
@@ -33,8 +35,7 @@ const change = (over: { mainSession?: SessionId } = {}): Change => ({
     pin: { packId: "pk", versionId: "v-1", number: 1 },
     phase: { phaseId: "review", kind: "review", iteration: 2 },
     paused: false,
-    ...(over.mainSession === undefined ? {} : { mainSession: over.mainSession }),
-    sessionGeneration: 1,
+    mainSessionOpened: over.mainSession !== undefined,
     startedAt: new Date(0),
     changeIterations: 0,
     leftPlan: true,
@@ -48,14 +49,34 @@ afterEach(async () => {
   await Promise.all(disposers.splice(0).map((dispose) => dispose()));
 });
 
+/** The review requests read who holds the main role from the stored sessions. */
+async function storeMain(db: Store, id: SessionId): Promise<void> {
+  await sqliteSessionRepository(db).insert({
+    id,
+    projectId: P,
+    subject: { kind: "change", id: C },
+    role: "main",
+    generation: 1,
+    taskId: `change:${C}`,
+    cwd: "/w",
+    work: { kind: "main", phase: "review", areas: [], ui: false },
+    phaseKind: "review",
+    pack: null,
+    priority: "normal",
+    paused: false,
+    createdAt: new Date(0),
+  });
+}
+
 async function setup(
   options: { mainSession?: SessionId; answer?: "allowing" | "not-allowing" | "pending" } = {},
 ) {
   const store = await createTestStore<AppDatabase>({
-    modules: [changesMigrations, requestsMigrations],
+    modules: [changesMigrations, requestsMigrations, sessionsMigrations],
   });
   disposers.push(() => store.dispose());
   await sqliteChangeRepositories(store.db).insert(change(options));
+  if (options.mainSession !== undefined) await storeMain(store.db, options.mainSession);
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const adapter = reviewRequestsOf({
     store: store.db,

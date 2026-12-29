@@ -11,6 +11,7 @@ import {
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { changeUnitsOf } from "./change-units.ts";
+import { mainSessionReaderOf } from "./main-sessions-reader.ts";
 import {
   answerDraftsOf,
   evidenceResolverOf,
@@ -65,7 +66,7 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
     findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     mainSessions: {
-      ...mainSessionOf(changes),
+      ...mainSessionOf(changes, mainSessionReaderOf(r)),
       ...shapingSessionOf(sqliteSessionRepository(store)),
     },
     drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),

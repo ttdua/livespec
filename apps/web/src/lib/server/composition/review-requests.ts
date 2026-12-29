@@ -15,6 +15,7 @@ import {
   type ReviewRequestOpener,
   type ReviewRequests,
 } from "@livespec/reviews";
+import { createRoleHolders, sqliteSessionRepository } from "@livespec/session-pool/server";
 import { transact } from "@livespec/store";
 import { changeIn } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
@@ -46,6 +47,12 @@ const STUCK_OPTIONS = [
   },
 ];
 
+/** The session that holds the change's main role, read through `uow`. */
+function mainHolderIn(uow: AppUnit, id: StuckRequest["changeId"]) {
+  const db: Store = uow.trx;
+  return createRoleHolders(sqliteSessionRepository(db)).ofSubject({ kind: "change", id });
+}
+
 /** The change's current phase as the origin and the change as evidence; started changes only. */
 async function aboutChange(uow: AppUnit, changeId: StuckRequest["changeId"]) {
   const change = await changeIn(uow, changeId);
@@ -59,7 +66,7 @@ async function aboutChange(uow: AppUnit, changeId: StuckRequest["changeId"]) {
     subject,
     origin: { phaseId, phaseKind: kind, iteration },
     evidence,
-    mainSession: change.state.mainSession,
+    mainSession: (await mainHolderIn(uow, changeId))?.id,
   };
 }
 

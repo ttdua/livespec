@@ -39,20 +39,18 @@ export async function forward(
     return err(domainError("change-closed", `change ${changeId} is closed`, { changeId }));
   }
   if (state.stage === "not-started") return appendAndRoute(deps, message, changeId, routing);
-  return enqueueInstruction(deps, message, changeId, state.mainSession);
+  return enqueueInstruction(deps, message, changeId, state.mainSessionOpened);
 }
 
 async function enqueueInstruction(
   deps: OrchestratorDeps,
   message: ChatMessage,
   changeId: ChangeId,
-  knownSession: string | undefined,
+  opened: boolean,
 ): Async<Forwarded, ServiceErrorCode> {
-  const ensured =
-    knownSession === undefined ? await deps.changes.ensureMainSession(changeId) : undefined;
+  const ensured = opened ? undefined : await deps.changes.ensureMainSession(changeId);
   if (ensured !== undefined && !ensured.ok) return ensured;
-  const session =
-    ensured?.value.state.stage === "started" ? ensured.value.state.mainSession : knownSession;
+  const session = await deps.changes.mainSession(changeId);
   if (session === undefined) {
     return err(
       domainError("no-main-session", `change ${changeId} has no main session`, { changeId }),

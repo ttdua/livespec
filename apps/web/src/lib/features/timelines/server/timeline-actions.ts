@@ -30,7 +30,13 @@ export type TimelineActions = {
 export type TimelineActionsDeps = {
   changes: Pick<
     ChangesService,
-    "get" | "pause" | "resume" | "interrupt" | "replaceMainSession" | "ensureMainSession"
+    | "get"
+    | "mainSession"
+    | "pause"
+    | "resume"
+    | "interrupt"
+    | "replaceMainSession"
+    | "ensureMainSession"
   >;
   shapings: Pick<ShapingsService, "get">;
   pool: Pick<SessionPool, "session" | "listSessions" | "close">;
@@ -51,14 +57,14 @@ const answerOf = (
   return code === "change-not-found" ? notFound(message) : refused(message);
 };
 
-const mainSessionOf = ({ state }: Change) =>
-  state.stage === "started" ? state.mainSession : undefined;
+const hasMainSession = ({ state }: Change): boolean =>
+  state.stage === "started" && state.mainSessionOpened;
 
 async function interruptChange(
   { changes, pool }: TimelineActionsDeps,
   change: Change,
 ): Async<void, ActionErrorCode> {
-  const main = mainSessionOf(change);
+  const main = hasMainSession(change) ? await changes.mainSession(change.id) : undefined;
   const session = main === undefined ? undefined : await pool.session(main);
   if (change.state.stage === "started" && session?.state !== "running") {
     return refused("the main session runs no turn");
@@ -78,9 +84,9 @@ async function runOnChange(
   if (!found.ok) return notFound(found.error.message);
   if (action === "interrupt") return interruptChange(deps, found.value);
   return answerOf(
-    mainSessionOf(found.value) === undefined
-      ? await changes.ensureMainSession(id)
-      : await changes.replaceMainSession(id, "user"),
+    hasMainSession(found.value)
+      ? await changes.replaceMainSession(id, "user")
+      : await changes.ensureMainSession(id),
   );
 }
 

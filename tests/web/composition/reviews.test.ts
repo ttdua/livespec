@@ -424,7 +424,7 @@ describe("reviews composition", () => {
       const started = await changes.start(created, "user");
       if (!started.ok) throw new Error(started.error.code);
       if (started.value.state.stage !== "started") throw new Error("not started");
-      const session = started.value.state.mainSession;
+      const session = await changes.mainSession(created);
       if (session === undefined) throw new Error("no main session");
       const inputs = await w.app.resolve(InputQueueToken).list({ sessionId: session });
       const context = inputs.filter((i) => i.idempotencyKey === `change:${created}:context`);

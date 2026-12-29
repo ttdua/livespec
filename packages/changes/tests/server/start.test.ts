@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type ChangeId } from "@livespec/contracts";
+import { idOf, ok, type ChangeId } from "@livespec/contracts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { changesMigrations } from "../../src/store/index.ts";
 import { createChangesService } from "../../src/server/changes-service.ts";
@@ -23,10 +23,7 @@ const setup = async (options?: Parameters<typeof setupChanges>[0]) =>
   (current = await setupChanges(options));
 afterEach(() => current?.dispose());
 
-const sessionOf = async (h: Harness, id: ChangeId) => {
-  const change = must(await h.service.get(id));
-  return change.state.stage === "started" ? change.state.mainSession : undefined;
-};
+const sessionOf = (h: Harness, id: ChangeId) => h.service.mainSession(id);
 const reasonsOf = async (h: Harness, id: ChangeId) => (await rowOf(h, id)).status;
 
 describe("Start pins the workflow pack", () => {
@@ -120,7 +117,8 @@ describe("Main session", () => {
     must(await h.service.start(change.id, "user"));
     const session = await sessionOf(h, change.id);
     expect(session).toBe(idOf("session", "main-session-1"));
-    expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id, generation: 1 }]);
+    expect(h.sessions.opened).toEqual([{ projectId: P1, changeId: change.id }]);
+    expect(must(await h.service.get(change.id)).state).toMatchObject({ mainSessionOpened: true });
     const sessionId = present(session, "the main session");
     expect(h.inputs.inputs).toMatchObject([
       { projectId: P1, sessionId, key: `change:${change.id}:context` },
@@ -132,6 +130,7 @@ describe("Main session", () => {
       },
     ]);
     expect(h.inputs.inputs.map((i) => i.trigger)).toEqual([undefined, undefined]);
+    expect(h.inputs.inputs.map((i) => i.class)).toEqual([undefined, undefined]);
   });
 
   test("A failed session open is retried", async () => {
@@ -231,19 +230,79 @@ describe("Main session", () => {
   test("New main session", async () => {
     const h = await setup();
     const change = await started(h, "x");
-    const replaced = must(await h.service.replaceMainSession(change.id, "user"));
-    expect(replaced.state).toMatchObject({
-      mainSession: idOf("session", "main-session-2"),
-      sessionGeneration: 2,
-    });
-    expect(h.sessions.replaced).toEqual([
-      { changeId: change.id, from: idOf("session", "main-session-1"), generation: 2 },
+    h.inputs.read(idOf("session", "main-session-1"));
+    must(await h.service.replaceMainSession(change.id, "user"));
+    const next = idOf("session", "main-session-2");
+    expect(await sessionOf(h, change.id)).toBe(next);
+    expect(h.sessions.replaced).toEqual([change.id]);
+    expect(h.inputs.inputs.filter((i) => i.sessionId === next).map((i) => i.key)).toEqual([
+      `change:${change.id}:context:${next}`,
+      `change:${change.id}:phase:define:1:${next}`,
     ]);
+    expect(h.incoming.handedOver).toContain(change.id);
     expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("session-replaced");
     expect(h.bus.published.at(-1)).toMatchObject({
       type: "change.session-replaced",
-      payload: { changeId: change.id, sessionId: idOf("session", "main-session-2") },
+      payload: { changeId: change.id, sessionId: next },
     });
+  });
+
+  test("a replacement that took over nothing records no row", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.sessions.replace = async () =>
+      ok({ session: idOf("session", "main-session-1"), replaced: false });
+    const published = h.bus.published.length;
+    must(await h.service.replaceMainSession(change.id, "user"));
+    const kinds = (await h.service.timeline(change.id)).map((s) => s.kind);
+    expect(kinds).not.toContain("session-replaced");
+    expect(h.bus.published).toHaveLength(published);
+  });
+
+  test("Successor is briefed once", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.inputs.read(idOf("session", "main-session-1"));
+    must(await h.service.replaceMainSession(change.id, "user"));
+    must(await h.service.ensureMainSession(change.id));
+    must(await h.service.ensureMainSession(change.id));
+    const next = idOf("session", "main-session-2");
+    expect(h.inputs.inputs.slice(2)).toMatchObject([
+      { sessionId: next, key: `change:${change.id}:context:${next}`, class: "signal" },
+      { sessionId: next, key: `change:${change.id}:phase:define:1:${next}`, class: "signal" },
+    ]);
+    expect(h.inputs.inputs).toHaveLength(4);
+  });
+
+  test("Successor of a successor", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.inputs.read(idOf("session", "main-session-1"));
+    must(await h.service.replaceMainSession(change.id, "user"));
+    must(await h.service.replaceMainSession(change.id, "user"));
+    expect(await sessionOf(h, change.id)).toBe(idOf("session", "main-session-3"));
+    expect(h.inputs.inputs).toHaveLength(4);
+  });
+
+  test("Unread briefing is not repeated", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    must(await h.service.replaceMainSession(change.id, "user"));
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      `change:${change.id}:context`,
+      `change:${change.id}:phase:define:1`,
+    ]);
+  });
+
+  test("a briefing that fails leaves the replacement recorded", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.inputs.read(idOf("session", "main-session-1"));
+    h.inputs.failNext();
+    must(await h.service.replaceMainSession(change.id, "user"));
+    expect((await h.service.timeline(change.id)).at(-1)?.kind).toBe("session-replaced");
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.inputs.inputs).toHaveLength(4);
   });
 
   test("replacing without a main session is no-main-session", async () => {
@@ -253,6 +312,48 @@ describe("Main session", () => {
     must(await h.service.start(change.id, "user"));
     expect(codeOf(await h.service.replaceMainSession(change.id, "user"))).toBe("no-main-session");
     expect(h.sessions.replaced).toEqual([]);
+  });
+});
+
+describe("A change stored before the flag", () => {
+  const storedState = async (
+    h: Harness,
+    id: ChangeId,
+    edit: (s: Record<string, unknown>) => void,
+  ) => {
+    const row = await h.store.db
+      .selectFrom("change")
+      .select("state")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const state: Record<string, unknown> = JSON.parse(row.state);
+    delete state.mainSessionOpened;
+    edit(state);
+    await h.store.db
+      .updateTable("change")
+      .set({ state: JSON.stringify(state) })
+      .where("id", "=", id)
+      .execute();
+  };
+
+  test("A change stored with a session id reads as opened", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await storedState(h, change.id, (s) =>
+      Object.assign(s, { mainSession: "s-1", sessionGeneration: 2 }),
+    );
+    expect(must(await h.service.get(change.id)).state).toMatchObject({ mainSessionOpened: true });
+    must(await h.service.ensureMainSession(change.id));
+    expect(h.sessions.opened).toHaveLength(1);
+  });
+
+  test("a change stored without a session id reads as not opened", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await storedState(h, change.id, (s) => Object.assign(s, { sessionGeneration: 1 }));
+    const state = must(await h.service.get(change.id)).state;
+    expect(state).toMatchObject({ mainSessionOpened: false });
+    expect(state).not.toHaveProperty("sessionGeneration");
   });
 });
 

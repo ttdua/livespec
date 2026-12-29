@@ -663,7 +663,15 @@ describe("composeApp", () => {
             calls.push("open");
             return { ok: true as const, value: idOf("session", "ui-session") };
           },
-          replace: async () => ({ ok: true as const, value: idOf("session", "ui-session") }),
+          current: async () => idOf("session", "ui-session"),
+          replace: async () => ({
+            ok: true as const,
+            value: { session: idOf("session", "ui-session"), replaced: true },
+          }),
+          replaceEnded: async () => ({
+            ok: true as const,
+            value: { session: idOf("session", "ui-session"), replaced: false },
+          }),
           interrupt: async () => ({ ok: true as const, value: undefined }),
           close: async () => {},
         },

@@ -141,6 +141,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { startScouts } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { sqliteInputsRepositories } from "@livespec/inputs";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   createWorld,
@@ -172,6 +173,7 @@ const MODULES = [
   mcpLibraryMigrations,
   dialogsMigrations,
   changesMigrations,
+  sessionsMigrations,
   shapingsMigrations,
   requestsMigrations,
   unitsMigrations,
@@ -1518,7 +1520,7 @@ describe("wireApp changes", () => {
     await using _ts = ts;
     const change = await app.resolve(ChangesToken).get(changeId);
     if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
-    const sessionId = change.value.state.mainSession;
+    const sessionId = await app.resolve(ChangesToken).mainSession(changeId);
     if (sessionId === undefined) throw new Error("no session");
     // Start also sends the first phase entry (no trigger, so it stays on the queue, D6).
     const inputs = (await app.resolve(InputQueueToken).list({ sessionId })).filter(

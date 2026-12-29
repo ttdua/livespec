@@ -15,7 +15,7 @@ import type {
   DecidersTables,
   TuningService,
 } from "@livespec/decider-system-one/server";
-import type { ChangesService, ChangesTables } from "@livespec/changes";
+import type { ChangesService, ChangesTables, MainSessions } from "@livespec/changes";
 import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
 import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
 import type {
@@ -164,6 +164,7 @@ export const UsageSettingsToken = token<UsageSettingsService>("UsageSettings");
 export const RetentionSweepToken = token<RetentionSweep>("RetentionSweep");
 export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
 export const ChangesToken = token<ChangesService>("Changes");
+export const MainSessionsToken = token<MainSessions>("MainSessions");
 export const ShapingsToken = token<ShapingsService>("Shapings");
 export const EffectDispatcherToken = token<EffectDispatcher>("EffectDispatcher");
 export const FailedEffectsToken = token<FailedEffects>("FailedEffects");

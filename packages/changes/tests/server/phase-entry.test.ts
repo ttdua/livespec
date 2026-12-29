@@ -15,6 +15,20 @@ const fresh = async (h: Harness) => {
 
 const warnings = (h: Harness) => h.logger.logs.filter((l) => l.level === "warn");
 
+describe("Phase entry Input", () => {
+  test("Phase entry reaches the successor", async () => {
+    const h = await setup();
+    const change = await fresh(h);
+    h.sessions.end(change.id);
+    const successor = must(await h.sessions.replaceEnded(change.id)).session;
+    h.gates.approve(change.id, "define", 1);
+    must(await h.service.nextPhase(change.id, "agent"));
+    expect(h.inputs.inputs.map((i) => [i.sessionId, i.key])).toEqual([
+      [successor, `change:${change.id}:phase:plan:1`],
+    ]);
+  });
+});
+
 describe("deliverPhaseEntry", () => {
   test("a milestone entry carries the phase trigger", async () => {
     const h = await setup();

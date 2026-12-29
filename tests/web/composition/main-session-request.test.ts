@@ -38,7 +38,7 @@ const change: Change = {
     pin: { packId: "agent-skills", versionId: "v2", number: 2 },
     phase: { phaseId: "define", kind: "specify", iteration: 1 },
     paused: false,
-    sessionGeneration: 1,
+    mainSessionOpened: false,
     startedAt: new Date(0),
     changeIterations: 0,
     leftPlan: false,

@@ -61,7 +61,7 @@ export const started = (phaseId: string, iteration = 1, paused = false): ChangeS
   pin,
   phase: { phaseId, kind: KIND_OF[phaseId] ?? "build", iteration },
   paused,
-  sessionGeneration: 1,
+  mainSessionOpened: false,
   startedAt: at(0),
   changeIterations: 0,
   leftPlan: false,

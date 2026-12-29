@@ -29,8 +29,10 @@ const StateSchema = v.variant("stage", [
     pin: PinSchema,
     phase: PositionSchema,
     paused: v.boolean(),
+    mainSessionOpened: v.optional(v.boolean()),
+    /** Only in rows written before `mainSessionOpened`, as is `sessionGeneration`. */
     mainSession: v.optional(v.string()),
-    sessionGeneration: Int,
+    sessionGeneration: v.optional(Int),
     startedAt: Int,
     changeIterations: Int,
     leftPlan: v.boolean(),
@@ -76,10 +78,7 @@ export function parseState(id: string, text: string): ChangeState {
       pin: o.pin,
       phase: o.phase,
       paused: o.paused,
-      ...(o.mainSession === undefined
-        ? {}
-        : { mainSession: storedId("session", `change ${id}`, o.mainSession) }),
-      sessionGeneration: o.sessionGeneration,
+      mainSessionOpened: o.mainSessionOpened ?? o.mainSession !== undefined,
       startedAt: new Date(o.startedAt),
       changeIterations: o.changeIterations,
       leftPlan: o.leftPlan,

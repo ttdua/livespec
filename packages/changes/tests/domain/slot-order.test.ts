@@ -17,7 +17,7 @@ const started = (id: string, priority: Priority, hour: number, paused = false): 
     pin: { packId: "k", versionId: "v", number: 1 },
     phase: { phaseId: "specify", kind: "specify", iteration: 1 },
     paused,
-    sessionGeneration: 1,
+    mainSessionOpened: false,
     startedAt: new Date(Date.UTC(2026, 0, 1, hour)),
     changeIterations: 3,
     leftPlan: false,

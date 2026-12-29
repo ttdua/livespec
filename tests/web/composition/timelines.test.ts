@@ -16,6 +16,7 @@ import {
   DialogItemSourcesToken,
   EventBusToken,
   InputQueueToken,
+  MainSessionsToken,
   McpOriginToken,
   RequestsToken,
   ScoutsToken,
@@ -223,6 +224,27 @@ describe("timelines composition", () => {
     must(await actions.run(ref, "new-session"));
     expect(await mainSessionOf(app, id)).not.toBe(main);
     expect((await pool.session(main))?.state).toBe("closed");
+  });
+
+  test("Dialog follows the successor", async () => {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    app = wireSessions(world, { agentSessions: port });
+    const { projectId } = await seedProject(world, app);
+    app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const id = await startChange(app, projectId);
+    const main = await mainSessionOf(app, id);
+    if (main === undefined) throw new Error("no main session stored");
+    const pool = app.resolve(SessionPoolToken);
+    await until(async () => (await pool.session(main))?.state === "running", "running turn");
+    must(await pool.close(main));
+    const { session } = must(await app.resolve(MainSessionsToken).replaceEnded(id));
+    await until(async () => (await pool.session(session))?.state === "running", "successor turn");
+    const ref = { kind: "change", id } as const;
+    const item = await app.resolve(TimelinesToken).item(ref);
+    expect(item?.body).toMatchObject({ actions: ["pause", "interrupt", "new-session"] });
+    must(await app.resolve(TimelineActionsToken).run(ref, "interrupt"));
+    await until(async () => (await pool.session(session))?.state === "idle", "idle successor");
   });
 
   test("the development seams replace the agent sessions and wrap the service", async () => {

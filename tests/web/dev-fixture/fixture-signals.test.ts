@@ -81,16 +81,14 @@ describe("fixture signals", () => {
 
 describe("fixture main sessions", () => {
   test("open and replace answer a numbered session, interrupt and close are no-ops", async () => {
-    const a = await fixtureMainSessions.open({ projectId: P1, changeId: C1, generation: 1 });
-    const b = await fixtureMainSessions.replace({
-      changeId: C1,
-      from: idOf("session", "fixture-session-1"),
-      generation: 2,
-    });
+    const a = await fixtureMainSessions.open({ projectId: P1, changeId: C1 });
+    const b = await fixtureMainSessions.replace(C1);
     expect(a).toEqual({ ok: true, value: idOf("session", "fixture-session-1") });
-    expect(b).toEqual({ ok: true, value: idOf("session", "fixture-session-2") });
-    expect((await fixtureMainSessions.interrupt(idOf("session", "s"))).ok).toBe(true);
-    await fixtureMainSessions.close(idOf("session", "s"));
+    const session = idOf("session", "fixture-session-2");
+    expect(b).toEqual({ ok: true, value: { session, replaced: true } });
+    expect(await fixtureMainSessions.current(C1)).toBe(session);
+    expect((await fixtureMainSessions.interrupt(C1)).ok).toBe(true);
+    await fixtureMainSessions.close(C1);
   });
 });
 

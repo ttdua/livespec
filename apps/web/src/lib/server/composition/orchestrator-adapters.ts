@@ -113,6 +113,7 @@ export function changesPortOf(deps: ChangesPortDeps): ChangesPort {
       const found = await changes.get(id);
       return found.ok ? found.value : undefined;
     },
+    mainSession: (id) => changes.mainSession(id),
     ensureMainSession: (id) => changes.ensureMainSession(id),
     appendContextAndRoute: (input) => appendContextAndRoute(deps, input),
     command: (id, action, actor) => changes[action](id, actor),
