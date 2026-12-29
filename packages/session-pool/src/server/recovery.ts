@@ -1,5 +1,6 @@
 import { errorCode, errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
+import { isNumberedRole } from "../domain/role.ts";
 import { isLive, isOver } from "../domain/session.ts";
 import type { PoolSessionState } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
@@ -141,11 +142,12 @@ export async function failBroken(
 }
 
 /**
- * A session that was `starting` is failed and replaced by a pending successor. The successor is
- * stored first so `session.ended` listeners already see it; a failed `reopen` (it logs) still ends the session.
+ * Fails a session that was `starting`. A main or Shaping session is left for the app start to
+ * replace; any other gets a pending successor, stored first so `session.ended` listeners already
+ * see it. A failed `reopen` (it logs) still ends the session.
  */
-async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> {
-  await reopen(core, rec);
+async function failStarting(core: PoolCore, rec: SessionRecord): Promise<void> {
+  if (!isNumberedRole(rec.role)) await reopen(core, rec);
   await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
@@ -167,7 +169,7 @@ async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise
     return;
   }
   if (rec.state === "starting") {
-    await failAndReopen(core, rec);
+    await failStarting(core, rec);
     return;
   }
   await gatherUnread(core, s);

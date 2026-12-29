@@ -20,6 +20,7 @@ import type {
 } from "../domain/change.ts";
 import { createBriefing } from "./brief-main-session.ts";
 import * as commands from "./commands.ts";
+import { continueMainSessions } from "./continue-main-sessions.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
 import * as phases from "./phases.ts";
 import type { ClosedChange } from "./ports.ts";
@@ -46,6 +47,12 @@ export type ChangesService = {
   start(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   ensureMainSession(id: ChangeId): Async<Change, ChangeErrorCode>;
   replaceMainSession(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
+  /**
+   * Continues the main session of every started change, one change after the other: opens a missing
+   * one, replaces an ended one once and completes the briefing. Never rejects; a failure is logged
+   * and does not stop the others. An app-start step, for after the session pool's recovery.
+   */
+  continueMainSessions(): Promise<void>;
   /** The session that holds the change's main role now; a failed read rejects. */
   mainSession(id: ChangeId): Promise<SessionId | undefined>;
   pause(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
@@ -127,6 +134,7 @@ function flowCommands(deps: ChangesServiceDeps) {
       command("ensureMainSession", id, (s) => sessions.ensureMainSession(briefed, s, id)),
     replaceMainSession: (id: ChangeId, actor: Actor) =>
       command("replaceMainSession", id, (s) => sessions.replaceMainSession(briefed, s, id, actor)),
+    continueMainSessions: () => continueMainSessions(briefed),
     nextPhase: (id: ChangeId, actor: Actor) =>
       command("nextPhase", id, (s) => phases.nextPhase(deps, s, id, actor)),
     recordMerge: (id: ChangeId, sha: string) =>

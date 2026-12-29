@@ -12,6 +12,7 @@ import type { BriefMainSession } from "./brief-main-session.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
 import { logPortFailure } from "./port-effects.ts";
+import type { Replaced } from "./ports.ts";
 import { fromDecision, noFacts, notFound, runCommand, type ChangeResult } from "./run-command.ts";
 
 export type SessionDeps = ChangesServiceDeps & { readonly brief: BriefMainSession };
@@ -51,7 +52,7 @@ async function recordOpened(deps: ChangesServiceDeps, span: Span, id: ChangeId) 
 }
 
 /** Opens and records the main session unless that was done, then briefs the current one. */
-async function openAndBrief(
+export async function openAndBrief(
   deps: SessionDeps,
   span: Span,
   change: Change,
@@ -103,7 +104,28 @@ function replaceable(change: Change) {
   return ok(undefined);
 }
 
-/** Records a row only for a session that took over; a failed briefing does not fail the call. */
+/**
+ * Briefs the session a replacement answered and records its row, only when it took over from
+ * another. A failed briefing is logged and leaves the row to be recorded; `undefined` without a row.
+ */
+export async function briefReplacement(
+  deps: SessionDeps,
+  span: Span,
+  id: ChangeId,
+  actor: Actor,
+  { session, replaced }: Replaced,
+): Promise<ChangeResult<Change> | undefined> {
+  await deps.brief(id);
+  if (!replaced) return undefined;
+  const ran = await runCommand(deps, span, id, {
+    actor,
+    gather: noFacts,
+    decide: (change, _facts, { f }) => fromDecision(decideSessionReplaced(change, session, f)),
+  });
+  return ran.result;
+}
+
+/** Replaces the main session as the user asked; a failed briefing does not fail the call. */
 export async function replaceMainSession(
   deps: SessionDeps,
   span: Span,
@@ -120,13 +142,6 @@ export async function replaceMainSession(
     logPortFailure(deps, "MainSessions.replace", read, replaced.error.code);
     return unavailable();
   }
-  await deps.brief(id);
-  const { session, replaced: tookOver } = replaced.value;
-  if (!tookOver) return ok((await readRepo(deps).get(id)) ?? read);
-  const ran = await runCommand(deps, span, id, {
-    actor,
-    gather: noFacts,
-    decide: (change, _facts, { f }) => fromDecision(decideSessionReplaced(change, session, f)),
-  });
-  return ran.result;
+  const recorded = await briefReplacement(deps, span, id, actor, replaced.value);
+  return recorded ?? ok((await readRepo(deps).get(id)) ?? read);
 }

@@ -220,6 +220,7 @@ import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindScouts } from "./wire-scouts.ts";
 import { bindFixLoop } from "./wire-fix-loop.ts";
+import { bindSessionStart } from "./wire-session-start.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
@@ -409,35 +410,38 @@ export function wireApp(a: AppAdapters): Scope {
   });
   const late = lateResolver();
   let unsubscribeClones: () => void = () => {};
-  const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
-    db: r.resolve(StoreToken),
-    repos: sqliteChangeRepositories,
-    flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
-    projects: projectRulesOf(r.resolve(ProjectsToken)),
-    deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-    ...requestAdaptersOf(r, a),
-    exitChecks: [
-      a.unitsExitCheck ?? unitsExitCheck(r),
-      a.reviewsExitCheck ?? reviewsExitCheck(r),
-      shippingExitCheck(r),
-      ...(a.phaseExitChecks ?? []),
-    ],
-    sessions: r.resolve(MainSessionsToken),
-    inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
-    incoming: incomingFindingsOf(r),
-    phaseEntries:
-      a.phaseEntries ??
-      phaseEntriesOf({
-        packs: packsRepo,
-        materialiser: createMaterialiser(a.skills.root),
-        codec: bunSkillCodec,
-      }),
-    clock: r.resolve(ClockToken),
-    ids: r.resolve(IdGeneratorToken),
-    bus: r.resolve(EventBusToken),
-    logger: r.resolve(LoggerToken),
-    tracer: r.resolve(TracerToken),
-  });
+  const changesDepsOf = (r: Resolver): ChangesServiceDeps => {
+    const pool = r.resolve(SessionPoolToken);
+    return {
+      db: r.resolve(StoreToken),
+      repos: sqliteChangeRepositories,
+      flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
+      projects: projectRulesOf(r.resolve(ProjectsToken)),
+      deltas: specDeltasOf(r.resolve(DurableDocsToken)),
+      ...requestAdaptersOf(r, a),
+      exitChecks: [
+        a.unitsExitCheck ?? unitsExitCheck(r),
+        a.reviewsExitCheck ?? reviewsExitCheck(r),
+        shippingExitCheck(r),
+        ...(a.phaseExitChecks ?? []),
+      ],
+      sessions: r.resolve(MainSessionsToken),
+      inputs: inputSinkOf(r.resolve(InputQueueToken), () => pool),
+      incoming: incomingFindingsOf(r),
+      phaseEntries:
+        a.phaseEntries ??
+        phaseEntriesOf({
+          packs: packsRepo,
+          materialiser: createMaterialiser(a.skills.root),
+          codec: bunSkillCodec,
+        }),
+      clock: r.resolve(ClockToken),
+      ids: r.resolve(IdGeneratorToken),
+      bus: r.resolve(EventBusToken),
+      logger: r.resolve(LoggerToken),
+      tracer: r.resolve(TracerToken),
+    };
+  };
   const base = createRegistry()
     .bind(StoreToken, value(a.store, { dispose: (db) => db.destroy() }))
     .bind(
@@ -896,9 +900,11 @@ export function wireApp(a: AppAdapters): Scope {
                   bindShapings(
                     bindRequests(
                       bindScouts(
-                        bindShapingSessions(
-                          bindSessions(bindSettings(services, a), a, inputsDeps),
-                          a,
+                        bindSessionStart(
+                          bindShapingSessions(
+                            bindSessions(bindSettings(services, a), a, inputsDeps),
+                            a,
+                          ),
                         ),
                       ),
                       a,
@@ -910,6 +916,7 @@ export function wireApp(a: AppAdapters): Scope {
                 ),
                 a,
               ),
+              late,
             ),
             a,
             late,

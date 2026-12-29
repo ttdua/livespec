@@ -101,7 +101,7 @@ import { startTuning } from "./wire-deciders.ts";
 import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
-import { startShapingSessions } from "./wire-shaping-sessions.ts";
+import { SessionStartToken } from "./wire-session-start.ts";
 import { startShipping } from "./wire-shipping.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
@@ -391,7 +391,7 @@ export async function composeApp(
       await startOrchestrator(scope);
       startSessions(scope);
       startFixLoop(scope);
-      await startShapingSessions(scope);
+      scope.resolve(SessionStartToken);
       startRequests(scope);
       startShipping(scope);
       startTuning(scope);
