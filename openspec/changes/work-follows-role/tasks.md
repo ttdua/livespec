@@ -2,7 +2,7 @@
 
 Blocked by: none
 
-- [ ] 1.1 `InputDelivery.transfer` takes the Inputs to keep and a write for its transaction
+- [x] 1.1 `InputDelivery.transfer` takes the Inputs to keep and a write for its transaction
 
 ## 2. Session pool: who holds a role
 
