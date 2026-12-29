@@ -78,14 +78,24 @@ export function decideRequestChanges(
 
 export type Reviser = Readonly<{ sessionId?: SessionId; application?: true }>;
 
-const mayRevise = (r: Request, by: Reviser): boolean =>
-  by.application === true || (r.asker !== undefined && by.sessionId === r.asker);
+const mayRevise = (by: Reviser, holder: SessionId | undefined): boolean =>
+  by.application === true || (holder !== undefined && by.sessionId === holder);
 
-/** The asker or the application revises; an awaiting request starts the next round. */
-export function decideRevise(r: Request, valid: NewRequestValid, by: Reviser, f: Facts): Decision {
+/**
+ * The application or `holder`, the session that holds the asker's role now, revises; an awaiting
+ * request starts the next round. The request keeps its asker. Refusal order: request-closed,
+ * not-the-asker.
+ */
+export function decideRevise(
+  r: Request,
+  valid: NewRequestValid,
+  by: Reviser,
+  holder: SessionId | undefined,
+  f: Facts,
+): Decision {
   const open = requireOpen(r);
   if (!open.ok) return open;
-  if (!mayRevise(r, by)) return refuse("not-the-asker", "only the asking session revises");
+  if (!mayRevise(by, holder)) return refuse("not-the-asker", "only the asking session revises");
   const round = open.value.awaitingRevision ? r.round + 1 : r.round;
   const request = advance(r, {
     content: valid.content,

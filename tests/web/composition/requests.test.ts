@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { changesMigrations, type Change } from "@livespec/changes";
 import { FakeMainSessions } from "@livespec/changes/fakes";
-import { idOf, type ChangeId, type DomainEvent, type ProjectId } from "@livespec/contracts";
+import {
+  idOf,
+  type ChangeId,
+  type DomainEvent,
+  type ProjectId,
+  type SessionId,
+} from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -26,7 +32,10 @@ import { referencesMigrations } from "@livespec/references/server";
 import { verifyMigrations } from "@livespec/repo-git";
 import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
+import { scoutsMigrations } from "@livespec/scouts";
+import { fixLoopMigrations } from "@livespec/fix-loop";
 import { sessionsMigrations } from "@livespec/session-pool";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { shippingMigrations } from "@livespec/shipping";
@@ -47,6 +56,7 @@ import {
   PacksToken,
   ProjectsToken,
   RequestsToken,
+  SessionPoolToken,
   StoreToken,
   UserAnswersToken,
   type AppDatabase,
@@ -74,6 +84,9 @@ const MODULES = [
   requestsMigrations,
   // Milestone Inputs go through the session pool, which reads its sessions table.
   sessionsMigrations,
+  // A replacement reads whether the work of the session is open.
+  scoutsMigrations,
+  fixLoopMigrations,
   shapingsMigrations,
   unitsMigrations,
   reviewsMigrations,
@@ -209,6 +222,35 @@ async function openQuestion(app: Scope, projectId: ProjectId, changeId: ChangeId
   return opened.value;
 }
 
+/** Stores `S1` as the main session of the change; answers the session repository. */
+async function storeAsker(app: Scope, projectId: ProjectId, changeId: ChangeId) {
+  const sessions = sqliteSessionRepository(app.resolve(StoreToken));
+  await sessions.insert({
+    id: S1,
+    projectId,
+    subject: { kind: "change", id: changeId },
+    role: "main",
+    generation: 1,
+    taskId: `change:${changeId}`,
+    cwd: "/w",
+    work: { kind: "scout" },
+    phaseKind: null,
+    pack: null,
+    priority: "normal",
+    paused: false,
+    createdAt: new Date(0),
+  });
+  return sessions;
+}
+
+/** Replaces `S1`; answers its successor. */
+async function replaceAsker(app: Scope): Promise<SessionId> {
+  const replaced = await app.resolve(SessionPoolToken).replace(S1);
+  if (!replaced.ok) throw new Error(replaced.error.code);
+  expect(replaced.value.session).not.toBe(S1);
+  return replaced.value.session;
+}
+
 describe("requests composition", () => {
   for (const order of ["changes-first", "requests-first"] as const) {
     test(`Approved Define gate lets a change leave define (${order})`, async () => {
@@ -328,6 +370,64 @@ describe("requests composition", () => {
     expect(inputs.map((i) => i.class)).toEqual(["answer"]);
     expect(await requestEffects(third)).toEqual([{ state: "done", last_error: null }]);
     await third.dispose();
+  }, 5000);
+
+  test("Successor replies", async () => {
+    const { ts, app, projectId } = await setup();
+    await using _ts = ts;
+    const change = await startChange(app, projectId);
+    await storeAsker(app, projectId, change.id);
+    const opened = await openQuestion(app, projectId, change.id);
+    const successor = await replaceAsker(app);
+    const requests = app.resolve(RequestsToken);
+    expect((await requests.reply(opened.id, successor, "go on")).ok).toBe(true);
+    const late = await requests.reply(opened.id, S1, "late");
+    expect(late.ok ? "ok" : late.error.code).toBe("not-the-asker");
+    await app.dispose();
+  }, 5000);
+
+  test("Asker replaced while the answer is on its way", async () => {
+    const { ts, app, projectId } = await setup();
+    await using _ts = ts;
+    const change = await startChange(app, projectId);
+    const sessions = await storeAsker(app, projectId, change.id);
+    const requests = app.resolve(RequestsToken);
+    const opened = await requests.open({
+      ...question(projectId, change.id),
+      kind: "scope-decision",
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    const view = await requests.get(opened.value.id);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await app.resolve(UserAnswersToken).answer(opened.value.id, {
+      optionId: "socket",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    expect(await app.resolve(InputQueueToken).list({ sessionId: S1 })).toEqual([]);
+    const successor = await replaceAsker(app);
+
+    const dispatcher = app.resolve(EffectDispatcherToken);
+    await dispatcher.runDue();
+    await app
+      .resolve(StoreToken)
+      .updateTable("store_effects")
+      .set({ state: "pending" })
+      .where("kind", "=", "requests.input")
+      .execute();
+    expect(await dispatcher.runDue()).toBe(1);
+
+    const answersOf = async (sessionId: SessionId) =>
+      (await app.resolve(InputQueueToken).list({ sessionId })).filter((i) => i.class === "answer");
+    expect(await answersOf(S1)).toEqual([]);
+    const [answer, ...more] = await answersOf(successor);
+    if (answer === undefined) throw new Error("no answer at the successor");
+    expect(more).toEqual([]);
+    expect(await sessions.triggerOf(answer.id)).toMatchObject({
+      sessionId: successor,
+      trigger: { kind: "answer", id: `request:${opened.value.id}:answer` },
+    });
+    await app.dispose();
   }, 5000);
 
   test("Abandoning a change withdraws its requests", async () => {

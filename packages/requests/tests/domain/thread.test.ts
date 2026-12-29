@@ -23,16 +23,24 @@ describe("discussion", () => {
     expect(d.ok ? "ok" : d.error.code).toBe("request-closed");
   });
   test("reply by the asker is stored, by another session refused", () => {
-    const ok = decideReply(openRequest(), sid("s1"), "because", facts());
+    const ok = decideReply(openRequest(), sid("s1"), "because", sid("s1"), facts());
     expect(ok.ok && ok.value.message).toMatchObject({ author: "agent", text: "because" });
     expect(ok.ok && ok.value.inputs).toEqual([]);
     expect(ok.ok && ok.value.events).toMatchObject([
       { type: "request.message-posted", payload: { requestId: openRequest().id, author: "agent" } },
     ]);
-    const other = decideReply(openRequest(), sid("s2"), "x", facts());
+    const other = decideReply(openRequest(), sid("s2"), "x", sid("s1"), facts());
     expect(other.ok ? "ok" : other.error.code).toBe("not-the-asker");
     const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
-    const c = decideReply(closed, sid("s1"), "x", facts());
+    const c = decideReply(closed, sid("s1"), "x", sid("s1"), facts());
     expect(c.ok ? "ok" : c.error.code).toBe("request-closed");
+  });
+  test("Successor replies", () => {
+    const reply = (session: string) =>
+      decideReply(openRequest(), sid(session), "because", sid("s2"), facts());
+    const successor = reply("s2");
+    expect(successor.ok && successor.value.message).toMatchObject({ author: "agent" });
+    const replaced = reply("s1");
+    expect(replaced.ok ? "ok" : replaced.error.code).toBe("not-the-asker");
   });
 });

@@ -29,12 +29,21 @@ export function decideDiscuss(r: Request, text: string, f: Facts): Decision {
   });
 }
 
-/** The asking session's reply; stored in the thread, with no Input. */
-export function decideReply(r: Request, sessionId: SessionId, text: string, f: Facts): Decision {
+/**
+ * The reply of `holder`, the session that holds the asker's role now; stored in the thread, with no
+ * Input. Refusal order: invalid-answer, request-closed, not-the-asker.
+ */
+export function decideReply(
+  r: Request,
+  sessionId: SessionId,
+  text: string,
+  holder: SessionId | undefined,
+  f: Facts,
+): Decision {
   if (text.trim() === "") return refuse("invalid-answer", "a message needs text");
   const open = requireOpen(r);
   if (!open.ok) return open;
-  if (r.asker === undefined || r.asker !== sessionId) {
+  if (sessionId !== holder) {
     return refuse("not-the-asker", "only the asking session replies");
   }
   return ok({

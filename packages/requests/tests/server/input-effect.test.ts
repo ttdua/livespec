@@ -63,6 +63,13 @@ test("the input goes to the asker with its trigger", async () => {
   ]);
 });
 
+test("Answer reaches the successor", async () => {
+  const successor = idOf("session", "s2");
+  h.askers.replace(S1, successor);
+  await run(asked);
+  expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([successor]);
+});
+
 test("without an asker the change's main session receives the input", async () => {
   h.mainSessions.set(C1, idOf("session", "s-9"));
   await run(await raised());
@@ -133,6 +140,12 @@ test.each([
     code: "enqueue-failed",
     request: async () => asked,
     deps: () => ({ ...h.deps, inputs: { enqueue: boom } }),
+  },
+  {
+    source: "the asker lookup",
+    code: "holder-failed",
+    request: async () => asked,
+    deps: () => ({ ...h.deps, askers: { holderOf: boom } }),
   },
   {
     source: "the main session lookup",
