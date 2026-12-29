@@ -53,18 +53,18 @@ Blocked by: 4, 5
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `continueMainSessions` in the changes service
-- [ ] 7.2 Recovery leaves main and Shaping sessions to the start step
-- [ ] 7.3 The start step after the pool's recovery, and its disposal
-- [ ] 7.4 The case of #388 as a composition test
+- [x] 7.1 `continueMainSessions` in the changes service
+- [x] 7.2 Recovery leaves main and Shaping sessions to the start step
+- [x] 7.3 The start step after the pool's recovery, and its disposal
+- [x] 7.4 The case of #388 as a composition test
 
 ## 8. Requests and scouts: the holder counts as the asker
 
 Blocked by: 6
 
-- [ ] 8.1 Revise and reply by the holder of the asker's role
-- [ ] 8.2 Request Inputs go to the holder
-- [ ] 8.3 Scout results are kept for the successor
+- [x] 8.1 Revise and reply by the holder of the asker's role
+- [x] 8.2 Request Inputs go to the holder
+- [x] 8.3 Scout results are kept for the successor
 
 ## 9. Reviews: a moved finding is handed over durably
 
