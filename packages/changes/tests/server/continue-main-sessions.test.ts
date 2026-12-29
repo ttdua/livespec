@@ -69,7 +69,7 @@ describe("Main session at app start", () => {
     ]);
   });
 
-  test("the next phase entry reaches the successor once", async () => {
+  test("Session left starting", async () => {
     const h = await setup();
     const change = await endedChange(h);
     await h.service.continueMainSessions();
@@ -201,6 +201,40 @@ describe("Limits of the app start step", () => {
         level: "error",
         msg: "main session not continued",
         fields: { changeId: refused.id, error: "TypeError" },
+      },
+    ]);
+  });
+
+  test("a change abandoned after it was listed gets no session", async () => {
+    const h = await setup();
+    const { refused: first, other } = await twoEnded(h);
+    const replaceEnded = h.sessions.replaceEnded.bind(h.sessions);
+    h.sessions.replaceEnded = async (id) => {
+      must(await h.service.abandon(other.id, "user"));
+      return replaceEnded(id);
+    };
+    await h.service.continueMainSessions();
+    expect(h.sessions.sessionsOf(first.id)).toHaveLength(2);
+    expect(h.sessions.sessionsOf(other.id)).toHaveLength(1);
+    expect(warnings(h)).toEqual([]);
+  });
+
+  test("a refused replacement row is logged with its change and code", async () => {
+    const h = await setup();
+    const change = await endedChange(h);
+    const replaceEnded = h.sessions.replaceEnded.bind(h.sessions);
+    h.sessions.replaceEnded = async (id) => {
+      const answer = await replaceEnded(id);
+      must(await h.service.abandon(id, "user"));
+      return answer;
+    };
+    await h.service.continueMainSessions();
+    expect(await rowsOf(h, change.id, "session-replaced")).toEqual([]);
+    expect(warnings(h)).toEqual([
+      {
+        level: "warn",
+        msg: "session replacement not recorded",
+        fields: { changeId: change.id, code: "change-closed" },
       },
     ]);
   });

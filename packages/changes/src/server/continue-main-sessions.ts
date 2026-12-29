@@ -18,7 +18,13 @@ async function continueMainSession(deps: SessionDeps, span: Span, id: ChangeId):
     logPortFailure(deps, "MainSessions.replaceEnded", change, answer.error.code);
     return;
   }
-  await briefReplacement(deps, span, id, "application", answer.value);
+  const recorded = await briefReplacement(deps, span, id, "application", answer.value);
+  if (recorded !== undefined && !recorded.ok) {
+    deps.logger.warn("session replacement not recorded", {
+      changeId: id,
+      code: recorded.error.code,
+    });
+  }
 }
 
 async function startedChanges(deps: SessionDeps): Promise<readonly ChangeId[]> {

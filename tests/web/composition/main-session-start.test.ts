@@ -1,14 +1,26 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, idOf, ok, type ChangeId, type SessionId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  idOf,
+  ok,
+  type ChangeId,
+  type LogFields,
+  type Logger,
+  type SessionId,
+} from "@livespec/contracts";
 import { sqliteChangeRepositories } from "@livespec/changes";
+import { noopLogger } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
 import {
   ChangesToken,
   EventBusToken,
   InputQueueToken,
   McpOriginToken,
+  RepoWorkspaceToken,
   SessionPoolToken,
   StoreToken,
+  VerifyRunnerToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import {
@@ -149,6 +161,17 @@ async function unopenedChange() {
   return changeId;
 }
 
+/** A logger that keeps the errors logged through it. */
+function errorLog() {
+  const errors: { msg: string; fields?: LogFields }[] = [];
+  const logger: Logger = {
+    ...noopLogger,
+    error: (msg, fields) => errors.push(fields === undefined ? { msg } : { msg, fields }),
+    child: () => logger,
+  };
+  return { logger, errors };
+}
+
 describe("the start step", () => {
   test("Session that died before the stop", async () => {
     const { app: first, port, changeId, s1 } = await briefed();
@@ -241,6 +264,66 @@ describe("the start step", () => {
     expect(order).toEqual(["step", "pool"]);
     const after = wire(new ScriptedAcpSessions());
     expect(await sessionsOf(after, changeId)).toHaveLength(1);
+  });
+
+  test("a step that is running when disposal begins still briefs its session", async () => {
+    const changeId = await unopenedChange();
+    const opening = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    releases.push(gate.resolve);
+    const { logger, errors } = errorLog();
+    const app = wire(new ScriptedAcpSessions(), {
+      logger,
+      phaseEntries: { render: async () => ok("phase entry") },
+    });
+    const workspace = app.resolve(RepoWorkspaceToken);
+    const openChange = workspace.openChange.bind(workspace);
+    workspace.openChange = async (...args) => {
+      opening.resolve();
+      await gate.promise;
+      return openChange(...args);
+    };
+    app.resolve(McpOriginToken).set(ORIGIN);
+    await opening.promise;
+    const disposing = stop(app);
+    gate.resolve();
+    await disposing;
+    expect(errors).toEqual([]);
+    const after = wire(new ScriptedAcpSessions());
+    const session = await holderOf(after, changeId);
+    const inputs = await after.resolve(InputQueueToken).list({ sessionId: session });
+    expect(inputs.map((i) => i.idempotencyKey)).toEqual([
+      `change:${changeId}:context`,
+      expect.stringContaining(`change:${changeId}:phase:build:1`),
+    ]);
+  });
+});
+
+describe("a start step that begins while the app is being disposed", () => {
+  test("runs both passes to their end", async () => {
+    const changeId = await unopenedChange();
+    const { logger, errors } = errorLog();
+    const app = wire(new ScriptedAcpSessions(), {
+      logger,
+      phaseEntries: { render: async () => ok("phase entry") },
+    });
+    const done = sessionStartOf(app);
+    // Created after the step, so disposed before it: the step begins inside this window.
+    const runner = app.resolve(VerifyRunnerToken);
+    const stopRunner = runner.stop.bind(runner);
+    runner.stop = async () => {
+      await done;
+      await stopRunner();
+    };
+    const origin = app.resolve(McpOriginToken);
+    const disposing = stop(app);
+    origin.set(ORIGIN);
+    await disposing;
+    expect(errors).toEqual([]);
+    const after = wire(new ScriptedAcpSessions());
+    const session = await holderOf(after, changeId);
+    const inputs = await after.resolve(InputQueueToken).list({ sessionId: session });
+    expect(inputs.map((i) => i.idempotencyKey)).toContain(`change:${changeId}:context`);
   });
 });
 

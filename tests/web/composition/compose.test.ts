@@ -11,7 +11,7 @@ import { noopTracer, systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { fakeSentryBunModule } from "@livespec/telemetry/testing";
 import { defined } from "../support/helpers.ts";
-import { ScriptedAcpSessions, seedChange, sessionStartOf } from "../support/sessions.ts";
+import { ScriptedAcpSessions, seedChange, until } from "../support/sessions.ts";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import {
   createKnownTokens,
@@ -1337,7 +1337,7 @@ describe("composeApp", () => {
     app = await compose(config(), { ui: { mainSessions: mains } });
     expect(mains.opened).toEqual([]);
     app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
-    await sessionStartOf(app);
+    await until(() => mains.opened.length > 0, "main session opened");
     expect(mains.opened.map((o) => o.changeId)).toEqual([changeId]);
   });
 

@@ -1,11 +1,14 @@
-import type { ShapingId } from "@livespec/contracts";
+import type { Logger, ShapingId } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
+import type { ProjectService } from "@livespec/projects";
 import { errorName } from "@livespec/session-pool";
 import {
   createShapingSessions,
+  type ShapingSessions,
   sqliteSessionRepository,
   systemTimers,
 } from "@livespec/session-pool/server";
+import type { ShapingsService } from "@livespec/shapings";
 import { shapingSessionSource } from "./shaping-session-request.ts";
 import {
   ClockToken,
@@ -109,12 +112,35 @@ export function bindShapingSessions(
  * A failing project or Shaping is logged and skipped, so the others still start.
  */
 export async function startShapingSessions(r: Resolver): Promise<void> {
+  await shapingSessionsStartOf(r)();
+}
+
+/**
+ * `startShapingSessions` with its services resolved now, so the returned step also runs while the
+ * scope is being disposed.
+ */
+export function shapingSessionsStartOf(r: Resolver): () => Promise<void> {
   const sessions = r.resolve(ShapingSessionsToken);
   const logger = r.resolve(LoggerToken);
   const shapings = r.resolve(ShapingsToken);
+  const projectService = r.resolve(ProjectsToken);
+  return () => ensureActiveShapings({ sessions, logger, shapings, projects: projectService });
+}
+
+async function ensureActiveShapings({
+  sessions,
+  logger,
+  shapings,
+  projects: projectService,
+}: {
+  readonly sessions: Pick<ShapingSessions, "ensure">;
+  readonly logger: Logger;
+  readonly shapings: Pick<ShapingsService, "listShapings">;
+  readonly projects: Pick<ProjectService, "list">;
+}): Promise<void> {
   let projects;
   try {
-    projects = await r.resolve(ProjectsToken).list();
+    projects = await projectService.list();
   } catch (error) {
     logger.error("shaping sessions start: projects not listed", { error: errorName(error) });
     return;
