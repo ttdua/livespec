@@ -21,6 +21,7 @@ import type {
 } from "../../src/domain/request.ts";
 import type {
   AnswerDrafts,
+  AskerSessions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
@@ -109,6 +110,19 @@ export class RecordingRequestInputs implements RequestInputs {
       this.inputs.push(req);
     }
     return ok(undefined);
+  }
+}
+
+/** Every session holds its own role unless `replace` gave it to another one. */
+export class FakeAskerSessions implements AskerSessions {
+  readonly calls: SessionId[] = [];
+  private readonly holders = new Map<SessionId, SessionId>();
+  replace(asker: SessionId, holder: SessionId): void {
+    this.holders.set(asker, holder);
+  }
+  async holderOf(asker: SessionId) {
+    this.calls.push(asker);
+    return this.holders.get(asker) ?? asker;
   }
 }
 

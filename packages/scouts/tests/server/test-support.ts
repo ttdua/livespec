@@ -43,7 +43,7 @@ export async function setupScouts() {
   const parents = new FakeParentSessions();
   const inputs = new FakeResultInputs();
   sessions.set(TASK, [{ id: SCOUT, state: "idle" }]);
-  parents.set(DISPATCHER, { id: DISPATCHER, state: "idle" });
+  parents.set(DISPATCHER, DISPATCHER);
   const clock = new ManualClock(new Date("2026-12-25T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const logger = recordingLogger();

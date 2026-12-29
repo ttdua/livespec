@@ -46,7 +46,7 @@ describe("decideRequestChanges", () => {
 describe("decideRevise", () => {
   const revised = valid({ content: { ...content, ask: "New ask" } });
   test("after changes requested starts round 2", () => {
-    const d = decideRevise(awaiting, revised, { sessionId: sid("s1") }, facts());
+    const d = decideRevise(awaiting, revised, { sessionId: sid("s1") }, sid("s1"), facts());
     if (!d.ok) throw new Error("expected ok");
     expect(d.value.request).toMatchObject({ round: 2, revision: 2, version: 2 });
     expect(d.value.request.state).toEqual({ stage: "open", awaitingRevision: false });
@@ -54,21 +54,36 @@ describe("decideRevise", () => {
     expect(d.value.events.map((e) => e.type)).toEqual(["request.revised"]);
   });
   test("open round keeps its number", () => {
-    const d = decideRevise(openRequest(), revised, { application: true }, facts());
+    const d = decideRevise(openRequest(), revised, { application: true }, undefined, facts());
     expect(d.ok && d.value.request).toMatchObject({ round: 1, revision: 2 });
     expect(d.ok && d.value.request.content.ask).toBe("New ask");
   });
   test("refusals", () => {
-    expect(code(decideRevise(openRequest(), revised, { sessionId: sid("s2") }, facts()))).toBe(
-      "not-the-asker",
-    );
-    expect(code(decideRevise(noAsker(), revised, { sessionId: sid("s1") }, facts()))).toBe(
-      "not-the-asker",
-    );
+    expect(
+      code(decideRevise(openRequest(), revised, { sessionId: sid("s2") }, sid("s1"), facts())),
+    ).toBe("not-the-asker");
+    expect(
+      code(decideRevise(noAsker(), revised, { sessionId: sid("s1") }, undefined, facts())),
+    ).toBe("not-the-asker");
     const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
-    expect(code(decideRevise(closed, revised, { application: true }, facts()))).toBe(
+    expect(code(decideRevise(closed, revised, { application: true }, undefined, facts()))).toBe(
       "request-closed",
     );
+  });
+});
+
+describe("the holder of the asker's role revises", () => {
+  const revised = valid({ content: { ...content, ask: "New ask" } });
+  const by = (session: string) =>
+    decideRevise(openRequest(), revised, { sessionId: sid(session) }, sid("s2"), facts());
+  test("Successor revises", () => {
+    const d = by("s2");
+    if (!d.ok) throw new Error(d.error.code);
+    expect(d.value.request).toMatchObject({ asker: sid("s1"), revision: 2 });
+    expect(d.value.request.content.ask).toBe("New ask");
+  });
+  test("Unrelated session is refused", () => {
+    expect([by("s3"), by("s1")].map(code)).toEqual(["not-the-asker", "not-the-asker"]);
   });
 });
 
@@ -144,7 +159,7 @@ describe("Request changes on a Shaping review", () => {
   test("the closed review refuses every later command and ignores a withdrawal", () => {
     const closed = { ...review(), state: { stage: "changes-requested" as const, at: NOW } };
     expect(code(decideRequestChanges(closed, input, ctx, facts()))).toBe("request-closed");
-    expect(code(decideRevise(closed, valid(), { application: true }, facts()))).toBe(
+    expect(code(decideRevise(closed, valid(), { application: true }, undefined, facts()))).toBe(
       "request-closed",
     );
     expect(code(decideDiscuss(closed, "still there?", facts()))).toBe("request-closed");

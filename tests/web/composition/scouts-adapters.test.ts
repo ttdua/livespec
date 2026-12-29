@@ -1,83 +1,141 @@
-import { describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
-import { inMemorySessionRepository } from "@livespec/session-pool/fakes";
-import type { NewSession, SessionRepository } from "@livespec/session-pool";
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type SessionId } from "@livespec/contracts";
+import type { Scope } from "@livespec/di";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   parentSessionsOf,
   poolSubjectOf,
 } from "../../../apps/web/src/lib/server/composition/scouts-adapters.ts";
+import {
+  EffectDispatcherToken,
+  InputQueueToken,
+  ScoutsToken,
+  SessionPoolToken,
+  ShapingsToken,
+  StoreToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import {
+  createWorld,
+  openShaping,
+  ScriptedAcpSessions,
+  seedProject,
+  shapingSessionsOf,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "../support/sessions.ts";
 
-const shapingId = idOf("shaping", "sh1");
-const subject = { kind: "shaping", shapingId } as const;
-const at = (n: number) => new Date(Date.UTC(2026, 11, 30, 0, 0, n));
+let world: SessionWorld | undefined;
+let app: Scope | undefined;
+afterEach(async () => {
+  await app?.dispose();
+  app = undefined;
+  await world?.dispose();
+  world = undefined;
+});
 
-function session(id: string, over: Partial<NewSession> = {}): NewSession {
+/** An active Shaping whose session dispatched a scout. Without an origin no session is launched. */
+async function surveyed() {
+  world = await createWorld();
+  const wired = wireSessions(world, { agentSessions: new ScriptedAcpSessions() });
+  app = wired;
+  const { projectId } = await seedProject(world, wired);
+  const shapingId = await openShaping(wired, projectId);
+  await until(async () => (await shapingSessionsOf(wired, shapingId)).length === 1, "session");
+  const dispatcher = (await shapingSessionsOf(wired, shapingId))[0]?.id;
+  if (dispatcher === undefined) throw new Error("no Shaping session");
+  const scout = idOf("session", "scout-1");
+  const taskId = `shaping:${shapingId}:scout:1`;
+  const opened = await wired.resolve(ScoutsToken).open({
+    id: scout,
+    taskId,
+    projectId,
+    subject: { kind: "shaping", shapingId },
+    dispatcher,
+    task: "find the callers of rateLimit",
+  });
+  if (!opened.ok) throw new Error(opened.error.code);
+  const key = `scout-result:${scout}`;
   return {
-    id: idOf("session", id),
-    projectId: idOf("project", "p1"),
-    subject: { kind: "shaping", id: shapingId },
-    role: "shaping",
-    generation: 1,
-    taskId: "shaping:sh1",
-    cwd: "/w",
-    work: { kind: "shaping" },
-    phaseKind: null,
-    pack: null,
-    priority: "normal",
-    paused: false,
-    createdAt: at(1),
-    ...over,
+    app: wired,
+    shapingId,
+    dispatcher,
+    /** Submits the survey and runs the due effects. */
+    deliver: async () => {
+      const result = { summary: "three callers", openPoints: [] };
+      const submitted = await wired.resolve(ScoutsToken).submit(taskId, result);
+      if (!submitted.ok) throw new Error(submitted.error.code);
+      await wired.resolve(EffectDispatcherToken).runDue();
+    },
+    replace: async (session: SessionId): Promise<SessionId> => {
+      const replaced = await wired.resolve(SessionPoolToken).replace(session);
+      if (!replaced.ok) throw new Error(replaced.error.code);
+      return replaced.value.session;
+    },
+    resultsOf: async (sessionId: SessionId) =>
+      (await wired.resolve(InputQueueToken).list({ sessionId }))
+        .filter((i) => i.idempotencyKey === key)
+        .map((i) => i.class),
+    deliverEffect: () =>
+      wired
+        .resolve(StoreToken)
+        .selectFrom("store_effects")
+        .select("state")
+        .where("idempotency_key", "=", key)
+        .execute(),
   };
 }
 
-async function seeded(repo: SessionRepository, rows: readonly NewSession[], failed: string[]) {
-  for (const row of rows) await repo.insert(row);
-  for (const id of failed) await repo.setState(idOf("session", id), "failed");
-}
+describe("Result delivery in the app", () => {
+  test("Replaced parent receives the result", async () => {
+    const s = await surveyed();
+    const successor = await s.replace(s.dispatcher);
+    expect(successor).not.toBe(s.dispatcher);
+    await s.deliver();
+    expect(await s.resultsOf(successor)).toEqual(["signal"]);
+    expect(await s.resultsOf(s.dispatcher)).toEqual([]);
+  });
+
+  test.each([
+    { name: "Failed parent keeps the result for its replacement", state: "failed" },
+    { name: "Closed session of an open Shaping", state: "closed" },
+  ] as const)("$name", async ({ state }) => {
+    const s = await surveyed();
+    await sqliteSessionRepository(s.app.resolve(StoreToken)).setState(s.dispatcher, state);
+    await s.deliver();
+    expect(await s.resultsOf(s.dispatcher)).toEqual(["signal"]);
+    const successor = await s.replace(s.dispatcher);
+    expect(successor).not.toBe(s.dispatcher);
+    expect(await s.resultsOf(successor)).toEqual(["signal"]);
+    expect(await s.resultsOf(s.dispatcher)).toEqual([]);
+  });
+
+  test("Closed subject gets no Input", async () => {
+    const s = await surveyed();
+    const declined = await s.app.resolve(ShapingsToken).decline(s.shapingId, "no", "user");
+    expect(declined.ok).toBe(true);
+    await s.deliver();
+    expect(await s.resultsOf(s.dispatcher)).toEqual([]);
+    expect(await s.deliverEffect()).toEqual([{ state: "done" }]);
+  });
+});
 
 describe("Scout results in the app / parent sessions", () => {
-  test("Latest session of the dispatcher's role", async () => {
-    const repo = inMemorySessionRepository();
-    await seeded(
-      repo,
-      [
-        session("g1", { generation: 1, createdAt: at(1) }),
-        session("g2", { generation: 2, createdAt: at(2) }),
-        session("g3", { generation: 3, createdAt: at(3) }),
-        session("sc", { role: "scout", generation: null, taskId: "t", createdAt: at(9) }),
-      ],
-      ["g2"],
+  test("Unknown dispatcher has no holder", async () => {
+    const parents = parentSessionsOf(
+      () => ({ of: async () => undefined }),
+      async () => true,
     );
-    await repo.setState(idOf("session", "g1"), "closed");
-    const parents = parentSessionsOf(() => repo);
-    const dispatcher = idOf("session", "g1");
-    expect(await parents.latestOfRole(dispatcher, subject)).toEqual({
-      id: idOf("session", "g3"),
-      state: "pending",
-    });
-  });
-
-  test("Latest of two, newest failed", async () => {
-    const repo = inMemorySessionRepository();
-    await seeded(
-      repo,
-      [session("g1", { generation: 1 }), session("g2", { generation: 2, createdAt: at(2) })],
-      ["g2"],
-    );
-    const parents = parentSessionsOf(() => repo);
-    expect(await parents.latestOfRole(idOf("session", "g1"), subject)).toEqual({
-      id: idOf("session", "g2"),
-      state: "failed",
-    });
-  });
-
-  test("Unknown dispatcher has no latest", async () => {
-    const parents = parentSessionsOf(() => inMemorySessionRepository());
-    expect(await parents.latestOfRole(idOf("session", "nope"), subject)).toBeUndefined();
+    const subject = { kind: "shaping", shapingId: idOf("shaping", "sh1") } as const;
+    expect(await parents.holderOf(idOf("session", "nope"), subject)).toBeUndefined();
   });
 
   test("Subjects map to the pool's", () => {
-    expect(poolSubjectOf(subject)).toEqual({ kind: "shaping", id: shapingId });
+    const shapingId = idOf("shaping", "sh1");
+    expect(poolSubjectOf({ kind: "shaping", shapingId })).toEqual({
+      kind: "shaping",
+      id: shapingId,
+    });
     const changeId = idOf("change", "c1");
     expect(poolSubjectOf({ kind: "change", changeId })).toEqual({ kind: "change", id: changeId });
   });

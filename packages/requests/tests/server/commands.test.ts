@@ -25,6 +25,8 @@ import {
   type Harness,
 } from "./test-support.ts";
 
+const S2 = idOf("session", "s2");
+
 let h: Harness;
 beforeEach(async () => {
   h = await setupRequests();
@@ -219,6 +221,36 @@ describe("revise", () => {
     expect(codeOf(res)).toBe("not-the-asker");
   });
 
+  test("Successor revises", async () => {
+    const r = must(await h.service.open(question()));
+    h.askers.replace(S1, S2);
+    const next = must(await h.service.revise(r.id, newContent(), { sessionId: S2 }));
+    expect([next.revision, next.content.ask, next.asker]).toEqual([2, "Which port?", S1]);
+    expect(await stored(r.id)).toEqual(next);
+  });
+
+  test("Unrelated session is refused", async () => {
+    const r = must(await h.service.open(question()));
+    h.askers.replace(S1, S2);
+    h.evidence.calls.length = 0;
+    for (const sessionId of [idOf("session", "s3"), S1]) {
+      const res = await h.service.revise(r.id, newContent(), { sessionId });
+      expect(codeOf(res)).toBe("not-the-asker");
+    }
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.evidence.calls).toEqual([]);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+  });
+
+  test("a closed request is refused before the holder is read", async () => {
+    const r = must(await h.service.open(question()));
+    await withdrawStored(h, r.id);
+    const res = await h.service.revise(r.id, newContent(), { sessionId: S2 });
+    expect(codeOf(res)).toBe("request-closed");
+    expect(codeOf(await h.service.reply(r.id, S2, "x"))).toBe("request-closed");
+    expect(h.askers.calls).toEqual([]);
+  });
+
   test("a gate revision runs the findings check again", async () => {
     const r = must(await h.service.open(gate("define-gate")));
     h.findings.set(specReview(), [finding("f1", true)]);
@@ -324,6 +356,14 @@ describe("reply", () => {
     const r = must(await h.service.open(question()));
     expect(codeOf(await h.service.reply(r.id, idOf("session", "s2"), "x"))).toBe("not-the-asker");
   });
+});
+
+test("Successor replies", async () => {
+  const r = must(await h.service.open(question()));
+  h.askers.replace(S1, S2);
+  const reply = must(await h.service.reply(r.id, S2, "from the successor"));
+  expect(codeOf(await h.service.reply(r.id, S1, "from the replaced one"))).toBe("not-the-asker");
+  expect(await h.repo().thread(r.id)).toEqual([reply]);
 });
 
 test("the service has no answering command", () => {

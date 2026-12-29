@@ -9,7 +9,7 @@ import {
   type RequestUnit,
 } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
-import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { createRoleHolders, sqliteSessionRepository } from "@livespec/session-pool/server";
 import { createTestStore } from "@livespec/store/testing";
 import {
   reviewedShapingsOf,
@@ -227,6 +227,11 @@ describe("shapingSessionOf", () => {
     disposers.push(() => store.dispose());
     const repo = sqliteSessionRepository(store.db);
     let opened = 0;
+    let isActive = true;
+    const shapingSession = shapingSessionOf(createRoleHolders(repo), async ({ subject }) => {
+      expect(subject).toEqual({ kind: "shaping", id: SHAPING });
+      return isActive;
+    });
     const open = async (role: "shaping" | "scout"): Promise<SessionId> => {
       opened += 1;
       const id = idOf("session", `${role}-${opened}`);
@@ -247,7 +252,10 @@ describe("shapingSessionOf", () => {
       });
       return id;
     };
-    return { repo, open, current: () => shapingSessionOf(repo).ofShaping(SHAPING) };
+    const closeShaping = () => {
+      isActive = false;
+    };
+    return { repo, open, closeShaping, current: () => shapingSession.ofShaping(SHAPING) };
   }
 
   test("the newest session is returned", async () => {
@@ -258,19 +266,18 @@ describe("shapingSessionOf", () => {
     expect(await s.current()).toBe(second);
   });
 
-  test("a failed newest session is returned", async () => {
+  test.each(["failed", "closed"] as const)("a %s newest session is returned", async (state) => {
     const s = await sessions();
     await s.open("shaping");
-    const failed = await s.open("shaping");
-    await s.repo.setState(failed, "failed");
-    expect(await s.current()).toBe(failed);
+    const ended = await s.open("shaping");
+    await s.repo.setState(ended, state);
+    expect(await s.current()).toBe(ended);
   });
 
-  test("a closed newest session gives none", async () => {
+  test("a closed Shaping gives none", async () => {
     const s = await sessions();
-    const first = await s.open("shaping");
-    await s.repo.setState(first, "failed");
-    await s.repo.setState(await s.open("shaping"), "closed");
+    await s.open("shaping");
+    s.closeShaping();
     expect(await s.current()).toBeUndefined();
   });
 
