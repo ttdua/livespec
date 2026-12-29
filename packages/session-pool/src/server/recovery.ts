@@ -87,7 +87,7 @@ export async function resumeOne(
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
   const cwd = await workingDirectoryOf(core, rec.id, request.cwd);
-  const handle = await openAgent(core, rec.id, () =>
+  const handle = await openAgent(core, rec.id, agentId, () =>
     deps.port.resume({ ...request, agentSessionId }),
   );
   if (handle === "called-off") return handle;

@@ -890,3 +890,26 @@ describe("ACP adapter: failures that are logged", () => {
     ]);
   });
 });
+
+describe("ACP adapter: closing over a hung agent", () => {
+  test("Closing a session rejects a request its agent never answers", async () => {
+    const id = idOf("session", "s1");
+    const r = await open(
+      {
+        configOptions: MODEL_OPTIONS,
+        capabilities: { steering: true },
+        silentOn: ["_session/steering"],
+        defaultTurn: { hold: true },
+      },
+      { command: "pi-acp" },
+    );
+    await r.sessions.create(r.request("s1"));
+    await r.sessions.deliver(id, { inputId: idOf("input", "i1"), text: "go" });
+    const pending = r.sessions.deliver(id, { inputId: idOf("input", "i2"), text: "more" });
+    expect(await until(() => r.received("_session/steering").length === 1)).toBe(true);
+    await r.sessions.close(id);
+    const delivered = await pending;
+    expect(!delivered.ok && delivered.error.code).toBe("closed");
+    expect(await r.spawned[0]?.proc.exited).not.toBeUndefined();
+  });
+});
