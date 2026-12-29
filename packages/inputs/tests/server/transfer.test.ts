@@ -59,6 +59,74 @@ describe("transfer", () => {
     expect(await kindsOf(t, a)).toEqual(["queued"]);
   });
 
+  test("Named Inputs stay", async () => {
+    const t = await setup();
+    const s1 = await t.openSession("s-1");
+    const s2 = await t.openSession("s-2");
+    const a = await enqueue(t, s1, "answer");
+    const b = await enqueue(t, s1, "answer");
+
+    expect(must(await t.delivery.transfer(s1, s2, { keep: (i) => i.id === a }))).toEqual([b]);
+
+    expect(must(await t.queue.get(a))).toMatchObject({ sessionId: s1, state: "queued" });
+    expect(await kindsOf(t, a)).toEqual(["queued"]);
+    expect(must(await t.queue.get(b))).toMatchObject({ sessionId: s2, state: "queued" });
+  });
+
+  test("Failing write moves nothing", async () => {
+    const t = await setup();
+    const s1 = await t.openSession("s-1", "running");
+    const s2 = await t.openSession("s-2");
+    const a = await enqueue(t, s1, "answer");
+    must(await t.delivery.deliver(s1, { wake: true })); // steered, unread
+    const b = await enqueue(t, s1, "signal");
+    const published = t.bus.published.length;
+
+    const transferring = t.delivery.transfer(s1, s2, {
+      inUnit: async () => {
+        throw new Error("scripted write failure");
+      },
+    });
+    await expect(Promise.resolve(transferring)).rejects.toThrow("scripted write failure");
+
+    expect(must(await t.queue.get(a))).toMatchObject({ sessionId: s1, state: "delivered" });
+    expect(must(await t.queue.get(b))).toMatchObject({ sessionId: s1, state: "queued" });
+    expect(await kindsOf(t, a)).toEqual(["queued", "delivered"]);
+    expect(await kindsOf(t, b)).toEqual(["queued"]);
+    expect(t.bus.published).toHaveLength(published);
+  });
+
+  test("A carried write sees the moved Inputs before any event is published", async () => {
+    const t = await setup();
+    const s1 = await t.openSession("s-1");
+    const s2 = await t.openSession("s-2");
+    const a = await enqueue(t, s1, "answer");
+    const b = await enqueue(t, s1, "signal");
+    const published = t.bus.published.length;
+    const seen: unknown[] = [];
+
+    must(
+      await t.delivery.transfer(s1, s2, {
+        keep: (i) => i.id === a,
+        inUnit: async (trx, moved) => {
+          const rows = await trx
+            .selectFrom("inputs")
+            .select("id")
+            .where("session_id", "=", s2)
+            .execute();
+          seen.push(
+            moved,
+            rows.map((r) => r.id),
+            t.bus.published.length,
+          );
+        },
+      }),
+    );
+
+    expect(seen).toEqual([[b], [b], published]);
+    expect(t.bus.published.length).toBe(published + 1);
+  });
+
   test("transfer records an inputs.transfer span", async () => {
     const t = await setup();
     const s1 = await t.openSession("s-1");
