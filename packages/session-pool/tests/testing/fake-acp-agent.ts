@@ -101,7 +101,7 @@ const scenarioSchema = v.object({
   defaultTurn: v.optional(turnSchema),
   replay: v.optional(v.array(v.string())),
   exitDuring: v.optional(v.string()),
-  /** Session setup and close methods that are recorded and never answered. */
+  /** Session setup, close and steering methods that are recorded and never answered. */
   silentOn: v.optional(v.array(v.string())),
   steeringError: v.optional(v.number()),
   /** Raw answer returned during a turn instead of `injected`. */
@@ -463,8 +463,9 @@ function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
       state.record({ method: "session/prompt", params });
       return runPrompt(state, client, params.sessionId);
     })
-    .onRequest("_session/steering", raw, ({ params, requestId }) => {
+    .onRequest("_session/steering", raw, async ({ params, requestId }) => {
       state.record({ method: "_session/steering", params });
+      await state.answering("_session/steering");
       const { answer, endsTurn } = steeringAnswer(state, params);
       const turn = state.inflight;
       if (endsTurn && turn !== undefined) state.pendingEnd = { id: requestId, turn };

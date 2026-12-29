@@ -34,14 +34,17 @@ const alreadyExists = (id: SessionId) =>
   err(domainError<AgentSessionErrorCode>("failed", `Session ${id} already exists`));
 
 /**
- * Deterministic `AgentSessionPort`: starts complete at once unless held, turns end only through
- * `finishTurn`; updates are synchronous.
+ * Deterministic `AgentSessionPort`: starts and deliveries complete at once unless held, turns end
+ * only through `finishTurn`; updates are synchronous.
  */
 export class ScriptedAgentSession implements AgentSessionPort {
   readonly #sessions = new Map<SessionId, Entry>();
   /** The held starts, each with the call that ends it. */
   readonly #starting = new Map<SessionId, () => void>();
   #hold: Promise<void> | undefined;
+  /** The held deliveries, each with the call that rejects it. */
+  readonly #delivering = new Map<SessionId, Set<() => void>>();
+  #holdDeliveries: Promise<void> | undefined;
 
   /**
    * Later `create` and `resume` calls stay pending until their session is closed (they fail with
@@ -52,6 +55,19 @@ export class ScriptedAgentSession implements AgentSessionPort {
     this.#hold = gate.promise;
     return () => {
       this.#hold = undefined;
+      gate.resolve();
+    };
+  }
+
+  /**
+   * Later `deliver` calls stay pending until their session is closed (they fail with `closed`) or
+   * the returned function lets them go.
+   */
+  holdDeliveries(): () => void {
+    const gate = Promise.withResolvers<void>();
+    this.#holdDeliveries = gate.promise;
+    return () => {
+      this.#holdDeliveries = undefined;
       gate.resolve();
     };
   }
@@ -94,6 +110,8 @@ export class ScriptedAgentSession implements AgentSessionPort {
     const entry = this.#sessions.get(id);
     if (!entry) return notFound(id);
     if (entry.state === "closed") return closedError(id);
+    const hold = this.#holdDeliveries;
+    if (hold !== undefined && !(await this.#delivery(id, hold))) return closedError(id);
     const first = entry.results.get(input.inputId);
     if (first !== undefined) return ok(first);
     const result: DeliverResult = entry.state === "idle" ? "started" : "steered";
@@ -132,6 +150,7 @@ export class ScriptedAgentSession implements AgentSessionPort {
     }
     const entry = this.#sessions.get(id);
     if (!entry) return notFound(id);
+    for (const reject of this.#delivering.get(id) ?? []) reject();
     if (entry.state === "closed") return ok(undefined);
     if (entry.state === "running") this.#endTurn(entry, "interrupted", ZERO_USAGE);
     entry.state = "closed";
@@ -186,6 +205,18 @@ export class ScriptedAgentSession implements AgentSessionPort {
     });
     const released = await Promise.race([hold.then(() => true), closed.promise]);
     if (released) this.#starting.delete(id);
+    return released;
+  }
+
+  /** Waits for the hold; `false` when the session was closed first. */
+  async #delivery(id: SessionId, hold: Promise<void>): Promise<boolean> {
+    const closed = Promise.withResolvers<boolean>();
+    const rejects = this.#delivering.get(id) ?? new Set();
+    this.#delivering.set(id, rejects);
+    const reject = () => closed.resolve(false);
+    rejects.add(reject);
+    const released = await Promise.race([hold.then(() => true), closed.promise]);
+    rejects.delete(reject);
     return released;
   }
 

@@ -374,3 +374,32 @@ describe("cancelling a waiting replacement", () => {
     expect(await rows(bed)).toHaveLength(1);
   });
 });
+
+describe("an agent that never finishes starting", () => {
+  test("Silent Shaping agent", async () => {
+    bed = await createBed(BED);
+    bed.port.holdStarts();
+    const { sessions, timers } = setup(bed);
+    const first = sessions.ensure(SHAPING);
+    await until(async () => (await rows(bed)).length === 1);
+    const limitPasses = async () => {
+      const { id } = await newest();
+      await until(() => bed.port.isStarting(id));
+      bed.timers.tick(120_000);
+      await until(async () => (await stateOf(bed, id)) === "failed");
+      await sessions.ensure(SHAPING);
+    };
+    await limitPasses();
+    expect(await first).toBe("opened");
+    pass(bed, timers, 9999);
+    expect(await rows(bed)).toHaveLength(1);
+    pass(bed, timers, 1);
+    await opened(2);
+    await limitPasses();
+    pass(bed, timers, 30_000);
+    await opened(3);
+    await limitPasses();
+    expect(errors().map((l) => l.msg)).toEqual(["shaping session failure cap reached"]);
+    expect(timers.pending()).toBe(0);
+  });
+});

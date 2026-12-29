@@ -160,7 +160,7 @@ async function createAgent(
   if (!assembled.ok) return { failed: assembled.error.code };
   const { request, warnings } = assembled.value;
   const cwd = await workingDirectoryOf(core, starting.id, request.cwd);
-  const handle = await openAgent(core, starting.id, () => deps.port.create(request));
+  const handle = await openAgent(core, starting.id, agent.id, () => deps.port.create(request));
   if (handle === "called-off") return "served";
   if (!handle.ok) {
     await warnRefusedStart(core, starting, handle.error);
