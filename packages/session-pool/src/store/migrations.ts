@@ -112,5 +112,14 @@ export const sessionsMigrations: ModuleMigrations = {
         await sql`alter table sessions add column hold_after integer`.execute(trx);
       },
     },
+    "202701090000_sessions_role_key": {
+      up: async (trx) => {
+        await sql`alter table sessions add column role_key text not null default ''`.execute(trx);
+        await sql`
+          update sessions
+          set role_key = case when role in ('main', 'shaping') then role else task_id end
+        `.execute(trx);
+      },
+    },
   },
 };

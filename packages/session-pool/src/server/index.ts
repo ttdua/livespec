@@ -5,6 +5,7 @@ export { createMcpOrigin } from "./origin.ts";
 export { systemTimers } from "./timers.ts";
 export { sqliteSessionRepository } from "../store/index.ts";
 export { poolMainSessions, type MainSessionsPort } from "./main-sessions.ts";
+export { createRoleHolders, type RoleHolders } from "./role-holders.ts";
 export {
   createShapingSessions,
   type ShapingSessions,

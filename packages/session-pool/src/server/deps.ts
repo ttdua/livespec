@@ -112,6 +112,8 @@ export type SessionView = {
   readonly activityVersion: number;
   /** Whether the session waits after an interrupt; `false` unless it is starting, idle or running. */
   readonly held: boolean;
+  /** Whether the session holds its role now. */
+  readonly current: boolean;
 };
 
 export type { ActivityRow, TriggerRef };

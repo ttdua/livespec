@@ -1,6 +1,7 @@
 import type { OutboxTables } from "@livespec/store";
 import { MILESTONE_KINDS, type SessionId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
+import { roleKeyOf } from "../domain/role.ts";
 import { isLive } from "../domain/session.ts";
 import type { TurnRecord } from "../domain/turn-record.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
@@ -86,6 +87,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           role: s.role,
           generation: s.generation,
           task_id: s.taskId,
+          role_key: s.roleKey ?? roleKeyOf(s.role, s.taskId),
           cwd: s.cwd,
           work: JSON.stringify(s.work),
           phase_kind: s.phaseKind,
@@ -190,7 +192,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .where("subject_kind", "=", subject.kind)
         .where("subject_id", "=", subject.id)
         .orderBy("created_at")
-        .orderBy("id")
+        .orderBy(sql`rowid`)
         .execute();
       return rows.map(rowToSession);
     },

@@ -1005,11 +1005,18 @@ describe("composeApp", () => {
     ),
   };
 
+  // Before the role key migration (202701090000), which is newer than the orchestrator tables.
+  const releasedSessions = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701090000"),
+    ),
+  };
   // Only the detail migration is missing: a filter by date could drop one that already shipped.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(
-      Object.entries(sessionsMigrations.migrations).filter(
+      Object.entries(releasedSessions.migrations).filter(
         ([name]) => name !== "202701040002_sessions_detail_and_hold",
       ),
     ),
@@ -1360,7 +1367,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      releasedSessions,
       shapingsMigrations,
       requestsMigrations,
       unitsMigrations,
