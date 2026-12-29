@@ -138,7 +138,7 @@ describe("change", () => {
     t.ch.sessions.end(id);
     const successor = must(await t.ch.sessions.replaceEnded(id)).session;
     t.world.sessions = [
-      poolSession(main, { state: "closed" }),
+      poolSession(main, { state: "closed", current: false }),
       poolSession(successor, { state: "running" }),
     ];
     must(await t.actions.run(ref(id), "interrupt"));

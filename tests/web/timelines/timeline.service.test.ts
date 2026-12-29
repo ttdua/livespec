@@ -295,7 +295,7 @@ describe("change", () => {
     const main = await t.ch.service.mainSession(id);
     if (main === undefined) throw new Error("no main");
     t.data.sessions = [
-      changeSession(id, "earlier", { state: "closed", createdAt: at(0) }),
+      changeSession(id, "earlier", { state: "closed", createdAt: at(0), current: false }),
       changeSession(id, main, { state: "running" }),
     ];
     expect((await itemOf(t, "change", id)).body.actions).toEqual([

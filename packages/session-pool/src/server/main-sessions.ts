@@ -29,12 +29,13 @@ type Answer = Async<Replaced, "unavailable">;
 
 const unavailable = (message: string) => err(domainError("unavailable", message));
 
-/** Every main session of a change in the order they were stored; the last one holds the role. */
+/** Every main session of a change. */
 async function mainsOf(pool: Pool, id: ChangeId) {
   return (await pool.listSessions({ changeId: id })).filter((s) => s.role === "main");
 }
 
-const holderOf = async (pool: Pool, id: ChangeId) => (await mainsOf(pool, id)).at(-1);
+const holderOf = async (pool: Pool, id: ChangeId) =>
+  (await mainsOf(pool, id)).find((s) => s.current);
 
 /** `work`, with a rejection answered as `unavailable`. */
 async function settled<T>(work: () => Async<T, "unavailable">): Async<T, "unavailable"> {

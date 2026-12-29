@@ -9,6 +9,7 @@ import {
 } from "@livespec/contracts";
 import type { Change, ContextPackage } from "../domain/change.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
+import { createKeyedSerial } from "./keyed-serial.ts";
 import { phaseEntryKey, sendPhaseEntry, type InputSlot } from "./phase-entry.ts";
 import { attempt, currentSessionOf, logPortFailure } from "./port-effects.ts";
 import type { IncomingFinding } from "./ports.ts";
@@ -137,16 +138,25 @@ async function giveIncoming(deps: ChangesServiceDeps, change: Change): Promise<S
   }
 }
 
-/**
- * Gives the change's current main session what it lacks: the context, then the current phase entry,
- * then the incoming findings. Idempotent; a failure is logged and leaves the rest to a later call.
- */
-export async function briefMainSession(deps: ChangesServiceDeps, change: Change): Promise<Step> {
-  if (change.state.stage !== "started") return unavailable();
+async function giveLacking(deps: ChangesServiceDeps, id: ChangeId): Promise<Step> {
+  const change = await readRepo(deps).get(id);
+  if (change?.state.stage !== "started") return unavailable();
   const session = await currentSessionOf(deps, change);
   if (session === undefined) return unavailable();
   const context = await giveContext(deps, change, session);
   if (!context.ok) return context;
   const entry = await givePhaseEntry(deps, change, session);
   return entry.ok ? giveIncoming(deps, change) : entry;
+}
+
+/**
+ * Gives the change's current main session what it lacks: the context, then the current phase entry,
+ * then the incoming findings. Idempotent; a failure is logged and leaves the rest to a later call.
+ */
+export type BriefMainSession = (id: ChangeId) => Promise<Step>;
+
+/** The briefings of one service: those of one change run one after the other. */
+export function createBriefing(deps: ChangesServiceDeps): BriefMainSession {
+  const serial = createKeyedSerial<ChangeId>();
+  return (id) => serial(id, () => giveLacking(deps, id));
 }

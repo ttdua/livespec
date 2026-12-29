@@ -226,6 +226,43 @@ describe("timelines composition", () => {
     expect((await pool.session(main))?.state).toBe("closed");
   });
 
+  async function newSessionBriefsOnce(readFirst: boolean): Promise<void> {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    app = wireSessions(world, { agentSessions: port });
+    const { projectId } = await seedProject(world, app);
+    // Without an origin nothing is launched, so the briefing stays queued and unread.
+    if (readFirst) app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const id = await startChange(app, projectId);
+    const main = await mainSessionOf(app, id);
+    if (main === undefined) throw new Error("no main session stored");
+    const queue = app.resolve(InputQueueToken);
+    const unread = () => queue.list({ sessionId: main }, { states: ["queued", "delivered"] });
+    const pool = app.resolve(SessionPoolToken);
+    if (readFirst) {
+      await until(async () => {
+        if ((await port.state(main)).ok) port.finishTurn(main);
+        return (await unread()).length === 0 && (await pool.session(main))?.state === "idle";
+      }, "briefing read");
+    }
+    expect(await unread()).toHaveLength(readFirst ? 0 : 2);
+    must(await app.resolve(TimelineActionsToken).run({ kind: "change", id }, "new-session"));
+    const successor = await mainSessionOf(app, id);
+    if (successor === undefined || successor === main) throw new Error("not replaced");
+    const keys = (await queue.list({ sessionId: successor })).map((i) => i.idempotencyKey);
+    const suffix = readFirst ? `:${successor}` : "";
+    expect(keys.filter((k) => !k.startsWith("session:")).toSorted()).toEqual([
+      `change:${id}:context${suffix}`,
+      `change:${id}:phase:define:1${suffix}`,
+    ]);
+  }
+
+  test("New session briefs the successor once when the old session had read its briefing", () =>
+    newSessionBriefsOnce(true));
+
+  test("New session briefs the successor once when the old session had not read its briefing", () =>
+    newSessionBriefsOnce(false));
+
   test("Dialog follows the successor", async () => {
     world = await createWorld();
     const port = new ScriptedAcpSessions();

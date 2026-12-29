@@ -260,6 +260,7 @@ export const sessionOf = (id: string, over: Partial<SessionFacts> = {}): Session
   role: "main",
   state: "idle",
   held: false,
+  current: true,
   taskId: `task-of-${id}`,
   createdAt: at(1),
   ...over,

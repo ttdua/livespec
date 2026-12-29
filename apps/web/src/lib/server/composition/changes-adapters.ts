@@ -65,7 +65,7 @@ async function givenTo(
   { changeId, key }: Parameters<InputSink["given"]>[0],
 ): ReturnType<InputSink["given"]> {
   const mains = (await pool().listSessions({ changeId })).filter((s) => s.role === "main");
-  const holder = mains.at(-1)?.id;
+  const holder = mains.find((s) => s.current)?.id;
   const keys = [key, ...mains.map((s) => `${key}:${s.id}`)];
   const found = (await Promise.all(keys.map((k) => queue.byKey(k)))).filter((i) => i !== undefined);
   if (found.length === 0) return "none";

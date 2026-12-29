@@ -8,11 +8,13 @@ import {
   startableRefusal,
   type StartInput,
 } from "../domain/lifecycle.ts";
-import { briefMainSession } from "./brief-main-session.ts";
+import type { BriefMainSession } from "./brief-main-session.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { pinnedFlow, projectRules, unmergedDependencies } from "./gather-exit-facts.ts";
 import { logPortFailure } from "./port-effects.ts";
 import { fromDecision, noFacts, notFound, runCommand, type ChangeResult } from "./run-command.ts";
+
+export type SessionDeps = ChangesServiceDeps & { readonly brief: BriefMainSession };
 
 const unavailable = (): ChangeResult<never> =>
   err(domainError("session-unavailable", "the main session is unavailable"));
@@ -50,7 +52,7 @@ async function recordOpened(deps: ChangesServiceDeps, span: Span, id: ChangeId) 
 
 /** Opens and records the main session unless that was done, then briefs the current one. */
 async function openAndBrief(
-  deps: ChangesServiceDeps,
+  deps: SessionDeps,
   span: Span,
   change: Change,
 ): Promise<ChangeResult<Change>> {
@@ -67,12 +69,12 @@ async function openAndBrief(
     if (!stored.ok) return stored;
     current = stored.value;
   }
-  const briefed = await briefMainSession(deps, current);
+  const briefed = await deps.brief(change.id);
   return briefed.ok ? ok(current) : briefed;
 }
 
 /** Commits Start, then opens and briefs the main session; a failure there leaves Start committed. */
-export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) {
+export async function start(deps: SessionDeps, span: Span, id: ChangeId, actor: Actor) {
   const ran = await runCommand<StartInput, Change>(deps, span, id, {
     actor,
     gather: (change) => gatherStart(deps, change, actor),
@@ -85,7 +87,7 @@ export async function start(deps: ChangesServiceDeps, span: Span, id: ChangeId, 
   return ok(latest ?? ran.result.value);
 }
 
-export async function ensureMainSession(deps: ChangesServiceDeps, span: Span, id: ChangeId) {
+export async function ensureMainSession(deps: SessionDeps, span: Span, id: ChangeId) {
   const change = await readRepo(deps).get(id);
   if (change === undefined) return notFound(id);
   span.setAttribute("project.id", change.projectId);
@@ -103,7 +105,7 @@ function replaceable(change: Change) {
 
 /** Records a row only for a session that took over; a failed briefing does not fail the call. */
 export async function replaceMainSession(
-  deps: ChangesServiceDeps,
+  deps: SessionDeps,
   span: Span,
   id: ChangeId,
   actor: Actor,
@@ -118,7 +120,7 @@ export async function replaceMainSession(
     logPortFailure(deps, "MainSessions.replace", read, replaced.error.code);
     return unavailable();
   }
-  await briefMainSession(deps, (await readRepo(deps).get(id)) ?? read);
+  await deps.brief(id);
   const { session, replaced: tookOver } = replaced.value;
   if (!tookOver) return ok((await readRepo(deps).get(id)) ?? read);
   const ran = await runCommand(deps, span, id, {

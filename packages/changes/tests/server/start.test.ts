@@ -357,6 +357,74 @@ describe("A change stored before the flag", () => {
   });
 });
 
+describe("Briefings of one change", () => {
+  /** A change whose first main session has read its briefing. */
+  async function readBriefing(h: Harness) {
+    const change = await started(h, "x");
+    h.inputs.read(idOf("session", "main-session-1"));
+    return change;
+  }
+
+  /** Holds the next enqueue, which a briefing asks for after `given`, until `release`. */
+  function holdNextEnqueue(h: Harness) {
+    const enqueue = h.inputs.enqueue.bind(h.inputs);
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    h.inputs.enqueue = async (req) => {
+      h.inputs.enqueue = enqueue;
+      reached.resolve();
+      await released.promise;
+      return enqueue(req);
+    };
+    return { reached: reached.promise, release: () => released.resolve() };
+  }
+
+  /** Lets every promise that can settle without outside work settle. */
+  const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  const sentAfterStart = (h: Harness) => h.inputs.inputs.slice(2).map((i) => i.key);
+
+  test("a second briefing waits for the running one", async () => {
+    const h = await setup();
+    const change = await readBriefing(h);
+    const held = holdNextEnqueue(h);
+    const first = h.service.replaceMainSession(change.id, "user");
+    await held.reached;
+    const second = h.service.replaceMainSession(change.id, "user");
+    await settled();
+    held.release();
+    must(await first);
+    must(await second);
+    const s2 = idOf("session", "main-session-2");
+    expect(sentAfterStart(h)).toEqual([
+      `change:${change.id}:context:${s2}`,
+      `change:${change.id}:phase:define:1:${s2}`,
+    ]);
+  });
+
+  test("a waiting briefing gives the entry of the phase the change is in by then", async () => {
+    const h = await setup();
+    const change = await readBriefing(h);
+    const held = holdNextEnqueue(h);
+    const first = h.service.replaceMainSession(change.id, "user");
+    await held.reached;
+    const second = h.service.ensureMainSession(change.id);
+    await settled();
+    h.gates.approve(change.id, "define", 1);
+    h.inputs.failNext();
+    must(await h.service.nextPhase(change.id, "agent"));
+    held.release();
+    await first;
+    await second;
+    const s2 = idOf("session", "main-session-2");
+    expect(sentAfterStart(h)).toEqual([
+      `change:${change.id}:context:${s2}`,
+      `change:${change.id}:phase:define:1:${s2}`,
+      `change:${change.id}:phase:plan:1`,
+    ]);
+  });
+});
+
 describe("Incoming findings", () => {
   const finding = (changeId: ChangeId) => ({
     findingId: "finding-1",

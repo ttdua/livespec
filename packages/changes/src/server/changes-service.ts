@@ -18,6 +18,7 @@ import type {
   ScopeState,
   TimelineStep,
 } from "../domain/change.ts";
+import { createBriefing } from "./brief-main-session.ts";
 import * as commands from "./commands.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
 import * as phases from "./phases.ts";
@@ -118,13 +119,14 @@ function lifecycleCommands(deps: ChangesServiceDeps) {
 
 function flowCommands(deps: ChangesServiceDeps) {
   const command = commandOf(deps);
+  const briefed = { ...deps, brief: createBriefing(deps) };
   return {
     start: (id: ChangeId, actor: Actor) =>
-      command("start", id, (s) => sessions.start(deps, s, id, actor)),
+      command("start", id, (s) => sessions.start(briefed, s, id, actor)),
     ensureMainSession: (id: ChangeId) =>
-      command("ensureMainSession", id, (s) => sessions.ensureMainSession(deps, s, id)),
+      command("ensureMainSession", id, (s) => sessions.ensureMainSession(briefed, s, id)),
     replaceMainSession: (id: ChangeId, actor: Actor) =>
-      command("replaceMainSession", id, (s) => sessions.replaceMainSession(deps, s, id, actor)),
+      command("replaceMainSession", id, (s) => sessions.replaceMainSession(briefed, s, id, actor)),
     nextPhase: (id: ChangeId, actor: Actor) =>
       command("nextPhase", id, (s) => phases.nextPhase(deps, s, id, actor)),
     recordMerge: (id: ChangeId, sha: string) =>
