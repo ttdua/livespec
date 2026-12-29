@@ -7,7 +7,7 @@ The one dialog every request to the user opens in: what is asked and why, the ev
 ## Requirements
 
 ### Requirement: Request dialog
-Every request SHALL open in the dialog kind `request`, whose id is the request id and whose breadcrumb title is the ask. Request cards and chips (also the chip of a waiting request on a timeline row), `Waiting for you` rows, related rows and notification links SHALL open it. An id that names no request SHALL show the "Not found" dialog.
+Every request SHALL open in the dialog kind `request`, whose id is the request id and whose breadcrumb title is the ask. Request cards and chips (also the chip of a waiting request on a timeline row), `Waiting for you` rows, related rows and deep links SHALL open it. An id that names no request SHALL show the "Not found" dialog.
 
 #### Scenario: Request opens from the chat
 - **WHEN** the user clicks the Request card `Which header is trusted?` in the chat
