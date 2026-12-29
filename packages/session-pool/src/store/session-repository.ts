@@ -101,6 +101,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           attempt: s.attempt ?? null,
           tried_models: s.triedModels === undefined ? null : JSON.stringify(s.triedModels),
           pin: s.pin === undefined || s.pin === null ? null : JSON.stringify(s.pin),
+          hold_after: s.holdAfter ?? null,
         })
         .onConflict((oc) => oc.doNothing())
         .returning("id")
@@ -327,6 +328,16 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .updateTable("session_effort_triggers")
         .set({ outcome, decided_at: toIso(at), decision_id: decisionId })
         .where("input_id", "in", inputIds)
+        .execute();
+    },
+
+    async moveTriggers(ids, to, trx) {
+      if (ids.length === 0) return;
+      await trx
+        .updateTable("session_effort_triggers")
+        .set({ session_id: to })
+        .where("input_id", "in", ids)
+        .where("outcome", "is", null)
         .execute();
     },
 

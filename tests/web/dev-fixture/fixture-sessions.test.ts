@@ -15,9 +15,9 @@ function setup() {
       opened.push(r);
       return ok(idOf("session", `pool-${opened.length}`));
     },
-    replace: async (from, generation) => {
-      calls.push(`replace ${from} ${generation}`);
-      return ok(idOf("session", "pool-next"));
+    replace: async (from) => {
+      calls.push(`replace ${from}`);
+      return ok({ session: idOf("session", "pool-next"), replaced: true });
     },
     interrupt: async (id) => {
       calls.push(`interrupt ${id}`);
@@ -52,11 +52,12 @@ describe("createFixtureSessions", () => {
     sessions.usePool(P1);
     const first = await sessions.open({ projectId: P1, changeId: C1, generation: 1 });
     expect(first).toEqual({ ok: true, value: idOf("session", "pool-1") });
-    expect(opened[0]).toMatchObject({ role: "main", cwd: "/fixture/c1", generation: 1 });
+    expect(opened[0]).toMatchObject({ role: "main", cwd: "/fixture/c1" });
+    expect(opened[0]).not.toHaveProperty("generation");
     await sessions.replace({ changeId: C1, from: idOf("session", "pool-1"), generation: 2 });
     await sessions.interrupt(idOf("session", "pool-next"));
     await sessions.close(idOf("session", "pool-next"));
-    expect(calls).toEqual(["replace pool-1 2", "interrupt pool-next", "close pool-next"]);
+    expect(calls).toEqual(["replace pool-1", "interrupt pool-next", "close pool-next"]);
   });
 
   test("clear forgets the projects and the sessions", async () => {

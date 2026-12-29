@@ -116,7 +116,7 @@ function sourceFor(
 
 describe("shapingSessionSource", () => {
   test("request from an active Shaping", async () => {
-    const out = await sourceFor(detail()).read(SHAPING, 2);
+    const out = await sourceFor(detail()).read(SHAPING);
     const { brief, ...rest } = out?.request ?? {};
     expect(brief?.kind).toBe("shaping");
     expect(rest).toEqual({
@@ -125,14 +125,13 @@ describe("shapingSessionSource", () => {
       role: "shaping",
       cwd: project.clonePath,
       work: { kind: "shaping", sourceTags: ["backend", "data"] },
-      generation: 2,
       taskId: `shaping:${SHAPING}`,
     });
   });
 
   test("a failed project lookup logs ids and the code only", async () => {
     const logger = recordingLogger();
-    expect(await sourceFor(detail(), true, logger).read(SHAPING, 1)).toBeUndefined();
+    expect(await sourceFor(detail(), true, logger).read(SHAPING)).toBeUndefined();
     expect(logger.logs).toEqual([
       {
         level: "warn",
@@ -146,7 +145,7 @@ describe("shapingSessionSource", () => {
     const s = detail({
       sources: [{ kind: "reference", ref: "docs/a.md", version: "v1" }],
     });
-    const out = await sourceFor(s).read(SHAPING, 1);
+    const out = await sourceFor(s).read(SHAPING);
     expect(out?.request.work).toEqual({ kind: "shaping" });
   });
 
@@ -154,16 +153,14 @@ describe("shapingSessionSource", () => {
     const declined = detail({
       state: { stage: "declined", closedAt: new Date(0), reason: "no" },
     });
-    expect(await sourceFor(declined).read(SHAPING, 1)).toBeUndefined();
-    expect(
-      await sourceFor(detail({ state: { stage: "queued" } })).read(SHAPING, 1),
-    ).toBeUndefined();
-    expect(await sourceFor(detail(), true).read(SHAPING, 1)).toBeUndefined();
-    expect(await sourceFor(undefined).read(SHAPING, 1)).toBeUndefined();
+    expect(await sourceFor(declined).read(SHAPING)).toBeUndefined();
+    expect(await sourceFor(detail({ state: { stage: "queued" } })).read(SHAPING)).toBeUndefined();
+    expect(await sourceFor(detail(), true).read(SHAPING)).toBeUndefined();
+    expect(await sourceFor(undefined).read(SHAPING)).toBeUndefined();
   });
 
   test("launch brief", async () => {
-    const out = await sourceFor(detail()).read(SHAPING, 1);
+    const out = await sourceFor(detail()).read(SHAPING);
     expect(out?.request.brief).toEqual(
       workBrief({
         kind: "shaping",
@@ -190,7 +187,7 @@ describe("shapingSessionSource", () => {
     );
     expect(text).toContain("read_forge");
     expect(shapingContextText(s)).toBe(text);
-    expect((await sourceFor(s).read(SHAPING, 1))?.context).toBe(text);
+    expect((await sourceFor(s).read(SHAPING))?.context).toBe(text);
   });
 
   test("long content is cut", () => {
@@ -286,7 +283,7 @@ describe("shapingSessionSource", () => {
 describe("later sources", () => {
   test("text of an added issue", async () => {
     const issue = issueWith("Limit requests per IP");
-    const out = await sourceFor(detail({ sources: [issue] })).read(SHAPING, 1);
+    const out = await sourceFor(detail({ sources: [issue] })).read(SHAPING);
     expect(out?.covers).toBe(1);
     expect(out?.sources).toEqual([{ seq: 1, class: "signal", text: shapingSourceText(issue) }]);
     const text = out?.sources[0]?.text ?? "";
@@ -305,7 +302,7 @@ describe("later sources", () => {
           { kind: "reference", ref: "pull-request/7", version: "1", content: "A PR" },
         ],
       }),
-    ).read(SHAPING, 1);
+    ).read(SHAPING);
     const [message, reference] = out?.sources ?? [];
     expect(message).toMatchObject({ seq: 1, class: "instruction" });
     expect(message?.text).toContain("drop the CLI part");
@@ -334,7 +331,7 @@ describe("later sources", () => {
       projects: { get: async () => ok(project) },
       logger: noopLogger,
     });
-    const out = await source.read(SHAPING, 1);
+    const out = await source.read(SHAPING);
     expect(reads).toEqual(["sources", "get"]);
     expect(out?.context).toContain("second");
     expect(out?.covers).toBe(1);
@@ -343,7 +340,7 @@ describe("later sources", () => {
   test("every stored version is answered with its number", async () => {
     const stored = storedOf([issueWith("old"), { ...issueWith("new"), version: "v2" }]);
     const found = detail({ sources: [{ ...issueWith("new"), version: "v2" }] });
-    const out = await sourceFor(found, false, noopLogger, () => stored).read(SHAPING, 1);
+    const out = await sourceFor(found, false, noopLogger, () => stored).read(SHAPING);
     expect(out?.sources.map((s) => [s.seq, blockOf(s.text)])).toEqual([
       [1, "Per-IP cap\n\nold"],
       [2, "Per-IP cap\n\nnew"],
@@ -352,7 +349,7 @@ describe("later sources", () => {
   });
 
   test("no sources cover nothing", async () => {
-    const out = await sourceFor(detail({ sources: [] })).read(SHAPING, 1);
+    const out = await sourceFor(detail({ sources: [] })).read(SHAPING);
     expect(out).toMatchObject({ covers: 0, sources: [] });
   });
 

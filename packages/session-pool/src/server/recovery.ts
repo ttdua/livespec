@@ -8,6 +8,7 @@ import type { PoolCore } from "./context.ts";
 import { continueCutTurn } from "./cut-turn.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
+import { gatherUnread } from "./gather.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   appendPlaceWarnings,
@@ -20,6 +21,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
+import { hasLostRole } from "./role-holders.ts";
 import { moveTo, resumed } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
@@ -142,7 +144,7 @@ export async function failBroken(
  * stored first so `session.ended` listeners already see it; a failed `reopen` (it logs) still ends the session.
  */
 async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> {
-  await reopen(core, rec, rec.generation === null ? null : rec.generation + 1);
+  await reopen(core, rec);
   await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
@@ -150,22 +152,25 @@ function isBroughtUp(core: PoolCore, s: SessionId): boolean {
   return core.launched.has(s) || core.live.get(s) !== undefined;
 }
 
-/** Whether recovery leaves the session alone: over, resting, or already brought up by this pool. */
-function isSettled(core: PoolCore, rec: SessionRecord): boolean {
-  return isOver(rec.state) || rec.state === "resting" || isBroughtUp(core, rec.id);
-}
-
-/** Brings back one session as it is stored now, unless recovery leaves it alone. */
+/**
+ * Brings back one session as it is stored now. One that is over or already brought up by this pool
+ * is left alone, one whose role another session holds is closed, and a holder first gets the Inputs
+ * a stop of the app left with its predecessors. Call only under the session's serial chain.
+ */
 async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise<void> {
   const rec = await core.deps.repo.find(s);
-  if (rec === undefined || isSettled(core, rec)) return;
-  if (rec.state === "pending") {
-    core.scheduler.requestLaunch(s);
-  } else if (rec.state === "starting") {
-    await failAndReopen(core, rec);
-  } else {
-    await resumeOne(core, rec, origin);
+  if (rec === undefined || isOver(rec.state) || isBroughtUp(core, s)) return;
+  if (await hasLostRole(core.deps.repo, rec)) {
+    await endSession(core, rec, { event: "stop", reason: "closed" });
+    return;
   }
+  if (rec.state === "starting") {
+    await failAndReopen(core, rec);
+    return;
+  }
+  await gatherUnread(core, s);
+  if (rec.state === "pending") core.scheduler.requestLaunch(s);
+  else if (rec.state !== "resting") await resumeOne(core, rec, origin);
 }
 
 /**
@@ -203,7 +208,13 @@ export async function recoverSessions(core: PoolCore, origin: string): Promise<v
   deps.origin.set(origin);
   core.removals.track(deps.scratch.sweep((s) => keepsScratch(core, s)));
   await tracedCommand(deps.tracer, "resume", {}, async (span) => {
-    const stored = await deps.repo.listByStates(["pending", "starting", "idle", "running"]);
+    const stored = await deps.repo.listByStates([
+      "pending",
+      "starting",
+      "idle",
+      "running",
+      "resting",
+    ]);
     span.setAttribute("sessions.count", stored.length);
     await Promise.all(stored.map(({ id }) => recoverLogged(core, id, origin)));
     core.kick();

@@ -22,7 +22,6 @@ export function mainRequest(over: Partial<OpenSessionRequest> = {}): OpenSession
   return scoutRequest({
     role: "main",
     work: { kind: "main", phase: "build", areas: [], ui: false },
-    generation: 1,
     taskId: "change:change-1",
     ...over,
   });
@@ -35,7 +34,6 @@ export function shapingRequest(over: Partial<OpenSessionRequest> = {}): OpenSess
     subject: { kind: "shaping", id: SHAPING },
     role: "shaping",
     work: { kind: "shaping" },
-    generation: 1,
     taskId: "shaping:shaping-1",
     brief: {
       kind: "shaping",
@@ -90,6 +88,17 @@ export async function openOk(bed: Bed, r: OpenSessionRequest): Promise<SessionId
   const opened = await bed.pool.open(r);
   if (!opened.ok) throw new Error(`open failed: ${opened.error.code}`);
   return opened.value;
+}
+
+/** Replaces `s` and answers its successor. */
+export async function replaceOk(
+  bed: Bed,
+  s: SessionId,
+  o?: { readonly inheritWait?: boolean },
+): Promise<SessionId> {
+  const replaced = await bed.pool.replace(s, o);
+  if (!replaced.ok) throw new Error(`replace failed: ${replaced.error.code}`);
+  return replaced.value.session;
 }
 
 /** Opens a session and waits until it is idle on the scripted agent. */

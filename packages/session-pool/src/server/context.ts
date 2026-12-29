@@ -6,7 +6,7 @@ import type { LiveSessions } from "./live-sessions.ts";
 import type { PoolListeners } from "./pool-listeners.ts";
 import type { Removals } from "./removals.ts";
 import type { Scheduler } from "./scheduler.ts";
-import type { SessionSerial } from "./serial.ts";
+import type { KeyedSerial, SessionSerial } from "./serial.ts";
 
 /** What every unit of the pool shares; built once by the facade. */
 export type PoolCore = {
@@ -17,6 +17,10 @@ export type PoolCore = {
   readonly interrupts: SessionSerial;
   /** Subagent stops an interrupt left running; `dispose` waits for them. None of them rejects. */
   readonly stops: Set<Promise<void>>;
+  /** Replacements of one role, one after the other, keyed by `roleOf`. */
+  readonly replacements: KeyedSerial<string>;
+  /** Role takeovers and moves of unread Inputs; `dispose` waits for them. None of them rejects. */
+  readonly gathers: Set<Promise<void>>;
   readonly scheduler: Scheduler;
   readonly decisions: LaunchDecisions;
   readonly activity: ActivityPublisher;
@@ -33,4 +37,6 @@ export type PoolCore = {
   readonly removals: Removals;
   /** Runs the scheduler without waiting; a failure is logged. */
   kick(): void;
+  /** Schedules a delivery to a session without waiting; a failure is logged. */
+  deliverSoon(s: SessionId): void;
 };

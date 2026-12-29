@@ -21,6 +21,7 @@ export type {
   McpOrigin,
   OpenSessionRequest,
   PoolTimers,
+  Replaced,
   SessionPool,
   SessionPoolDeps,
   SessionPoolErrorCode,

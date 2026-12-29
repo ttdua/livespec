@@ -1012,7 +1012,8 @@ describe("composeApp", () => {
       Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701090000"),
     ),
   };
-  // Only the detail migration is missing: a filter by date could drop one that already shipped.
+  // The detail migration is missing, and so is what `releasedSessions` leaves out: the role key
+  // migration and every later one. The detail one is named, as a date could drop a shipped one.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(

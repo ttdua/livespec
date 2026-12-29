@@ -1,26 +1,29 @@
 import type { SessionId } from "@livespec/contracts";
 
-/** Runs the work of one session one item at a time, in call order; different sessions run side by side. */
-export type SessionSerial = {
-  run<T>(s: SessionId, work: () => Promise<T>): Promise<T>;
+/** Runs the work of one key one item at a time, in call order; different keys run side by side. */
+export type KeyedSerial<K> = {
+  run<T>(key: K, work: () => Promise<T>): Promise<T>;
   busy(): boolean;
   /** Resolves once nothing is queued or running, work queued meanwhile included. */
   idle(): Promise<void>;
 };
 
-export function createSessionSerial(): SessionSerial {
-  const tails = new Map<SessionId, Promise<unknown>>();
+/** Runs the work of one session one item at a time. */
+export type SessionSerial = KeyedSerial<SessionId>;
+
+export function createKeyedSerial<K>(): KeyedSerial<K> {
+  const tails = new Map<K, Promise<unknown>>();
   return {
-    run(s, work) {
-      const previous = tails.get(s) ?? Promise.resolve();
+    run(key, work) {
+      const previous = tails.get(key) ?? Promise.resolve();
       const result = previous.then(work);
       const tail = result.then(
         () => undefined,
         () => undefined,
       );
-      tails.set(s, tail);
+      tails.set(key, tail);
       void tail.finally(() => {
-        if (tails.get(s) === tail) tails.delete(s);
+        if (tails.get(key) === tail) tails.delete(key);
       });
       return result;
     },
@@ -30,3 +33,5 @@ export function createSessionSerial(): SessionSerial {
     },
   };
 }
+
+export const createSessionSerial = (): SessionSerial => createKeyedSerial<SessionId>();

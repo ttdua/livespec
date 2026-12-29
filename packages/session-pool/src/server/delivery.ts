@@ -3,12 +3,15 @@ import type { SessionId } from "@livespec/contracts";
 import { wakes, type Input } from "@livespec/inputs";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { endWait, wakingInputs } from "./queued.ts";
+import { gatherUnread } from "./gather.ts";
 import { applyMilestone, firstOpenMilestone } from "./milestones.ts";
+import { endWait, wakingInputs } from "./queued.ts";
+import { hasLostRole } from "./role-holders.ts";
 
 /**
- * What may still be handed over, asked before each Input. A wake hands over one: the turn it
- * starts is stored before anything is steered into it, so a hung agent never looks idle.
+ * What may still be handed over, asked before each Input: nothing once the session waits after an
+ * interrupt or another one holds its role. A wake hands over one: the turn it starts is stored
+ * before anything is steered into it, so a hung agent never looks idle.
  */
 function proceedFor(core: PoolCore, rec: SessionRecord, queued: readonly Input[]) {
   // The delivery lists the queue again; an Input it finds there first may be an open milestone.
@@ -19,6 +22,7 @@ function proceedFor(core: PoolCore, rec: SessionRecord, queued: readonly Input[]
     if (!checked.has(input.id)) return false;
     const current = await core.deps.repo.find(rec.id);
     if (current?.holdAfter !== null) return false;
+    if (await hasLostRole(core.deps.repo, current)) return false;
     handed += 1;
     return true;
   };
@@ -50,15 +54,21 @@ export async function deliverNow(core: PoolCore, rec: SessionRecord): Promise<nu
 }
 
 /**
- * Decides what a live session needs after an Input arrived or a turn ended; does nothing for a
- * session the pool does not watch. Never rejects. Not awaited by callers on the chain.
+ * Decides what a live session needs after an Input arrived or a turn ended. The Inputs of a session
+ * that lost its role go to the holder; nothing is done for another one the pool does not watch.
+ * Never rejects. Not awaited by callers on the chain.
  */
 export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
   return core.serial
     .run(s, async () => {
-      if (core.flags.disposed || core.live.get(s) === undefined) return;
+      if (core.flags.disposed) return;
       const rec = await core.deps.repo.find(s);
       if (rec === undefined) return;
+      if (await hasLostRole(core.deps.repo, rec)) {
+        void gatherUnread(core, s);
+        return;
+      }
+      if (core.live.get(s) === undefined) return;
       if (rec.state === "running") {
         // An interrupted turn takes nothing more; its end schedules the next delivery.
         if (rec.holdAfter !== null) return;

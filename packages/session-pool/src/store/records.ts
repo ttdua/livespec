@@ -86,7 +86,9 @@ export type NewSession = Pick<
   | "paused"
   | "createdAt"
 > &
-  Partial<Pick<SessionRecord, "roleKey" | "unitId" | "attempt" | "triedModels" | "pin">>;
+  Partial<
+    Pick<SessionRecord, "roleKey" | "unitId" | "attempt" | "triedModels" | "pin" | "holdAfter">
+  >;
 
 export type LaunchFacts = {
   readonly agentId: AgentId;
@@ -178,6 +180,8 @@ export type SessionRepository = {
     at: Date,
     decisionId: string | null,
   ): Promise<void>;
+  /** Gives the triggers of the listed Inputs that have no outcome yet to `to`, in the caller's transaction. */
+  moveTriggers(ids: readonly InputId[], to: SessionId, trx: Kysely<SessionsTables>): Promise<void>;
   triggerOf(inputId: InputId): Promise<StoredTrigger | undefined>;
   /** Triggers of the session that are not milestones and have no outcome yet, enqueue order. */
   undecidedTriggers(sessionId: SessionId): Promise<readonly StoredTrigger[]>;

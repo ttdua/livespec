@@ -2,7 +2,16 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { createBed, PROJECT, type Bed } from "../testing/index.ts";
 import { poolMainSessions } from "../../src/server/main-sessions.ts";
-import { CHANGE, enqueueOk, mainRequest, stateOf, until } from "../testing/support.ts";
+import {
+  CHANGE,
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  scoutRequest,
+  stateOf,
+  texts,
+  until,
+} from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -11,9 +20,7 @@ afterEach(async () => {
 });
 
 const adapter = () =>
-  poolMainSessions(bed.pool, async (r) =>
-    r.changeId === CHANGE ? mainRequest({ generation: r.generation }) : undefined,
-  );
+  poolMainSessions(bed.pool, async (r) => (r.changeId === CHANGE ? mainRequest() : undefined));
 
 describe("poolMainSessions", () => {
   test("open opens the main session of the generation", async () => {
@@ -50,5 +57,63 @@ describe("poolMainSessions", () => {
     await until(async () => (await stateOf(bed, replaced.value)) === "closed");
     const missing = await main.interrupt(idOf("session", "nope"));
     expect(!missing.ok && missing.error.code).toBe("unavailable");
+  });
+});
+
+describe("replacing a main session", () => {
+  test("Two replacements at once", async () => {
+    bed = await createBed({ tier: "deep" });
+    const first = await openIdle(bed, mainRequest());
+    const answers = await Promise.all([bed.pool.replace(first), bed.pool.replace(first)]);
+    const values = answers.flatMap((a) => (a.ok ? [a.value] : []));
+    expect(values.map((v) => v.replaced)).toEqual([true, false]);
+    expect(values[0]?.session).toBe(values[1]!.session);
+    const listed = await bed.pool.listSessions({ changeId: CHANGE });
+    expect(listed.map((s) => s.generation)).toEqual([1, 2]);
+  });
+
+  test("two replacements of a subagent at once store one session", async () => {
+    bed = await createBed();
+    const first = await openIdle(bed, scoutRequest());
+    const answers = await Promise.all([bed.pool.replace(first), bed.pool.replace(first)]);
+    const values = answers.flatMap((a) => (a.ok ? [a.value] : []));
+    expect(values.map((v) => v.replaced)).toEqual([true, false]);
+    expect(values[0]?.session).toBe(values[1]!.session);
+    expect(await bed.pool.listSessions({ changeId: CHANGE })).toHaveLength(2);
+  });
+
+  test("Replacing a hung main session", async () => {
+    bed = await createBed({ tier: "deep" });
+    const first = await openIdle(bed, mainRequest());
+    await enqueueOk(bed, first, "instruction", "go");
+    await until(async () => (await stateOf(bed, first)) === "running");
+    const release = bed.port.holdDeliveries();
+    const asked = Promise.withResolvers<void>();
+    const deliver = bed.port.deliver.bind(bed.port);
+    bed.port.deliver = (s, input) => {
+      asked.resolve();
+      return deliver(s, input);
+    };
+    const sending = enqueueOk(bed, first, "instruction", "queued");
+    await asked.promise;
+    const before = bed.timers.pending();
+    const replacing = bed.pool.replace(first);
+    await until(() => bed.timers.pending() > before);
+    bed.timers.tick(10_000);
+    const replaced = await replacing;
+    if (!replaced.ok) throw new Error(replaced.error.code);
+    const next = replaced.value.session;
+    expect(await stateOf(bed, first)).toBe("closed");
+    const held = await bed.queue.list({ sessionId: next });
+    expect(held.map((i) => i.text)).toContain("queued");
+    release();
+    await sending;
+    await until(() => texts(bed, next).includes("queued"));
+  });
+
+  test("an unknown session cannot be replaced", async () => {
+    bed = await createBed({ tier: "deep" });
+    const missing = await bed.pool.replace(idOf("session", "nope"));
+    expect(!missing.ok && missing.error.code).toBe("session-not-found");
   });
 });

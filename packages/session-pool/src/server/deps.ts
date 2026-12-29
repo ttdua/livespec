@@ -71,8 +71,6 @@ export type OpenSessionRequest = {
   readonly cwd: string;
   readonly work: Work;
   readonly phaseKind?: PhaseKind;
-  /** Main and Shaping sessions: makes `open` idempotent per generation. */
-  readonly generation?: number;
   readonly taskId: string;
   /** The change's priority, for a change subject; defaults to `normal`. */
   readonly priority?: Priority;
@@ -81,6 +79,11 @@ export type OpenSessionRequest = {
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
   /** Caller-chosen id: opening again with a stored id returns that session. */
   readonly id?: SessionId;
+  /**
+   * A subagent only: the session whose role, notes and answers the new one takes over, also for
+   * another task. An unknown id is ignored.
+   */
+  readonly follows?: SessionId;
   /** The unit the session works on; named on its usage records. */
   readonly unitId?: UnitId;
   /** 1 (the default) for the first attempt. */
@@ -124,10 +127,22 @@ export type { ActivityRow, TriggerRef };
  */
 export type EnqueueOptions = { readonly delivery?: "awaited" | "background" };
 
+/** The session that holds the role after a `replace`. */
+export type Replaced = {
+  readonly session: SessionId;
+  /** Whether this call opened `session` in place of another one. */
+  readonly replaced: boolean;
+};
+
 /** Why a launch cannot proceed until the models or the host change. */
 export type LaunchBlockReason = "no-model" | "no-sandbox";
 
 export type SessionPool = {
+  /**
+   * Stores a `pending` session and answers its id without waiting for its launch. A subject that has
+   * a main or Shaping session, ended or not, answers the one that holds that role. Earlier sessions
+   * of the role are stopped first, which an agent that hangs can delay by 10 seconds.
+   */
   open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
   enqueue(
     s: SessionId,
@@ -137,7 +152,16 @@ export type SessionPool = {
   ): Async<Input, "invalid-input" | "session-not-found">;
   interrupt(s: SessionId): Async<void, "session-not-found" | "unavailable">;
   close(s: SessionId): Async<void, "session-not-found">;
-  replace(s: SessionId, generation: number): Async<SessionId, "session-not-found" | "unavailable">;
+  /**
+   * Opens a successor of `s`, stops the other sessions of its role, moves their unread Inputs and
+   * queues a handoff. Answers the holder and opens nothing when `s` no longer holds its role. With
+   * `inheritWait` the successor keeps the wait after an interrupt. `unavailable` can leave a stored
+   * successor, when only its handoff could not be queued.
+   */
+  replace(
+    s: SessionId,
+    o?: { readonly inheritWait?: boolean },
+  ): Async<Replaced, "session-not-found" | "unavailable">;
   listSessions(
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;

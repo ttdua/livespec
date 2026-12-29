@@ -8,6 +8,7 @@ import {
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   scoutRequest,
   settled,
   stateOf,
@@ -192,10 +193,8 @@ describe("interrupt and stop", () => {
     bed = await createBed({ tier: "deep" });
     const brief = { kind: "change-main", name: "Billing" } as const;
     const old = await openIdle(bed, mainRequest({ brief }));
-    const next = await bed.pool.replace(old, 2);
-    expect(next.ok).toBe(true);
-    if (!next.ok) return;
-    expect((await bed.repo.find(next.value))?.brief).toEqual(brief);
+    const next = await replaceOk(bed, old);
+    expect((await bed.repo.find(next))?.brief).toEqual(brief);
     await until(() => bed.decider.requests.length === 2);
     expect(bed.decider.requests[1]).toMatchObject({ brief });
   });
@@ -206,17 +205,16 @@ describe("interrupt and stop", () => {
     await running(old);
     const token = tokenOf(bed, old);
     const queued = await enqueueOk(bed, old, "notice", "unread");
-    const next = await bed.pool.replace(old, 2);
-    expect(next.ok).toBe(true);
-    if (!next.ok) return;
+    const next = await replaceOk(bed, old);
     await until(async () => (await stateOf(bed, old)) === "closed");
     expect(bed.tokens.resolve(token)).toBeUndefined();
     const moved = await bed.queue.get(queued.id);
-    expect(moved.ok && moved.value.sessionId).toBe(next.value);
-    const inbox = await bed.queue.list({ sessionId: next.value });
-    expect(inbox.map((i) => i.idempotencyKey)).toContain(`session:${next.value}:handoff`);
-    // The handoff instruction wakes the replacement and reaches its agent.
-    await until(() => bed.port.delivered(next.value).some((d) => d.text.includes(old)));
+    expect(moved.ok && moved.value.sessionId).toBe(next);
+    const inbox = await bed.queue.list({ sessionId: next });
+    expect(inbox.map((i) => i.idempotencyKey)).toContain(`session:${next}:handoff`);
+    expect(inbox.find((i) => i.idempotencyKey.endsWith(":handoff"))?.class).toBe("signal");
+    // The handoff wakes the replacement and reaches its agent.
+    await until(() => bed.port.delivered(next).some((d) => d.text.includes(old)));
   });
 });
 

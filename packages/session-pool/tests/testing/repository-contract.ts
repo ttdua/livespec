@@ -3,6 +3,8 @@ import { idOf, type ProjectId } from "@livespec/contracts";
 import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow, SessionSubject } from "../../src/domain/values.ts";
 import type { NewSession, SessionRepository } from "../../src/store/records.ts";
+import type { SessionsTables } from "../../src/store/schema.ts";
+import type { Kysely } from "kysely";
 
 const project: ProjectId = idOf("project", "p1");
 const change = (n: string): SessionSubject => ({ kind: "change", id: idOf("change", n) });
@@ -49,13 +51,20 @@ const turnOf = (seq: number, over: Partial<TurnRecord> = {}): TurnRecord => ({
 /** Behaviour every `SessionRepository` must satisfy; run against SQLite and the in-memory fake. */
 export function describeSessionRepositoryContract(
   label: string,
-  make: () => Promise<{ repo: SessionRepository; dispose(): Promise<void> }>,
+  make: () => Promise<{
+    repo: SessionRepository;
+    /** Passed where the repository takes the caller's transaction. */
+    trx: Kysely<SessionsTables>;
+    dispose(): Promise<void>;
+  }>,
 ): void {
   describe(`Repositories agree: ${label}`, () => {
-    async function withRepo(f: (repo: SessionRepository) => Promise<void>): Promise<void> {
-      const { repo, dispose } = await make();
+    async function withRepo(
+      f: (repo: SessionRepository, trx: Kysely<SessionsTables>) => Promise<void>,
+    ): Promise<void> {
+      const { repo, trx, dispose } = await make();
       try {
-        await f(repo);
+        await f(repo, trx);
       } finally {
         await dispose();
       }
@@ -454,6 +463,34 @@ export function describeSessionRepositoryContract(
         await repo.decideTriggers([idOf("input", "u3")], "kept", at(1), null);
         const open = await repo.undecidedTriggers(session.id);
         expect(open.map((t) => t.trigger.id)).toEqual(["t0", "t2", "t4"]);
+      }));
+
+    test("a session is stored with the wait it inherits", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession({ holdAfter: 7 }));
+        expect(session.holdAfter).toBe(7);
+        expect((await repo.find(session.id))?.holdAfter).toBe(7);
+      }));
+
+    test("moveTriggers gives the undecided triggers of the listed Inputs to another session", () =>
+      withRepo(async (repo, trx) => {
+        const { session } = await repo.insert(newSession());
+        const { session: next } = await repo.insert(newSession({ generation: 2 }));
+        const ids = ["m1", "m2", "m3"].map((n) => idOf("input", n));
+        for (const inputId of ids) {
+          await repo.saveTrigger({
+            inputId,
+            sessionId: session.id,
+            trigger: { kind: "chat", id: inputId },
+          });
+        }
+        await repo.decideTriggers(ids.slice(0, 1), "kept", at(1), null);
+        await repo.moveTriggers([], next.id, trx);
+        await repo.moveTriggers(ids.slice(0, 2), next.id, trx);
+        const owners = await Promise.all(
+          ids.map(async (id) => (await repo.triggerOf(id))?.sessionId),
+        );
+        expect(owners).toEqual([session.id, next.id, session.id]);
       }));
 
     test("decideTriggers sets outcome, decision id and instant on every listed input", () =>

@@ -8,6 +8,7 @@ import {
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   schedulerPass,
   scoutRequest,
   shapingRequest,
@@ -230,11 +231,26 @@ describe("scope of the wait", () => {
   test("Replacement does not wait", async () => {
     const { bed, id } = await waitingMain();
     await enqueueOk(bed, id, "signal", "queued");
-    const next = await bed.pool.replace(id, 2);
-    if (!next.ok) throw new Error("replace failed");
-    await until(() => texts(bed, next.value).length === 2);
-    expect(texts(bed, next.value)[0]).toBe("queued");
-    expect(texts(bed, next.value)[1]).toContain("which was replaced");
+    const next = await replaceOk(bed, id);
+    await until(() => texts(bed, next).length === 2);
+    expect(texts(bed, next)[0]).toBe("queued");
+    expect(texts(bed, next)[1]).toContain("which was replaced");
+  });
+
+  test("A replacement that inherits the wait keeps waiting", async () => {
+    const { bed, id } = await waitingMain();
+    await enqueueOk(bed, id, "signal", "queued");
+    const hold = await holdOf(bed, id);
+    const next = await replaceOk(bed, id, { inheritWait: true });
+    await until(isState(bed, next, "idle"));
+    await enqueueOk(bed, next, "signal", "later");
+    await schedulerPass(bed);
+    expect(texts(bed, next)).toEqual([]);
+    expect(await holdOf(bed, next)).toBe(hold ?? Number.NaN);
+    await enqueueOk(bed, next, "instruction", "go on");
+    await until(() => texts(bed, next).length === 4);
+    expect(texts(bed, next)[0]).toBe("queued");
+    expect(texts(bed, next).slice(2)).toEqual(["later", "go on"]);
   });
 
   test("Interrupt of an idle session starts no wait", async () => {
