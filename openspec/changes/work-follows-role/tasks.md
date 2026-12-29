@@ -34,9 +34,9 @@ Blocked by: 1, 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 The `openWork` port, asked at open, replace, launch and recovery
-- [ ] 5.2 Its adapter over changes, Shapings, review dispatches and surveys
-- [ ] 5.3 Every cut turn continues, except one the user interrupted
+- [x] 5.1 The `openWork` port, asked at open, replace, launch and recovery
+- [x] 5.2 Its adapter over changes, Shapings, review dispatches and surveys
+- [x] 5.3 Every cut turn continues, except one the user interrupted
 
 ## 6. Changes: the main session is addressed by its change
 
