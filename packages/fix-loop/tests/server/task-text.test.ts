@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { PhaseContext } from "@livespec/prompts";
-import { implementerTask, reviewerTask, verifierTask } from "../../src/server/task-text.ts";
+import { fitTask as implementerTask } from "../../src/server/fit-task.ts";
+import { reviewerTask, verifierTask } from "../../src/server/task-text.ts";
 import { attemptOf, loopFinding, loopReceipt, loopRound, loopUnit } from "../testing/builders.ts";
 
 const blocks = (text: string, source: string): string[] =>
