@@ -8,16 +8,16 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Reproduce #388 on the unchanged code and record the result
-- [ ] 2.2 `role_key` on sessions with its migration, and insertion order as the tie-break
-- [ ] 2.3 `createRoleHolders` and `SessionView.current`
+- [x] 2.1 Reproduce #388 on the unchanged code and record the result
+- [x] 2.2 `role_key` on sessions with its migration, and insertion order as the tie-break
+- [x] 2.3 `createRoleHolders` and `SessionView.current`
 
 ## 3. Session pool: agents that hang
 
 Blocked by: none
 
-- [ ] 3.1 A start or resume fails after 120 seconds
-- [ ] 3.2 A stop ends a hung agent after 10 seconds
+- [x] 3.1 A start or resume fails after 120 seconds
+- [x] 3.2 A stop ends a hung agent after 10 seconds
 
 ## 4. Session pool: Inputs and generations follow the role
 
