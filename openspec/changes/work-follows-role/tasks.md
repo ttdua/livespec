@@ -42,12 +42,12 @@ Blocked by: 4
 
 Blocked by: 4, 5
 
-- [ ] 6.1 `MainSessions` by change id, with `replace` and `replaceEnded`
-- [ ] 6.2 `mainSessionOpened` in place of the id and generation; old rows stay readable
-- [ ] 6.3 One idempotent briefing for Start, `ensureMainSession` and `New session`
-- [ ] 6.4 Every reader of the stored id asks for the holder
-- [ ] 6.5 The change dialog and its actions use the holder
-- [ ] 6.6 The dev fixture's main sessions answer by change
+- [x] 6.1 `MainSessions` by change id, with `replace` and `replaceEnded`
+- [x] 6.2 `mainSessionOpened` in place of the id and generation; old rows stay readable
+- [x] 6.3 One idempotent briefing for Start, `ensureMainSession` and `New session`
+- [x] 6.4 Every reader of the stored id asks for the holder
+- [x] 6.5 The change dialog and its actions use the holder
+- [x] 6.6 The dev fixture's main sessions answer by change
 
 ## 7. App start: ended main and Shaping sessions are continued
 
