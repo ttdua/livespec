@@ -78,12 +78,12 @@ Blocked by: 6
 
 Blocked by: 5, 6, 11
 
-- [ ] 10.1 A new session of the same dispatch follows the one before
-- [ ] 10.2 Round 5 waits until the session is quiet
-- [ ] 10.3 Late successors of an ended dispatch, through the app
-- [ ] 10.4 The end of a superseded session stops no build
-- [ ] 10.5 `unit.attempt-finished` carries the round, through the app
-- [ ] 10.6 Drop `round_id` and `reviewsOfChange`
+- [x] 10.1 A new session of the same dispatch follows the one before
+- [x] 10.2 Round 5 waits until the session is quiet
+- [x] 10.3 Late successors of an ended dispatch, through the app
+- [x] 10.4 The end of a superseded session stops no build
+- [x] 10.5 `unit.attempt-finished` carries the round, through the app
+- [x] 10.6 Drop `round_id` and `reviewsOfChange`
 
 ## 11. Fix loop: bounded implementer task
 
