@@ -128,13 +128,12 @@ async function givePhaseEntry(
   return sent.ok ? ok(undefined) : unavailable();
 }
 
-async function giveIncoming(deps: ChangesServiceDeps, change: Change): Promise<Step> {
+/** A failure is logged only: the context and phase entry are delivered already. */
+async function giveIncoming(deps: ChangesServiceDeps, change: Change): Promise<void> {
   try {
     await deps.incoming.handOver(change.id);
-    return ok(undefined);
   } catch {
     logPortFailure(deps, "IncomingFindings.handOver", change, "hand-over-threw");
-    return unavailable();
   }
 }
 
@@ -146,7 +145,8 @@ async function giveLacking(deps: ChangesServiceDeps, id: ChangeId): Promise<Step
   const context = await giveContext(deps, change, session);
   if (!context.ok) return context;
   const entry = await givePhaseEntry(deps, change, session);
-  return entry.ok ? giveIncoming(deps, change) : entry;
+  if (entry.ok) await giveIncoming(deps, change);
+  return entry;
 }
 
 /**

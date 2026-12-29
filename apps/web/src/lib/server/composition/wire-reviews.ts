@@ -72,6 +72,7 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       listing: () => r.resolve(ChangesToken),
       flows: packFlowsOf(r.resolve(PacksToken), sqlitePacksRepository(store)),
       mains: mainSessionReaderOf(r),
+      projects: r.resolve(ProjectsToken),
     }),
     heads: changeHeadsOf(refs, r.resolve(RepoWorkspaceToken)),
     unitFiles: unitFilesOf(units),
@@ -94,7 +95,7 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       shapings: () => r.resolve(ShapingsToken),
     }),
     shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
-    handoff: handoffInputsOf(r.resolve(InputQueueToken)),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken), mainSessionReaderOf(r)),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
@@ -151,6 +152,7 @@ export const reviewsEffectContribution: EffectHandlerContribution = {
     return {
       "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
       "reviews.resume": (effect) => handlers()["reviews.resume"](effect),
+      "reviews.handoff": (effect) => handlers()["reviews.handoff"](effect),
     } satisfies ReviewsHandlers;
   },
 };
@@ -173,7 +175,7 @@ export function unitReviewsOf(r: Resolver): UnitReviews {
 /** The incoming findings the changes service delivers at Start, resolved on first use. */
 export function incomingFindingsOf(r: Resolver): IncomingFindings {
   return {
-    of: (changeId) => r.resolve(ReviewsToken).incomingFindings(changeId),
-    handOver: async () => undefined,
+    of: (changeId) => r.resolve(ReviewsToken).findingsForContext(changeId),
+    handOver: (changeId) => r.resolve(ReviewsToken).handOverIncoming(changeId),
   };
 }

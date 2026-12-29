@@ -9,8 +9,10 @@ import {
   domainError,
   err,
   ok,
+  parseId,
   type Async,
   type ChangeId,
+  type FindingId,
   type GitPort,
   type ProjectId,
 } from "@livespec/contracts";
@@ -82,7 +84,7 @@ async function factOf(
 }
 
 /**
- * One change from the repository on the store; a project's changes with their board status
+ * One change from the repository on the store, unknown once its project is removed; a project's changes with their board status
  * from the changes service, resolved on first use (the service depends on the reviews check).
  */
 export function changeFactsOf(deps: {
@@ -90,11 +92,13 @@ export function changeFactsOf(deps: {
   listing: () => Pick<ChangesService, "listChanges">;
   flows: Pick<PackFlows, "flow">;
   mains: MainSessionReader;
+  projects: { get(id: ProjectId): Promise<{ ok: boolean }> };
 }): ChangeFacts {
   return {
     get: async (id) => {
       const change = await deps.changes.get(id);
-      return change === undefined ? undefined : factOf(change, plainStatus(change), deps);
+      if (change === undefined || !(await deps.projects.get(change.projectId)).ok) return undefined;
+      return factOf(change, plainStatus(change), deps);
     },
     ofProject: async (projectId) => {
       const rows = await deps.listing().listChanges(projectId);
@@ -282,17 +286,42 @@ export function followUpWorkOf(deps: {
   };
 }
 
-const contextKey = (changeId: ChangeId) => `change:${changeId}:context`;
+const HANDOFF_KEY = /^finding:(.+):handoff$/;
 
-/** Handoff Inputs through the Input queue; the context Input is found by its key. */
-export function handoffInputsOf(queue: Pick<InputQueue, "enqueue" | "byKey">): HandoffInputs {
+function handedOff(keys: readonly string[]): ReadonlySet<FindingId> {
+  const ids = keys.flatMap((key) => {
+    const parsed = parseId("finding", HANDOFF_KEY.exec(key)?.[1] ?? "");
+    return parsed.ok ? [parsed.value] : [];
+  });
+  return new Set(ids);
+}
+
+/**
+ * Handoff Inputs through the Input queue. What the main session holds is one read of its Inputs:
+ * its context Input is the one with the change's context key, or that key followed by a session id.
+ */
+export function handoffInputsOf(
+  queue: Pick<InputQueue, "enqueue" | "list">,
+  mains: MainSessionReader,
+): HandoffInputs {
   return {
-    contextDelivered: async (changeId) => (await queue.byKey(contextKey(changeId))) !== undefined,
+    held: async (changeId) => {
+      const session = await mains.current(changeId);
+      if (session === undefined) return undefined;
+      const inputs = await queue.list({ sessionId: session });
+      const key = `change:${changeId}:context`;
+      const contexts = inputs.filter((i) => `${i.idempotencyKey}:`.startsWith(`${key}:`));
+      return {
+        session,
+        ...(contexts.length === 0 ? {} : { context: contexts.map((i) => i.text).join("\n\n") }),
+        handoffs: handedOff(inputs.map((i) => i.idempotencyKey)),
+      };
+    },
     enqueue: async ({ projectId, sessionId, key, text }) => {
       const queued = await queue.enqueue({
         projectId,
         sessionId,
-        class: "instruction",
+        class: "signal",
         text,
         idempotencyKey: key,
       });

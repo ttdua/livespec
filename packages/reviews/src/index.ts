@@ -24,6 +24,7 @@ export type {
   FixEvidence,
   FollowUpWork,
   HandoffInputs,
+  HeldHandoffs,
   ReviewLimits,
   ReviewRequestOpener,
   ReviewRequests,

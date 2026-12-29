@@ -17,7 +17,7 @@ import type { Disposition, Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import { findingIdOf, tooLarge } from "./findings.ts";
-import { handOff } from "./handoff.ts";
+import { handoffEffects } from "./handoff.ts";
 import type { ReviewRepository, ReviewRequestOpener } from "./ports.ts";
 import { nowIso, runWrite, type Touch } from "./run-command.ts";
 
@@ -74,22 +74,19 @@ async function gatherItem(
   };
 }
 
-/** A finding closed in this call, its requests to withdraw and its handoff target. */
+/** A finding closed in this call and its requests to withdraw. */
 type Closed = {
   finding: Finding;
   touch: Touch;
   withdraw: readonly RequestId[];
-  target?: ChangeFact;
 };
 
 function close(finding: Finding, disposition: Disposition, facts: ItemFacts): Closed {
   const pending = finding.decisions.filter((d) => d.state === "pending").map((d) => d.requestId);
-  const target = disposition.kind === "moved-to-change" ? facts.targetChange : undefined;
   return {
     finding: { ...finding, disposition, itemVersion: finding.itemVersion + 1 },
     touch: facts.touch,
     withdraw: disposition.kind === "fixed" ? pending : [],
-    ...(target === undefined ? {} : { target }),
   };
 }
 
@@ -141,7 +138,7 @@ async function storeClosed(
   }
 }
 
-/** Records dispositions and withdraws the requests they end in one unit; handoffs run after commit. */
+/** Records dispositions, their handoff effects and the withdrawal of the requests they end in one unit. */
 export function closeFindings(
   deps: ReviewsServiceDeps,
   changeId: ChangeId,
@@ -157,13 +154,14 @@ export function closeFindings(
       return ok(async (repo, open) => {
         const decided = await decideAll(repo, changeId, items, facts);
         await storeClosed(repo, open, decided.closed);
-        return ok({ value: decided, touched: decided.closed.map((c) => c.touch) });
+        return ok({
+          value: decided,
+          touched: decided.closed.map((c) => c.touch),
+          effects: handoffEffects(decided.closed.map((c) => c.finding)),
+        });
       });
     });
     if (!done.ok) throw new Error("closeFindings never refuses");
-    for (const c of done.value.closed) {
-      await handOff(deps, c.finding, c.target);
-    }
     const accepted = done.value.closed.map((c) => c.finding);
     return ok({ accepted, refused: done.value.refused });
   });
