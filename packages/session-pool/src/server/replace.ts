@@ -6,6 +6,7 @@ import type { PoolCore } from "./context.ts";
 import type { Replaced } from "./deps.ts";
 import { gatherUnread, trackGather } from "./gather.ts";
 import { stopSession } from "./lifecycle.ts";
+import { isWorkOpen } from "./open-work.ts";
 import { storeSuccessor } from "./reopen.ts";
 import { roleOf, sessionsOfRole } from "./role-holders.ts";
 
@@ -66,25 +67,47 @@ async function handOff(
     : err(domainError("unavailable", "the handoff could not be queued"));
 }
 
+/**
+ * Gives `to` the role of `from` and its handoff, then asks for its launch while it waits for one,
+ * also when a step failed. Every step is idempotent, so a call cut short is completed by the next
+ * one.
+ */
+async function handOver(
+  core: PoolCore,
+  from: SessionRecord,
+  to: SessionRecord,
+): Async<void, "unavailable"> {
+  try {
+    await takeOver(core, to);
+    return await handOff(core, from, to.id);
+  } finally {
+    if (to.state === "pending" && !core.launched.has(to.id)) {
+      core.scheduler.requestLaunch(to.id);
+      core.kick();
+    }
+  }
+}
+
 async function replaceHolder(
   core: PoolCore,
   s: SessionRecord,
   inheritWait: boolean,
-): Async<Replaced, "unavailable"> {
-  const holder = (await sessionsOfRole(core.deps.repo, s)).at(-1) ?? s;
-  if (holder.id !== s.id) return ok({ session: holder.id, replaced: false });
+): Async<Replaced, "unavailable" | "work-closed"> {
+  const [holder = s, predecessor = s] = (await sessionsOfRole(core.deps.repo, s)).toReversed();
+  if (!(await isWorkOpen(core, holder.id, holder))) {
+    return err(domainError("work-closed", "the work of the session is not open"));
+  }
+  if (holder.id !== s.id) {
+    const completed = isOver(holder.state)
+      ? ok(undefined)
+      : await handOver(core, predecessor, holder);
+    return completed.ok ? ok({ session: holder.id, replaced: false }) : completed;
+  }
   const stored = await storeSuccessor(core, holder, inheritWait ? holder.holdAfter : null);
   if (!stored.ok) return stored;
   const { session, added } = stored.value;
-  if (!added) return ok({ session: session.id, replaced: false });
-  try {
-    await takeOver(core, session);
-    const handedOff = await handOff(core, holder, session.id);
-    return handedOff.ok ? ok({ session: session.id, replaced: true }) : handedOff;
-  } finally {
-    core.scheduler.requestLaunch(session.id);
-    core.kick();
-  }
+  const handedOver = await handOver(core, holder, session);
+  return handedOver.ok ? ok({ session: session.id, replaced: added }) : handedOver;
 }
 
 /** `SessionPool.replace`; the replacements of one role run one after the other. */
@@ -92,8 +115,13 @@ export async function replaceSession(
   core: PoolCore,
   s: SessionId,
   inheritWait: boolean,
-): Async<Replaced, "session-not-found" | "unavailable"> {
-  const rec = await core.deps.repo.find(s);
-  if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
-  return core.replacements.run(roleOf(rec), () => replaceHolder(core, rec, inheritWait));
+): Async<Replaced, "session-not-found" | "unavailable" | "work-closed"> {
+  try {
+    const rec = await core.deps.repo.find(s);
+    if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
+    return await core.replacements.run(roleOf(rec), () => replaceHolder(core, rec, inheritWait));
+  } catch (error) {
+    core.deps.logger.warn("session replacement failed", { sessionId: s, error: errorName(error) });
+    return err(domainError("unavailable", "the session could not be replaced"));
+  }
 }

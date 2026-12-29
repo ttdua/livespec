@@ -25,6 +25,8 @@ export type LaunchDecisions = {
   markWarnedReadOnly(s: SessionId): void;
   warnedSandbox(s: SessionId): boolean;
   markWarnedSandbox(s: SessionId): void;
+  warnedOpenWork(s: SessionId): boolean;
+  markWarnedOpenWork(s: SessionId): void;
   /** Keeps the first block of the session; later ones are ignored. */
   markBlocked(s: SessionId, reason: LaunchBlockReason): void;
   /** The kept block, once per session: `undefined` after it was taken. */
@@ -41,6 +43,7 @@ export function createLaunchDecisions(): LaunchDecisions {
   const refusals = new Map<SessionId, string>();
   const warned = new Set<SessionId>();
   const warnedSandbox = new Set<SessionId>();
+  const warnedOpenWork = new Set<SessionId>();
   const blocked = new Map<SessionId, LaunchBlockReason | "taken">();
   let cutPoints = 0;
   return {
@@ -62,11 +65,14 @@ export function createLaunchDecisions(): LaunchDecisions {
     markWarnedReadOnly: (s) => void warned.add(s),
     warnedSandbox: (s) => warnedSandbox.has(s),
     markWarnedSandbox: (s) => void warnedSandbox.add(s),
+    warnedOpenWork: (s) => warnedOpenWork.has(s),
+    markWarnedOpenWork: (s) => void warnedOpenWork.add(s),
     forget: (s) => {
       decisions.delete(s);
       refusals.delete(s);
       warned.delete(s);
       warnedSandbox.delete(s);
+      warnedOpenWork.delete(s);
       blocked.delete(s);
     },
   };

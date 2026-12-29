@@ -16,6 +16,7 @@ import {
   ProjectsToken,
   SessionPoolToken,
   SessionTokensToken,
+  StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import {
   bearerOf,
@@ -24,6 +25,7 @@ import {
   MODEL_ID,
   mainSessionOf,
   ScriptedAcpSessions,
+  seedChange,
   seedInlineUnit,
   seedProject,
   startChange,
@@ -110,7 +112,7 @@ describe("read-only sessions in the app", () => {
     await app.resolve(ModelPoolsToken).editModel({ agentId, modelId: MODEL_ID }, { tier: "basic" });
     await o.beforeOpen?.(app);
     app.resolve(McpOriginToken).set(ORIGIN);
-    const changeId = idOf("change", "change-1");
+    const changeId = await seedChange(app.resolve(StoreToken), projectId, "change-1");
     const opened = await app.resolve(SessionPoolToken).open({
       projectId,
       subject: { kind: "change", id: changeId },
@@ -164,7 +166,7 @@ describe("read-only sessions in the app", () => {
     const status = git("status", "--porcelain", "--ignored");
 
     app.resolve(McpOriginToken).set(ORIGIN);
-    const changeId = idOf("change", "change-1");
+    const changeId = await seedChange(app.resolve(StoreToken), projectId, "change-1");
     const opened = await app.resolve(SessionPoolToken).open({
       projectId,
       subject: { kind: "change", id: changeId },
@@ -350,9 +352,10 @@ describe("session pool composition", () => {
     const current = await settings.get();
     const changed = await settings.change(current.version, { reviewerIndependence: true });
     expect(changed.ok).toBe(true);
+    const changeId = await seedChange(app.resolve(StoreToken), projectId, "change-1");
     const opened = await app.resolve(SessionPoolToken).open({
       projectId,
-      subject: { kind: "change", id: idOf("change", "change-1") },
+      subject: { kind: "change", id: changeId },
       role: "reviewer",
       cwd: changeWorktreeOf(world),
       work: {

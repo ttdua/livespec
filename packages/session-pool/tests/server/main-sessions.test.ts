@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, ok } from "@livespec/contracts";
 import { createBed, PROJECT, type Bed } from "../testing/index.ts";
 import { poolMainSessions } from "../../src/server/main-sessions.ts";
 import {
@@ -7,6 +7,8 @@ import {
   enqueueOk,
   mainRequest,
   openIdle,
+  openOk,
+  replaceOk,
   scoutRequest,
   stateOf,
   texts,
@@ -109,6 +111,93 @@ describe("replacing a main session", () => {
     release();
     await sending;
     await until(() => texts(bed, next).includes("queued"));
+  });
+
+  test("a handoff that cannot be queued answers unavailable, and a retry completes it", async () => {
+    bed = await createBed({ tier: "deep" });
+    const first = await openIdle(bed, mainRequest());
+    const enqueue = bed.queue.enqueue;
+    bed.queue.enqueue = async () => {
+      throw new TypeError("secret text");
+    };
+    const failed = await bed.pool.replace(first);
+    expect(!failed.ok && failed.error.code).toBe("unavailable");
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "session replacement failed",
+      fields: { sessionId: first, error: "TypeError" },
+    });
+    const next = (await bed.pool.listSessions({ changeId: CHANGE })).at(-1)!.id;
+    expect(next).not.toBe(first);
+    await until(async () => (await stateOf(bed, next)) === "idle");
+
+    bed.queue.enqueue = enqueue;
+    for (const _ of ["retry", "once more"]) {
+      const retried = await bed.pool.replace(first);
+      expect(retried).toEqual(ok({ session: next, replaced: false }));
+    }
+    const held = await bed.queue.list({ sessionId: next });
+    expect(held.map((i) => i.idempotencyKey)).toEqual([`session:${next}:handoff`]);
+    expect(held[0]?.text).toContain(first);
+    await until(() => texts(bed, next).length === 1);
+  });
+
+  test("replacing again launches a successor that is still pending", async () => {
+    bed = await createBed({ tier: "deep" });
+    const first = await openIdle(bed, mainRequest());
+    const rec = await bed.repo.find(first);
+    // A replacement cut after its insert: nothing asked for the launch.
+    const { session } = await bed.repo.insert({
+      ...rec!,
+      id: idOf("session", "s-next"),
+      generation: 2,
+      holdAfter: null,
+    });
+    const retried = await bed.pool.replace(first);
+    expect(retried).toEqual(ok({ session: session.id, replaced: false }));
+    await until(() => texts(bed, session.id).some((t) => t.includes("which was replaced")));
+    expect(await stateOf(bed, first)).toBe("closed");
+  });
+
+  test("replacing again with a hung holder does not hold up other launches", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+    });
+    const first = await openIdle(bed, mainRequest());
+    const next = await replaceOk(bed, first);
+    await until(() => texts(bed, next).length === 1);
+    const release = bed.port.holdDeliveries();
+    try {
+      const asked = Promise.withResolvers<void>();
+      const deliver = bed.port.deliver.bind(bed.port);
+      bed.port.deliver = (s, input) => {
+        asked.resolve();
+        return deliver(s, input);
+      };
+      const sending = enqueueOk(bed, next, "instruction", "hangs");
+      await asked.promise;
+      expect(await bed.pool.replace(first)).toEqual(ok({ session: next, replaced: false }));
+      const scout = await openOk(bed, scoutRequest());
+      await until(async () => (await stateOf(bed, scout)) === "idle");
+      release();
+      await sending;
+    } finally {
+      release();
+    }
+  });
+
+  test("a superseded session whose holder has ended gets no handoff", async () => {
+    bed = await createBed({ tier: "deep", originSet: false });
+    const first = await openOk(bed, mainRequest());
+    const next = await replaceOk(bed, first);
+    await bed.pool.close(next);
+    const before = await bed.queue.list({ sessionId: next });
+    expect(await bed.pool.replace(first)).toEqual(ok({ session: next, replaced: false }));
+    expect(await bed.queue.list({ sessionId: next })).toEqual(before);
+    expect(await stateOf(bed, next)).toBe("closed");
   });
 
   test("an unknown session cannot be replaced", async () => {
