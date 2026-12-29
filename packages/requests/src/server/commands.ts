@@ -75,11 +75,12 @@ export async function revise(
     gather: async (read) => {
       const valid = validateNewRequest(revisedInput(read, content));
       if (!valid.ok) return valid;
-      const holder = await askerHolderOf(deps, read);
-      const precheck = decideRevise(read, valid.value, by, holder, factsOf(deps));
+      const asking = await askerHolderOf(deps, read);
+      const precheck = decideRevise(read, valid.value, by, asking, factsOf(deps));
       if (!precheck.ok) return precheck;
       const admitted = await admit(deps, valid.value);
-      return admitted.ok ? ok({ valid: valid.value, holder }) : admitted;
+      if (!admitted.ok) return admitted;
+      return ok({ valid: valid.value, holder: await askerHolderOf(deps, read) });
     },
     decide: (request, { valid, holder }, f) => decideRevise(request, valid, by, holder, f),
   });

@@ -242,6 +242,19 @@ describe("revise", () => {
     expect(h.eventTypes()).toEqual(["request.opened"]);
   });
 
+  test("an asker replaced while the evidence is loaded is refused", async () => {
+    const r = must(await h.service.open(question()));
+    const load = h.evidence.load.bind(h.evidence);
+    h.evidence.load = async (projectId, refs) => {
+      h.askers.replace(S1, S2);
+      return load(projectId, refs);
+    };
+    const res = await h.service.revise(r.id, newContent(), { sessionId: S1 });
+    expect(codeOf(res)).toBe("not-the-asker");
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+  });
+
   test("a closed request is refused before the holder is read", async () => {
     const r = must(await h.service.open(question()));
     await withdrawStored(h, r.id);
