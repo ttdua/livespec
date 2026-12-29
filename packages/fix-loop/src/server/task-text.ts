@@ -123,10 +123,10 @@ function implementerFacts(i: ImplementerTask, conflicted: boolean): Fact[] {
 export type TaskContent = {
   readonly phase?: PhaseContext;
   readonly facts: readonly Fact[];
-  readonly requirements?: string;
-  readonly files?: string;
-  readonly verify?: string;
-  readonly failure?: string;
+  readonly requirements?: string | undefined;
+  readonly files?: string | undefined;
+  readonly verify?: string | undefined;
+  readonly failure?: string | undefined;
   /** `head` names the finding; `detail` is empty once nothing of its text is left. */
   readonly findings: readonly { readonly head: string; readonly detail: string }[];
   /** Oldest first. */

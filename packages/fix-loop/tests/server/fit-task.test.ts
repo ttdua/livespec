@@ -156,7 +156,7 @@ describe("bounded implementer task", () => {
     expect(text.isWellFormed()).toBe(true);
   });
 
-  test("phase sections that alone exceed the limit are left out before a finding", () => {
+  test("phase sections that alone exceed the limit are left out before the requirements", () => {
     const phase = {
       phase: {
         id: "build",
@@ -173,6 +173,10 @@ describe("bounded implementer task", () => {
     const text = fitTask(input({ phase, findings: findings(2) }));
     expect(text.length).toBeLessThanOrEqual(MAX_TASK_CHARS);
     expect(blocks(text, "open-finding")).toHaveLength(2);
-    expect(leftOut(text)).toEndWith("; phase notes cut");
+    expect(blocks(text, "files")).toEqual(["src/form.ts"]);
+    expect(blocks(text, "verify-command")).toEqual(["bun test form"]);
+    expect(blocks(text, "requirements")[0]).toContain("Requirement: Login");
+    expect(blocks(text, "requirements")[0]).toContain("Scenario: Logout scenario");
+    expect(leftOut(text)).toBe("finding texts shortened; failure output cut; phase notes cut");
   });
 });

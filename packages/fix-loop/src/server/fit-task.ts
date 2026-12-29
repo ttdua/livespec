@@ -65,8 +65,7 @@ function textCut(
     apply: (c, keep) => {
       const text = c[field];
       if (text === undefined || text.length <= keep) return c;
-      const { [field]: _, ...rest } = c;
-      return stating(keep === 0 ? rest : { ...c, [field]: shorten(text, keep) }, what);
+      return stating({ ...c, [field]: keep === 0 ? undefined : shorten(text, keep) }, what);
     },
   };
 }
@@ -96,10 +95,10 @@ const CUTS: readonly Cut[] = [
   earlierReports,
   findingTexts,
   textCut("failure", tailOf, "failure output cut"),
+  phaseSections,
   textCut("files", headOf, "files cut"),
   textCut("verify", headOf, "Verify command cut"),
   textCut("requirements", headOf, "requirements cut"),
-  phaseSections,
   lastFindings,
 ];
 
