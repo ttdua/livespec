@@ -257,7 +257,8 @@ async function failLaunch(
 
 /**
  * Serves one waiting launch under the session's chain; waits while there is no origin, model or
- * slot, and closes a session whose work is no longer open. Tells the launch blocked listeners once the chain is left.
+ * slot, and closes a session whose work is no longer open. Tells the launch blocked listeners once
+ * the chain is left.
  */
 export async function serveLaunch(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
   const outcome = await launchOnChain(core, s);

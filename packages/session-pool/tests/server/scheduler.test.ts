@@ -1,14 +1,43 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type SessionId } from "@livespec/contracts";
+import { ManualClock, noopLogger } from "@livespec/contracts/fakes";
+import { createScheduler } from "../../src/server/scheduler.ts";
 import { createBed, type Bed } from "../testing/index.ts";
 import { enqueueOk, openIdle, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
-let bed: Bed;
-afterEach(async () => {
-  await bed.pool.dispose();
-  await bed.dispose();
+test("a launch requested again keeps its place", async () => {
+  const clock = new ManualClock(new Date("2026-12-15T10:00:00Z"));
+  const subjectStart = clock.now();
+  const served: SessionId[] = [];
+  const scheduler = createScheduler(
+    clock,
+    noopLogger,
+    () => ({
+      wake: async () => "dropped",
+      launch: async (s) => {
+        served.push(s);
+        return "served";
+      },
+    }),
+    async () => ({ tier: 3, priority: "normal", subjectStart, paused: false }),
+  );
+  const [early, late] = [idOf("session", "s-early"), idOf("session", "s-late")];
+  scheduler.requestLaunch(early);
+  clock.advance(1000);
+  scheduler.requestLaunch(late);
+  clock.advance(1000);
+  scheduler.requestLaunch(early);
+  await scheduler.run();
+  expect(served).toEqual([early, late]);
 });
 
 describe("scheduler", () => {
+  let bed: Bed;
+  afterEach(async () => {
+    await bed.pool.dispose();
+    await bed.dispose();
+  });
+
   test("Wake goes before a launch", async () => {
     bed = await createBed({ totalSessions: 1 });
     const running = await openIdle(bed, scoutRequest({ taskId: "a" }));

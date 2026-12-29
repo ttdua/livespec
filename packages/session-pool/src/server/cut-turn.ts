@@ -6,8 +6,9 @@ const TEXT = "The app restarted while you were working. Continue your task.";
 
 /**
  * Queues the signal to continue for a session stored `running` before its resume, unless it waits
- * after an interrupt or an Input that wakes it is already queued. Rejects when the signal cannot be queued. Call only under the
- * session's serial chain, after the requeue and before the session is stored `idle`.
+ * after an interrupt or an Input that wakes it is already queued. Rejects when the signal cannot be
+ * queued. Call only under the session's serial chain, after the requeue and before the session is
+ * stored `idle`.
  */
 export async function continueCutTurn(core: PoolCore, rec: SessionRecord): Promise<void> {
   const { queue, logger } = core.deps;

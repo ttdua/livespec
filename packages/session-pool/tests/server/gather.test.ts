@@ -340,22 +340,30 @@ describe("Inputs follow the role", () => {
     });
   });
 
-  test("Inputs already moved are delivered while a later move has not ended", async () => {
+  test("Inputs of several predecessors reach the holder in queue order", async () => {
     const bed = await newBed();
     const first = await openIdle(bed, mainRequest());
     const second = await replaceOk(bed, first);
     const next = await replaceOk(bed, second);
     await until(async () => (await stateOf(bed, next)) === "running");
-    await leave(bed, second, "two");
+    await leave(bed, second, "older");
     const held = heldGate();
+    const reached = Promise.withResolvers<void>();
     const transfer = bed.delivery.transfer.bind(bed.delivery);
     bed.delivery.transfer = async (from, to, opts) => {
-      if (from === second) await held.opened;
+      if (from === second) {
+        reached.resolve();
+        await held.opened;
+      }
       return transfer(from, to, opts);
     };
-    await enqueueOk(bed, first, "answer", "late");
-    await until(() => texts(bed, next).includes("late"));
-    expect(await unreadOf(bed, second)).toEqual(["two"]);
+    await enqueueOk(bed, first, "answer", "newer");
+    await reached.promise;
+    // Runs on the holder's chain, so after any delivery scheduled so far.
+    await bed.pool.isQuiet(next);
+    held.open();
+    await until(() => texts(bed, next).includes("older") && texts(bed, next).includes("newer"));
+    expect(texts(bed, next).slice(-2)).toEqual(["older", "newer"]);
   });
 
   test("Disposing waits for a running gather", async () => {

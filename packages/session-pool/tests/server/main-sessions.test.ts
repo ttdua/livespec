@@ -159,6 +159,36 @@ describe("replacing a main session", () => {
     expect(await stateOf(bed, first)).toBe("closed");
   });
 
+  test("replacing again with a hung holder does not hold up other launches", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+    });
+    const first = await openIdle(bed, mainRequest());
+    const next = await replaceOk(bed, first);
+    await until(() => texts(bed, next).length === 1);
+    const release = bed.port.holdDeliveries();
+    try {
+      const asked = Promise.withResolvers<void>();
+      const deliver = bed.port.deliver.bind(bed.port);
+      bed.port.deliver = (s, input) => {
+        asked.resolve();
+        return deliver(s, input);
+      };
+      const sending = enqueueOk(bed, next, "instruction", "hangs");
+      await asked.promise;
+      expect(await bed.pool.replace(first)).toEqual(ok({ session: next, replaced: false }));
+      const scout = await openOk(bed, scoutRequest());
+      await until(async () => (await stateOf(bed, scout)) === "idle");
+      release();
+      await sending;
+    } finally {
+      release();
+    }
+  });
+
   test("a superseded session whose holder has ended gets no handoff", async () => {
     bed = await createBed({ tier: "deep", originSet: false });
     const first = await openOk(bed, mainRequest());

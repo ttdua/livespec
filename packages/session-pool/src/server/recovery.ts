@@ -155,8 +155,9 @@ function isBroughtUp(core: PoolCore, s: SessionId): boolean {
 
 /**
  * Brings back one session as it is stored now. One that is over or already brought up by this pool
- * is left alone, one of closed work or whose role another session holds is closed, and a holder first
- * gets the Inputs a stop of the app left with its predecessors. Call only under the session's serial chain.
+ * is left alone, one of closed work or whose role another session holds is closed, and a holder
+ * first gets the Inputs a stop of the app left with its predecessors. Call only under the session's
+ * serial chain.
  */
 async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise<void> {
   const rec = await core.deps.repo.find(s);

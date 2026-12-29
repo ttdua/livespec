@@ -68,8 +68,9 @@ async function handOff(
 }
 
 /**
- * Gives `to` the role of `from` and its handoff, then asks for its launch, also when a step failed.
- * Every step is idempotent, so a call cut short is completed by the next one.
+ * Gives `to` the role of `from` and its handoff, then asks for its launch while it waits for one,
+ * also when a step failed. Every step is idempotent, so a call cut short is completed by the next
+ * one.
  */
 async function handOver(
   core: PoolCore,
@@ -80,8 +81,10 @@ async function handOver(
     await takeOver(core, to);
     return await handOff(core, from, to.id);
   } finally {
-    core.scheduler.requestLaunch(to.id);
-    core.kick();
+    if (to.state === "pending" && !core.launched.has(to.id)) {
+      core.scheduler.requestLaunch(to.id);
+      core.kick();
+    }
   }
 }
 
