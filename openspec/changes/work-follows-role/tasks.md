@@ -89,7 +89,7 @@ Blocked by: 5, 6, 11
 
 Blocked by: none
 
-- [ ] 11.1 The task holds at most 100,000 characters and states its cuts
+- [x] 11.1 The task holds at most 100,000 characters and states its cuts
 
 ## 12. Acceptance and docs
 
