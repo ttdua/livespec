@@ -88,19 +88,17 @@ function reviewMethods(db: Kysely<FixLoopTables>): ReviewMethods {
     const row = await query.executeTakeFirst();
     return row && rowToReview(row);
   };
-  const inOpeningOrder = async (query: ReturnType<typeof reviews>) => {
-    const rows = await query
-      .orderBy("opened_at")
-      .orderBy(sql`rowid`)
-      .execute();
-    return rows.map(rowToReview);
-  };
   return {
     review: (sessionId) => one(reviews().where("session_id", "=", sessionId)),
     reviewByTask: (taskId) => one(reviews().where("task_id", "=", taskId)),
-    reviewsOfChange: (changeId) => inOpeningOrder(reviews().where("change_id", "=", changeId)),
-    activeReviews: () =>
-      inOpeningOrder(reviews().where("state_kind", "in", ["opening", "running"])),
+    async activeReviews() {
+      const rows = await reviews()
+        .where("state_kind", "in", ["opening", "running"])
+        .orderBy("opened_at")
+        .orderBy(sql`rowid`)
+        .execute();
+      return rows.map(rowToReview);
+    },
     async putReview(dispatch) {
       const row = reviewToRow(dispatch);
       await db

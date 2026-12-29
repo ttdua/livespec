@@ -33,7 +33,9 @@ export async function latestSession(
 export const isOpen = (s: LoopSession): boolean => s.state !== "closed" && s.state !== "failed";
 
 /** The stop a closed session gives. */
-export const closedReason = (s: LoopSession | undefined): StopReason | undefined => {
+export const closedReason = (
+  s: LoopSession | undefined,
+): Extract<StopReason, "interrupted" | "session-closed"> | undefined => {
   if (s?.state !== "closed") return undefined;
   return s.endReason === "interrupted" ? "interrupted" : "session-closed";
 };

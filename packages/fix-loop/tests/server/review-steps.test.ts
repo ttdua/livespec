@@ -297,7 +297,7 @@ describe("End of a review dispatch", () => {
     await h.turns();
     await h.emit("change.resumed", { changeId: CHANGE });
     await h.turns();
-    expect((await h.repo.reviewsOfChange(CHANGE))[0]?.state.kind).toBe("opening");
+    expect((await h.repo.activeReviews())[0]?.state.kind).toBe("opening");
     release();
     const { sessionId } = must(await call);
     await h.idle();
@@ -599,12 +599,12 @@ describe("Continuing after a restart", () => {
     const release = h.sessions.holdChain("open");
     const call = h.service.dispatchReviewer({ changeId: CHANGE, subject: { kind: "change" } });
     await h.turns();
-    const [opening] = await h.repo.reviewsOfChange(CHANGE);
-    expect(opening?.state.kind).toBe("opening");
+    const [opening] = await h.repo.activeReviews();
+    if (opening?.state.kind !== "opening") throw new Error("no dispatch is being opened");
     const stopped = h.stop();
     await h.boot();
     expect((await h.reviews.ofChange(CHANGE))[0]?.state).toBe("cancelled");
-    expect((await h.repo.reviewsOfChange(CHANGE))[0]?.state).toMatchObject({
+    expect(await reviewState(h, opening.sessionId)).toMatchObject({
       kind: "cancelled",
       reason: "app-restarted",
     });
@@ -612,7 +612,7 @@ describe("Continuing after a restart", () => {
     await stopped;
     await call;
     await h.idle();
-    expect((await h.repo.reviewsOfChange(CHANGE))[0]?.state.kind).toBe("cancelled");
+    expect((await reviewState(h, opening.sessionId))?.kind).toBe("cancelled");
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
   });

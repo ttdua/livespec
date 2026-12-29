@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type FindingId } from "@livespec/contracts";
+import { idOf, type FindingId, type ReviewId, type SessionId } from "@livespec/contracts";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { openStore } from "@livespec/store";
 import { changePath, unitPath } from "@livespec/repo-git";
 import {
   ChangesToken,
   FixLoopToken,
+  ModelPoolsToken,
   ProjectsToken,
   RequestsToken,
   ReviewsToken,
@@ -11,8 +14,9 @@ import {
   TimelinesToken,
   UnitsToken,
   UserAnswersToken,
+  type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import { MODEL_ID, until } from "../support/sessions.ts";
+import { AGENT_ID, MODEL_ID, until } from "../support/sessions.ts";
 import {
   BROAD_MODEL_ID,
   buildOf,
@@ -42,8 +46,11 @@ async function world(o: Parameters<typeof loopWorld>[0] = {}): Promise<LoopWorld
   return current;
 }
 
-async function restarted(w: LoopWorld): Promise<LoopWorld> {
-  current = await restartLoop(w);
+async function restarted(
+  w: LoopWorld,
+  beforeRecovery?: Parameters<typeof restartLoop>[1],
+): Promise<LoopWorld> {
+  current = await restartLoop(w, beforeRecovery);
   return current;
 }
 
@@ -178,6 +185,216 @@ async function expectOneCommitMerged(w: LoopWorld, form: Awaited<ReturnType<type
   });
 }
 
+/** What the agents are asked, in order: each Input, a task by its round, and each effort. */
+function recordAgentCalls(w: LoopWorld) {
+  const calls: { sessionId: SessionId; what: string }[] = [];
+  const { port } = w;
+  const deliver = port.deliver.bind(port);
+  const setEffort = port.setEffort.bind(port);
+  port.deliver = (sessionId, input) => {
+    const round = /Round: (\d) of /.exec(input.text)?.[1];
+    calls.push({ sessionId, what: round === undefined ? input.text : `round ${round}` });
+    return deliver(sessionId, input);
+  };
+  port.setEffort = (sessionId, effort) => {
+    calls.push({ sessionId, what: `effort ${effort}` });
+    return setEffort(sessionId, effort);
+  };
+  return calls;
+}
+
+/** Stores what the recovery of a stopped app stores for `of`: a pending successor of its task. */
+async function storeSuccessorOf(w: LoopWorld, of: SessionId): Promise<SessionId> {
+  const store = openStore<AppDatabase>(w.sessions.databasePath);
+  try {
+    const repo = sqliteSessionRepository(store);
+    const rec = await repo.find(of);
+    if (rec === undefined) throw new Error(`no session ${of}`);
+    const id = w.ids.next("session");
+    await repo.insert({ ...rec, id, createdAt: w.clock.now() });
+    return id;
+  } finally {
+    await store.destroy();
+  }
+}
+
+/** Dispatches `form` to an implementer that has its task and whose agent start never ends. */
+async function startingImplementer(w: LoopWorld): Promise<SessionId> {
+  w.port.holdStarts();
+  const asked = Promise.withResolvers<void>();
+  const pool = w.app.resolve(SessionPoolToken);
+  const isQuiet = pool.isQuiet.bind(pool);
+  pool.isQuiet = (s) => {
+    asked.resolve();
+    return isQuiet(s);
+  };
+  await dispatchForm(w);
+  // The step now waits for the session's chain, which the agent start holds.
+  await asked.promise;
+  const implementer = (await subagentsOf(w, "implementer")).at(0)?.id;
+  if (implementer === undefined) throw new Error("no implementer");
+  await until(() => w.port.isStarting(implementer), "implementer starting");
+  return implementer;
+}
+
+async function dispatchReview(w: LoopWorld) {
+  const dispatched = await w.app
+    .resolve(FixLoopToken)
+    .dispatchReviewer({ changeId: w.changeId, subject: { kind: "unit", unitId: w.unitId } });
+  if (!dispatched.ok) throw new Error(dispatched.error.code);
+  return dispatched.value;
+}
+
+async function completeRound(w: LoopWorld, roundId: ReviewId): Promise<void> {
+  const completed = await w.app.resolve(ReviewsToken).completeReview(roundId, "clean");
+  if (!completed.ok) throw new Error(completed.error.code);
+}
+
+const FILLERS = Array.from({ length: 4 }, (_, i) => idOf("session", `filler-${i}`));
+
+/** Takes every slot of the agent, so that a launch waits. */
+async function fillSlots(app: LoopWorld["app"]): Promise<void> {
+  const model = { agentId: idOf("agent", AGENT_ID), modelId: MODEL_ID };
+  const { slots } = app.resolve(ModelPoolsToken);
+  for (const sessionId of FILLERS) {
+    const taken = await slots.acquire({ sessionId, model, role: "scout", purpose: "work" });
+    if (!taken.ok) throw new Error(taken.error.code);
+  }
+}
+
+/** Frees the slots of `fillSlots` and has the waiting launches tried again. */
+async function freeSlots(w: LoopWorld): Promise<void> {
+  const { slots } = w.app.resolve(ModelPoolsToken);
+  for (const sessionId of FILLERS) slots.release(sessionId);
+  await w.bus.publish([
+    {
+      id: idOf("event", "slots-freed"),
+      type: "project.settings-changed",
+      occurredAt: w.clock.now(),
+      projectId: w.projectId,
+      payload: { version: 1, changed: [] },
+    },
+  ]);
+}
+
+const slotHolders = (w: LoopWorld) =>
+  w.app
+    .resolve(ModelPoolsToken)
+    .slots.held()
+    .map((s) => s.sessionId);
+
+/**
+ * Runs `form` to round 5, whose session, that of round 4, is reattached with a queued note and runs
+ * a turn on it when the loop goes on; returns that session.
+ */
+async function busyInRoundFive(
+  w: LoopWorld,
+  calls: ReturnType<typeof recordAgentCalls>,
+): Promise<SessionId> {
+  const pool = w.app.resolve(SessionPoolToken);
+  await dispatchForm(w);
+  for (const round of [1, 2, 3]) await reportRound(w, round);
+  const { sessionId } = await taskOfRound(w, 4);
+  const noteRuns = () => until(() => calls.some((c) => c.what === "a queued note"), "note runs");
+  const reattach = pool.reattach.bind(pool);
+  pool.reattach = async (s) => {
+    const reattached = await reattach(s);
+    await noteRuns();
+    return reattached;
+  };
+  w.verify.duringNextRun = async () => {
+    expect((await pool.rest(sessionId)).ok).toBe(true);
+    const noted = await pool.enqueue(sessionId, {
+      projectId: w.projectId,
+      class: "instruction",
+      text: "a queued note",
+      idempotencyKey: "queued-note",
+    });
+    expect(noted.ok).toBe(true);
+  };
+  await reportRound(w, 4);
+  await noteRuns();
+  await w.app.resolve(FixLoopToken).idle();
+  return sessionId;
+}
+
+describe("Successors in the fix loop", () => {
+  test("Unread note reaches the replacement", async () => {
+    const w = await world();
+    await dispatchForm(w);
+    const { sessionId: dead } = await taskOfRound(w, 1);
+    const noted = await w.app.resolve(FixLoopToken).sendNote(w.unitId, "use the shared cap");
+    expect(noted.ok).toBe(true);
+    w.port.emit(dead, { kind: "exited", code: 1 });
+    await until(async () => (await subagentsOf(w, "implementer")).length === 2, "replacement");
+    const { sessionId, tasks } = await taskOfRound(w, 1);
+    expect(sessionId).not.toBe(dead);
+    const notes = () =>
+      w.port.delivered(sessionId).filter((d) => d.text.includes("use the shared cap"));
+    await until(() => notes().length > 0, "note delivered");
+    await w.app.resolve(FixLoopToken).idle();
+    expect(notes()).toHaveLength(1);
+    expect(tasks).toHaveLength(1);
+    expect(w.port.delivered(sessionId)).toHaveLength(2);
+  });
+
+  test("Predecessor closed after its successor", async () => {
+    const w = await world();
+    const predecessor = await startingImplementer(w);
+    await w.app.dispose();
+    const successor = await storeSuccessorOf(w, predecessor);
+
+    const next = await restarted(w);
+    const { sessionId, tasks } = await taskOfRound(next, 1);
+    await next.app.resolve(FixLoopToken).idle();
+    expect(sessionId).toBe(successor);
+    expect(tasks).toHaveLength(1);
+    expect(await sessionStateOf(next.app, predecessor)).toBe("closed");
+    expect(await buildState(next)).toMatchObject({ kind: "building", round: 1 });
+    expect(await buildState(next)).not.toHaveProperty("stop");
+  });
+
+  test("Late successor of an ended dispatch", async () => {
+    const w = await world();
+    await builtForm(w);
+    const { roundId, sessionId: reviewer } = await dispatchReview(w);
+    await completeRound(w, roundId);
+    await until(async () => (await sessionStateOf(w.app, reviewer)) === "closed", "closed");
+    await w.app.dispose();
+    const successor = await storeSuccessorOf(w, reviewer);
+
+    const next = await restarted(w);
+    await next.app.resolve(SessionPoolToken).recovered();
+    await next.app.resolve(FixLoopToken).idle();
+    expect(await sessionStateOf(next.app, successor)).toBe("closed");
+    expect(slotHolders(next)).not.toContain(successor);
+    expect(next.port.requestOf(successor)).toBeUndefined();
+    expect(next.port.delivered(successor)).toEqual([]);
+  });
+
+  test("Successor of a running dispatch", async () => {
+    const w = await world();
+    await builtForm(w);
+    w.port.holdStarts();
+    const { roundId, sessionId: reviewer } = await dispatchReview(w);
+    await until(() => w.port.isStarting(reviewer), "reviewer starting");
+    await w.app.dispose();
+
+    const next = await restarted(w);
+    await next.app.resolve(SessionPoolToken).recovered();
+    const reviewers = await subagentsOf(next, "reviewer");
+    expect(reviewers).toHaveLength(2);
+    const successor = reviewers[1]!.id;
+    await until(() => next.port.delivered(successor).length > 0, "review task");
+    await next.app.resolve(FixLoopToken).idle();
+    expect(next.port.delivered(successor)).toHaveLength(1);
+    await completeRound(next, roundId);
+    await until(async () => (await sessionStateOf(next.app, successor)) === "closed", "closed");
+    const rounds = await next.app.resolve(ReviewsToken).listFindings(next.changeId);
+    expect(rounds.map((r) => [r.id, r.state])).toEqual([[roundId, "completed"]]);
+  });
+});
+
 describe("Fix loop wiring", () => {
   test("Unit built through the app", async () => {
     const w = await world();
@@ -232,11 +449,19 @@ describe("Fix loop wiring", () => {
 
   test("Five rounds through the app", async () => {
     const w = await world();
+    const finished: { unitId: string; round: number; outcome: string }[] = [];
+    w.bus.subscribe("unit.attempt-finished", (e) => {
+      const { unitId, round, outcome } = e.payload;
+      finished.push({ unitId, round, outcome });
+    });
     await dispatchForm(w);
     for (const round of [1, 2, 3, 4, 5]) await reportRound(w, round);
     await until(async () => (await buildState(w))?.kind === "ended", "build ended");
     const form = await formOf(w);
     expect(finishesOf(form.receipts)).toEqual([1, 2, 3, 4, 5].map((round) => [round, "red"]));
+    expect(finished).toEqual(
+      [1, 2, 3, 4, 5].map((round) => ({ unitId: w.unitId, round, outcome: "red" })),
+    );
     expect(form.status).toBe("stuck");
     expect(await buildState(w)).toMatchObject({ kind: "ended", outcome: "stuck", round: 5 });
     const implementers = await subagentsOf(w, "implementer");
@@ -245,6 +470,55 @@ describe("Fix loop wiring", () => {
     const waiting = await w.app.resolve(RequestsToken).listWaiting(w.projectId);
     expect(waiting.map((r) => [r.kind, r.subject])).toEqual([
       ["stuck", { kind: "change", changeId: w.changeId, unitId: w.unitId }],
+    ]);
+  });
+
+  test("Round five on a busy session", async () => {
+    const w = await world();
+    const calls = recordAgentCalls(w);
+    const sessionId = await busyInRoundFive(w, calls);
+    w.port.finishTurn(sessionId);
+    await taskOfRound(w, 5);
+    await w.app.resolve(FixLoopToken).idle();
+    expect(calls.filter((c) => c.sessionId === sessionId).map((c) => c.what)).toEqual([
+      "round 4",
+      "a queued note",
+      "effort max",
+      "round 5",
+    ]);
+  });
+
+  test("Round five on a session that is launching", async () => {
+    const w = await world();
+    const waiting = await busyInRoundFive(w, recordAgentCalls(w));
+    await w.app.dispose();
+    const successor = await storeSuccessorOf(w, waiting);
+
+    const refusedAsBusy = Promise.withResolvers<void>();
+    const next = await restarted(w, async (app) => {
+      await fillSlots(app);
+      const pool = app.resolve(SessionPoolToken);
+      const setFixRoundEffort = pool.setFixRoundEffort.bind(pool);
+      pool.setFixRoundEffort = async (s, round) => {
+        const set = await setFixRoundEffort(s, round);
+        if (!set.ok && set.error.code === "session-busy") refusedAsBusy.resolve();
+        return set;
+      };
+    });
+    const calls = recordAgentCalls(next);
+    await refusedAsBusy.promise;
+    expect(await sessionStateOf(next.app, successor)).toBe("pending");
+    await freeSlots(next);
+    const ofSuccessor = () => calls.filter((c) => c.sessionId === successor).map((c) => c.what);
+    await until(async () => {
+      if ((await next.port.state(successor)).ok) next.port.finishTurn(successor);
+      return ofSuccessor().includes("round 5");
+    }, "task of round 5");
+    await next.app.resolve(FixLoopToken).idle();
+    expect(next.port.requestOf(successor)?.effort).not.toBe("max");
+    expect(ofSuccessor().filter((what) => what !== "a queued note")).toEqual([
+      "effort max",
+      "round 5",
     ]);
   });
 
@@ -308,21 +582,7 @@ describe("Fix loop wiring", () => {
 
   test("An implementer that is still starting does not hold the disposal", async () => {
     const w = await world();
-    w.port.holdStarts();
-    const asked = Promise.withResolvers<void>();
-    const pool = w.app.resolve(SessionPoolToken);
-    const isQuiet = pool.isQuiet.bind(pool);
-    pool.isQuiet = (s) => {
-      asked.resolve();
-      return isQuiet(s);
-    };
-    await dispatchForm(w);
-    // The step now waits for the session's chain, which the agent start holds.
-    await asked.promise;
-    await until(async () => {
-      const implementer = (await subagentsOf(w, "implementer")).at(0);
-      return implementer !== undefined && w.port.isStarting(implementer.id);
-    }, "implementer starting");
+    await startingImplementer(w);
     await w.app.dispose();
 
     const next = await restarted(w);

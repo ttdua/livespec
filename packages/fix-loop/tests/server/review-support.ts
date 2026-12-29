@@ -56,6 +56,9 @@ export async function dispatchVerifier(h: Loop, findingIds: readonly FindingId[]
   return result;
 }
 
+/** The session, and so the key, of the first dispatch of a loop that opened no session before. */
+export const FIRST = idOf("session", "session-1");
+
 export const F1 = idOf("finding", "f-1");
 export const F2 = idOf("finding", "f-2");
 

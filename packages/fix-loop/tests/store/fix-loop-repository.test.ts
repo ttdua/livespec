@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { migrateToLatest, storeMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { NEW_COUNTERS, type BuildState } from "../../src/domain/build.ts";
@@ -111,6 +112,49 @@ describe("fix loop store", () => {
       expect(recorded.rows.map((r) => r.name)).toContain("202701040001_fixloop_create_tables");
     }));
 
+  test("stored review dispatches keep their round without the round column", async () => {
+    const created = "202701040001_fixloop_create_tables";
+    const before = {
+      ...fixLoopMigrations,
+      migrations: Object.fromEntries(
+        Object.entries(fixLoopMigrations.migrations).filter(([name]) => name <= created),
+      ),
+    };
+    const store = await createTestStore<FixLoopDb>({ modules: [before] });
+    try {
+      for (const [id, round] of [
+        ["s-1", ROUND],
+        ["s-2", null],
+      ] as const) {
+        const work = {
+          kind: "reviewer",
+          ...(round ? { roundId: round } : {}),
+          subject: { kind: "change" },
+        };
+        await sql`
+          insert into fixloop_review
+            (session_id, task_id, change_id, project_id, phase_id, iteration, opened_at, work,
+              round_id, state_kind, state)
+          values (${id}, ${`review:${id}`}, ${CHANGE}, 'p-1', 'review', 1, 0, ${JSON.stringify(work)},
+            ${round}, 'opening', '{"kind":"opening"}')
+        `.execute(store.db);
+      }
+      await migrateToLatest(store.db, [storeMigrations, fixLoopMigrations]);
+      const columns = await sql<{ name: string }>`pragma table_info(fixloop_review)`.execute(
+        store.db,
+      );
+      expect(columns.rows.map((c) => c.name)).not.toContain("round_id");
+      const kept = await sqliteFixLoopRepository(store.db).activeReviews();
+      const subject = { kind: "change" } as const;
+      expect(kept.map((d) => [d.sessionId, d.work])).toEqual([
+        [SESSION, { kind: "reviewer", roundId: ROUND, subject }],
+        [NEXT, { kind: "reviewer", subject }],
+      ]);
+    } finally {
+      await store.dispose();
+    }
+  });
+
   test.each(states)("a build round-trips in state %o", (state) =>
     withRepo(async (repo) => {
       const build = buildOf({
@@ -176,7 +220,6 @@ describe("fix loop store", () => {
       await repo.putReview(dispatch);
       expect(await repo.review(SESSION)).toEqual(dispatch);
       expect(await repo.reviewByTask(dispatch.taskId)).toEqual(dispatch);
-      expect(await repo.reviewsOfChange(CHANGE)).toEqual([dispatch]);
       const active = dispatch.state.kind === "opening" || dispatch.state.kind === "running";
       expect(await repo.activeReviews()).toEqual(active ? [dispatch] : []);
     }),
