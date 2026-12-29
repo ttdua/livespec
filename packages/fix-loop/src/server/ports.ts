@@ -65,6 +65,8 @@ export type LoopOpenRequest = {
   readonly changeId: ChangeId;
   readonly role: LoopRole;
   readonly cwd: string;
+  /** The session whose role, unread notes and answers the new one takes over. */
+  readonly follows?: SessionId;
   readonly work: Work;
   readonly brief: WorkBrief;
   readonly phaseKind: PhaseKind;
@@ -93,7 +95,7 @@ export type LoopSessions = {
   ofTask(changeId: ChangeId, taskId: string): Promise<readonly LoopSession[]>;
   taskOf(s: SessionId): Promise<string | undefined>;
   mainModel(changeId: ChangeId): Promise<ModelRef | undefined>;
-  /** Idempotent by `r.id`. */
+  /** Idempotent by `r.id`; `work-closed` when the change has closed. */
   open(r: LoopOpenRequest): Async<SessionId, string>;
   /**
    * Idempotent by `i.key`; `signal` and `instruction` wake an idle session. Returns once the
@@ -103,6 +105,7 @@ export type LoopSessions = {
   close(s: SessionId): Promise<void>;
   rest(s: SessionId): Promise<"done" | "busy">;
   reattach(s: SessionId): Async<void, string>;
+  /** `session-busy` while the session runs a turn or waits for its launch. */
   setFixRoundEffort(s: SessionId, fixRound: number): Async<void, string>;
   /** Not pending, starting or running, and no queued Input that wakes. */
   isQuiet(s: SessionId): Promise<boolean>;
@@ -151,8 +154,6 @@ export type FixLoopRepository = {
   putAttempt(a: Attempt): Promise<void>;
   review(sessionId: SessionId): Promise<ReviewDispatch | undefined>;
   reviewByTask(taskId: string): Promise<ReviewDispatch | undefined>;
-  /** Opening order. */
-  reviewsOfChange(changeId: ChangeId): Promise<readonly ReviewDispatch[]>;
   /** Opening or running, in opening order. */
   activeReviews(): Promise<readonly ReviewDispatch[]>;
   putReview(d: ReviewDispatch): Promise<void>;

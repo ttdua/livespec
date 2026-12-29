@@ -1020,6 +1020,13 @@ describe("composeApp", () => {
       Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701090000"),
     ),
   };
+  // The review round migration (202701090001) is newer than the role key migration.
+  const releasedFixLoop = {
+    ...fixLoopMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(fixLoopMigrations.migrations).filter(([name]) => name < "202701090000"),
+    ),
+  };
   // The detail migration is missing, and so is what `releasedSessions` leaves out: the role key
   // migration and every later one. The detail one is named, as a date could drop a shipped one.
   const sessionsBeforeDetail = {
@@ -1057,7 +1064,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      fixLoopMigrations,
+      releasedFixLoop,
       orchestratorBeforeClarifications,
     ]);
     const at = "2026-12-24T00:00:00.000Z";
@@ -1382,7 +1389,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      fixLoopMigrations,
+      releasedFixLoop,
       orchestratorBeforeClarifications,
     ]);
     await store.destroy();

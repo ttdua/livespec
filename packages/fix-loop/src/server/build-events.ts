@@ -1,4 +1,5 @@
 import type { ChangeId, SessionId, UnitId } from "@livespec/contracts";
+import { closedReason, latestSession } from "./build-facts.ts";
 import { readRepo, recordSessionStop, recordStops } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
 
@@ -33,7 +34,10 @@ async function stopChange(
   }
 }
 
-/** A closed implementer stops its build; a dead one is replaced by the step. */
+/**
+ * A closed implementer stops its build, unless its task has a newer session; a dead one is replaced
+ * by the step.
+ */
 async function sessionEnded(
   rt: LoopRuntime,
   to: LoopSignals,
@@ -46,9 +50,9 @@ async function sessionEnded(
   if (build === undefined) return;
   if (closed) {
     await stopChange(rt, to, build.changeId);
-    const session = (await rt.sessions.ofTask(build.changeId, taskId)).find((x) => x.id === s);
-    const reason = session?.endReason === "interrupted" ? "interrupted" : "session-closed";
-    const unitId = await recordSessionStop(rt, taskId, reason);
+    const latest = await latestSession(rt, build, taskId);
+    const reason = latest?.id === s ? closedReason(latest) : undefined;
+    const unitId = reason && (await recordSessionStop(rt, taskId, reason));
     if (unitId !== undefined) return to.runNow(unitId);
   }
   to.request(build.unitId);

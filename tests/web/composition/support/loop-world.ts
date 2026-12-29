@@ -144,9 +144,16 @@ export async function loopWorld(
   return { ...world, port, sessions, clock, changeId, unitId, main };
 }
 
-/** A new container on the store of a disposed one, with a new agent adapter. */
-export async function restartLoop(w: LoopWorld): Promise<LoopWorld> {
+/**
+ * A new container on the store of a disposed one, with a new agent adapter; `beforeRecovery` runs
+ * before its pool recovers the sessions.
+ */
+export async function restartLoop(
+  w: LoopWorld,
+  beforeRecovery?: (app: Scope) => Promise<void>,
+): Promise<LoopWorld> {
   const { app, bus, port } = await start(w);
+  await beforeRecovery?.(app);
   app.resolve(McpOriginToken).set(ORIGIN);
   const dispose = async () => {
     await app.dispose();

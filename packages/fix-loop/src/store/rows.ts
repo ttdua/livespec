@@ -157,7 +157,6 @@ export function reviewToRow(d: ReviewDispatch): FixLoopReviewTable {
     opened_at: d.openedAt.getTime(),
     blocked: d.blocked ?? null,
     work: JSON.stringify(d.work),
-    round_id: d.work.kind === "reviewer" ? (d.work.roundId ?? null) : null,
     state_kind: d.state.kind,
     state: stateJson(d.state),
   };

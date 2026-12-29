@@ -92,6 +92,8 @@ export async function buildingStep(
   if (!state.reported || session === undefined) {
     const delivered = await deliverTask(rt, { build, state, change, unit, span });
     if (delivered.kind === "workspace-failed") return halt(rt, s, unit, "workspace-failed");
+    if (delivered.kind === "work-closed") return halt(rt, s, unit, "change-closed");
+    if (delivered.kind === "busy") return "wait";
     if (delivered.kind === "lost") return moveToNewSession(rt, s, state.counters);
     session = delivered.session;
   }
