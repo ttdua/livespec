@@ -60,7 +60,7 @@ idea / issue / message ──► orchestrator routes
 4. **Store first, act after.** A restart loses and duplicates nothing.
 5. **Structured data.** Workflow data and durable docs are typed records in
    SQLite; markdown only for prose inside a record.
-6. **Least attention.** The user is notified only when an answer is needed;
+6. **Least attention.** The user's attention is asked for only when an answer is needed;
    every request carries the context needed to answer it.
 
 ## 4. Shaping: how new work enters

@@ -25,10 +25,7 @@ export function createFixtureWaiting(): FixtureWaiting {
       },
     }),
     add: (projectId, row) =>
-      void rows.set(projectId, [
-        ...seededOf(projectId).filter((r) => r.id !== row.id || r.round !== row.round),
-        row,
-      ]),
+      void rows.set(projectId, [...seededOf(projectId).filter((r) => r.id !== row.id), row]),
     clear: () => rows.clear(),
   };
 }

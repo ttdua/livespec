@@ -15,23 +15,15 @@ export type AppConfig = Readonly<{
   }>;
   log: Readonly<{ level: LogLevel }>;
   forge: Readonly<{ teaConfig: string | undefined; teaConfigPaths: readonly string[] }>;
-  notifications: Readonly<{ desktop: boolean }>;
 }>;
 
 export type Scalar = string | number | boolean;
 
 export const isScalar = (value: unknown): value is Scalar =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean";
-export type Section = "server" | "storage" | "telemetry" | "log" | "forge" | "notifications";
+export type Section = "server" | "storage" | "telemetry" | "log" | "forge";
 /** Every known section, in file order. */
-export const SECTIONS: readonly Section[] = [
-  "server",
-  "storage",
-  "telemetry",
-  "log",
-  "forge",
-  "notifications",
-];
+export const SECTIONS: readonly Section[] = ["server", "storage", "telemetry", "log", "forge"];
 
 /** Known keys only, file key names (snake_case). */
 export type ConfigFileValues = { [S in Section]?: Record<string, Scalar> };

@@ -48,9 +48,7 @@ import type { TimelineStamps } from "#lib/features/timelines/server/timeline-sta
 import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
-import type { BrowserFeeds } from "#lib/features/notifications/server/browser-feeds.ts";
-import type { DesktopNotifier, WaitingRequests } from "#lib/features/notifications/server/ports.ts";
-import type { SystemProblemFeed } from "#lib/features/notifications/server/system-problems.ts";
+import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
 import type { ConfigSettings } from "@livespec/config";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
 import type {
@@ -219,13 +217,6 @@ export const TimelineActionsToken = token<TimelineActions>("TimelineActions");
 /** Live counters of the timeline dialogs; disposal releases their event subscriptions. */
 export const TimelineStampsToken = token<TimelineStamps>("TimelineStamps");
 export const WaitingRequestsToken = token<WaitingRequests>("WaitingRequests");
-export const BrowserFeedsToken = token<BrowserFeeds>("BrowserFeeds");
-export const SystemProblemFeedToken = token<SystemProblemFeed>("SystemProblemFeed");
-export const DesktopNotifierToken = token<DesktopNotifier>("DesktopNotifier");
-/** The desktop notification service; `ready` resolves once its start-up seed is done, disposal stops it. */
-export const DesktopNotificationsToken = token<{ ready: Promise<void>; stop(): void }>(
-  "DesktopNotifications",
-);
 export const OrchestratorToken = token<OrchestratorService>("Orchestrator");
 /** The merged read of each change's issues: routing links and approved Shapings. */
 export const ChangeIssuesToken = token<ChangeIssuesRead>("ChangeIssues");

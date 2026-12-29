@@ -57,7 +57,7 @@ type Counter = ReturnType<typeof countingReports>;
 export type Handles = {
   source: FixtureSource;
   attention: Attention;
-  /** Waiting requests the journeys seed; the notifications and the attention count read them. */
+  /** Waiting requests the journeys seed; the attention count reads them. */
   waiting: FixtureWaiting;
   counters: FixtureCounters;
   /** The usage reports call counter (`decorateUsageReports`); always on, like the dialog fixtures. */
@@ -187,7 +187,7 @@ export type FixtureAdapters = UiAdapters & {
  * `ui` adapters for the dev composer: the fixture source and the usage call counter always (they
  * predate the flag); the waiting requests, attention, forge, git, environment, model, pool
  * and settings fakes only with `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters
- * (requests-backed waiting counts and notifications).
+ * (requests-backed waiting counts).
  */
 export function devFixtureAdapters(
   env: Readonly<Record<string, string | undefined>>,

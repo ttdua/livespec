@@ -13,7 +13,7 @@ Status: **approved design reference** (2026-12-06).
 | Language | TypeScript (strict) | the same compiler line as pi-livespec |
 | Web | SvelteKit 3, Svelte 5 (runes, async, remote functions), forked `@sveltejs/adapter-bun` | spike: `$lib` → `#lib`, `kysely/migration` |
 | UI kit | shadcn-svelte + Tailwind CSS 4 | dialogs, tables, forms |
-| Server calls | **SvelteKit remote functions** for every UI call: `query`, `form`, `command`, and **`query.live`** (async generator streamed over SSE, kit PR #15957) for live data (board, timelines, chat, dialogs, notifications); `form`/`command` call `.reconnect()` on the live queries they affect. `+server` only for the MCP endpoint. Usage rules: section 1b | decided |
+| Server calls | **SvelteKit remote functions** for every UI call: `query`, `form`, `command`, and **`query.live`** (async generator streamed over SSE, kit PR #15957) for live data (board, timelines, chat, dialogs); `form`/`command` call `.reconnect()` on the live queries they affect. `+server` only for the MCP endpoint. Usage rules: section 1b | decided |
 | Validation | Valibot (Standard Schema, accepted by remote functions) | one schema per tool argument and form |
 | Database | SQLite (`bun:sqlite`) + Kysely 0.29 + `kysely-bun-sqlite-dialect`; FTS5 trigram | WAL, one file |
 | Orchestrator | `@earendil-works/pi-durable`, `chord`, `pi-ai` (pinned), SQLite storage through `node:sqlite` with prefix `pi_` | spike passed |

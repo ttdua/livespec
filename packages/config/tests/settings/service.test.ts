@@ -44,7 +44,6 @@ describe("settings service", () => {
       ["logs", "telemetry.logs"],
       ["level", "log.level"],
       ["teaConfig", "forge.tea_config"],
-      ["desktop", "notifications.desktop"],
     ]);
     expect(
       Object.values(view)
@@ -197,6 +196,14 @@ describe("settings service", () => {
     expect(result.ok).toBe(true);
     expect(store.text()).not.toContain("level");
     if (result.ok) expect(result.value.level.source).toBe("default");
+  });
+
+  test("A leftover notifications table survives a write", async () => {
+    const { settings, store } = create("[notifications]\ndesktop = false\n");
+    const result = await settings.writeSettings({ level: "warn" });
+    expect(result.ok).toBe(true);
+    expect(store.text()).toContain("[notifications]\ndesktop = false");
+    expect(store.text()).toContain('level = "warn"');
   });
 
   test("An empty secret keeps the stored one", async () => {

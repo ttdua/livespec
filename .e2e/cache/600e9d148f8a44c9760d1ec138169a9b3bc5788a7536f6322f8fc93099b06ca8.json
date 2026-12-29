@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:10:46.780Z",
+  "createdAt": "2026-12-28T04:11:54.699Z",
   "payload": {
     "actions": [
       {
@@ -30,8 +30,8 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Confirm delete. The app returned to the Projects page, and the deleted acme/settings-a project is no longer listed.",
-    "startPath": "/projects/01a2a607-3b86-717e-8173-3ef6193a3708/settings",
+    "summary": "Clicked Confirm delete. The app returned to the Projects page, where the deleted project is no longer listed.",
+    "startPath": "/projects/01a2bad8-cf11-7587-ad3f-09aeedbf5b13/settings",
     "endPath": "/",
     "endAnchors": [
       {
@@ -75,9 +75,6 @@
         "name": "acme/settings-a"
       },
       {
-        "text": "Notifications blocked by the browser"
-      },
-      {
         "role": "link",
         "name": "Shapings"
       },
@@ -96,9 +93,12 @@
       {
         "role": "heading",
         "name": "Workflow pack"
+      },
+      {
+        "text": "Workflow pack"
       }
     ],
-    "endWaitMs": 12740,
+    "endWaitMs": 12751,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

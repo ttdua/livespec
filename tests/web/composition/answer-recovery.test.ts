@@ -277,7 +277,6 @@ describe("units answer recovery", () => {
         testAppConfig({
           dataDir,
           storage: { databasePath: w.storePath },
-          notifications: { desktop: false },
         }),
         {
           home: "/home/u",

@@ -1,11 +1,10 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { fixtureLoads, setRelatedRows } from "./support/dialogs-seed.ts";
-import { stubNotification } from "./support/notification-recorder.ts";
 import { seedWaitingRequest } from "./support/notifications-seed.ts";
 import { seedProject } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { measureRequests, remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
+import { measureRequests, trackRemote, untilQuiet } from "./support/tracking.ts";
 
 const ID = "rc";
 
@@ -38,27 +37,19 @@ test("Waiting requests do not add calls", async ({ launch, screen }) => {
     await resetFixture(screen);
     const id = await seedProject(screen);
     for (let i = 0; i < count; i++) {
-      await seedWaitingRequest(screen, {
-        projectId: id,
-        requestId: `w${i}`,
-        ask: `Ask ${i}`,
-        whyNow: `Why ${i}`,
-      });
+      await seedWaitingRequest(screen, { projectId: id, requestId: `w${i}` });
     }
-    const probe = await launch({ name: `feed-${count}` });
-    await stubNotification(probe, "granted");
+    const probe = await launch({ name: `waiting-${count}` });
     const tracker = await trackRemote(probe);
     await probe.screen.navigate(`/projects/${id}`, { waitUntil: "load" });
     await expect(probe.screen).toHaveTitle(new RegExp(`^\\(${count}\\) `));
-    await expect(probe.screen.getByText("Notifications on", { exact: false })).toBeVisible();
     await untilQuiet(() => tracker.count);
-    const feed = remoteNames(tracker).filter((n) => n.includes("newlyWaiting")).length;
     const total = tracker.count;
     await probe.dispose();
-    return { total, feed };
+    return total;
   };
   const one = await measure(1);
   const ten = await measure(10);
-  expect(one.feed).toBeGreaterThan(0);
+  expect(one).toBeGreaterThan(0);
   expect(ten).toEqual(one);
 });

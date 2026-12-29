@@ -23,7 +23,6 @@ import {
   StoreToken,
   ConnectionsViewToken,
   DurableDocsToken,
-  BrowserFeedsToken,
   EventBusToken,
   IdGeneratorToken,
   ModelPoolsToken,
@@ -115,8 +114,6 @@ const attentionArgs = object({
   count: pipe(number(), integer(), minValue(0), maxValue(1000)),
 });
 
-const attentionProject = object({ projectId: pipe(string(), minLength(1)) });
-
 const relatedArgs = object({
   id: fixtureId,
   count: pipe(number(), integer(), minValue(0), maxValue(50)),
@@ -198,12 +195,7 @@ export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input
   const projectId = projectIdOf(input.projectId);
   const requestId = parseId("request", input.requestId);
   if (!requestId.ok) error(400, "Bad request id");
-  waiting.add(projectId, {
-    id: requestId.value,
-    round: input.round ?? 1,
-    ask: input.ask,
-    whyNow: input.whyNow,
-  });
+  waiting.add(projectId, { id: requestId.value });
   const scope = getRequestEvent().locals.scope;
   await scope.resolve(EventBusToken).publish([
     {
@@ -239,12 +231,6 @@ export const requestRounds = command(requestRoundsSchema, async (input) => {
   const requestId = parseId("request", input.requestId);
   if (!requestId.ok) error(400, "Bad request id");
   return requestRoundsOn(requestPorts(), requestId.value);
-});
-
-/** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */
-export const feedActive = command(attentionProject, async ({ projectId }) => {
-  requireFixtures();
-  return getRequestEvent().locals.scope.resolve(BrowserFeedsToken).active(projectIdOf(projectId));
 });
 
 export const bumpFixture = command(fixtureId, async (id) => {

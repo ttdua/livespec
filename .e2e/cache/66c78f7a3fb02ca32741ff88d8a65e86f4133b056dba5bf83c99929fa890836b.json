@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T02:00:05.952Z",
+  "createdAt": "2026-12-28T04:10:38.750Z",
   "payload": {
     "actions": [
       {
@@ -28,16 +28,13 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the github.com/acme/bulk-1 project link; the project page opened at /projects/01a2a5c6-d163-731a-8806-579c07139358 showing the acme/bulk-1 heading.",
+    "summary": "Clicked the github.com/acme/bulk-1 project link. The project opened at its detail page, showing heading “acme/bulk-1” and its project views.",
     "startPath": "/",
-    "endPath": "/projects/01a2a5c6-d163-731a-8806-579c07139358",
+    "endPath": "/projects/01a2bad7-c95c-74b6-b620-d2a112e4735c",
     "endAnchors": [
       {
         "role": "heading",
         "name": "acme/bulk-1"
-      },
-      {
-        "text": "Notifications blocked by the browser"
       },
       {
         "role": "link",
@@ -61,6 +58,10 @@
       {
         "role": "document",
         "name": "livespec"
+      },
+      {
+        "role": "navigation",
+        "name": "Project views"
       }
     ],
     "goneAnchors": [
@@ -95,7 +96,7 @@
         "name": "github.com/acme/bulk-2"
       }
     ],
-    "endWaitMs": 13745,
+    "endWaitMs": 12823,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
