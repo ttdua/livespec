@@ -13,7 +13,7 @@ import type { InputsDeps } from "./deps.ts";
 import { deliverQueued } from "./deliver.ts";
 import { watchReads } from "./read-tracking.ts";
 import { requeueDelivered } from "./requeue.ts";
-import { transferUnread } from "./transfer.ts";
+import { transferUnread, type TransferOptions } from "./transfer.ts";
 import { createSessionChains } from "./session-chain.ts";
 
 export type DeliveryError = DomainError<AgentSessionErrorCode | "store-failed">;
@@ -37,8 +37,12 @@ export type InputDelivery = {
   ): Promise<Result<DeliveryReport, DeliveryError>>;
   /** Records reads from the session's updates until the returned function is called. */
   watch(s: SessionId): () => void;
-  /** Moves the unread Inputs of `from` to its replacement `to` as `queued`. */
-  transfer(from: SessionId, to: SessionId): Async<readonly InputId[], "same-session">;
+  /** Moves the unread Inputs of `from` to its replacement `to` as `queued`; returns their ids. */
+  transfer(
+    from: SessionId,
+    to: SessionId,
+    opts?: TransferOptions,
+  ): Async<readonly InputId[], "same-session">;
   /** Sets the `delivered` unread Inputs of a resumed session back to `queued`. */
   requeue(s: SessionId): Promise<Result<readonly InputId[], DomainError<"store-failed">>>;
   /** Resolves once the work queued on the session's chain, read updates included, has run and published. */
@@ -78,7 +82,7 @@ export function createInputDelivery(deps: InputDeliveryDeps): InputDelivery {
   return {
     deliver: (s, opts) => deliverQueued(deps, chains, s, opts),
     watch: (s) => watchReads(deps, chains, pending, s),
-    transfer: (from, to) => transferUnread(deps, chains, from, to),
+    transfer: (from, to, opts) => transferUnread(deps, chains, from, to, opts),
     requeue: (s) => requeueDelivered(deps, chains, s),
     settled: (s) => chains.run([s], async () => undefined).then(() => pending.settled(s)),
   };

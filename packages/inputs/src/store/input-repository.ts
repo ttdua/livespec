@@ -34,8 +34,16 @@ export interface InputRepository {
   acknowledge(id: InputId, at: Date, line?: string): Promise<void>;
   /** The `instruction` of `s` in state `delivered` or `read` with the lowest position. */
   oldestUnacknowledged(s: SessionId): Promise<Input | undefined>;
-  /** Moves `queued`/`delivered` Inputs of `from` to `to` as `queued`; returns refs in position order. */
-  transfer(from: SessionId, to: SessionId, at: Date): Promise<readonly InputRef[]>;
+  /**
+   * Moves the `queued`/`delivered` Inputs of `from` to `to` as `queued`, leaving those `keep`
+   * answers `true` for untouched; returns the refs of the moved ones in position order.
+   */
+  transfer(
+    from: SessionId,
+    to: SessionId,
+    at: Date,
+    keep?: (input: Input) => boolean,
+  ): Promise<readonly InputRef[]>;
   /** Sets every `delivered` Input of `s` back to `queued`; returns refs in position order. */
   requeue(s: SessionId, at: Date): Promise<readonly InputRef[]>;
   history(id: InputId): Promise<readonly InputTransition[]>;
@@ -208,15 +216,16 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
       await appendTransition(db, id, "acknowledged", row.session_id, at);
     },
 
-    async transfer(from, to, at) {
+    async transfer(from, to, at, keep) {
       const rows = await db
         .selectFrom("inputs")
-        .select(["id", "project_id"])
+        .selectAll()
         .where("session_id", "=", from)
         .where("state", "in", [...TRANSFERABLE_STATES])
         .orderBy("position")
         .execute();
-      for (const { id } of rows) {
+      const moving = keep === undefined ? rows : rows.filter((row) => !keep(rowToInput(row)));
+      for (const { id } of moving) {
         await db
           .updateTable("inputs")
           .set({ session_id: to, state: "queued" })
@@ -224,7 +233,7 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
           .execute();
         await appendTransition(db, id, "transferred", to, at);
       }
-      return rows.map(toRef);
+      return moving.map(toRef);
     },
 
     async requeue(s, at) {
