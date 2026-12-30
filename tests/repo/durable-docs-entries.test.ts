@@ -6,7 +6,7 @@ import { ROOT, packageJson, readJson } from "./helpers.ts";
 const PACKAGE = resolve(ROOT, "packages/durable-docs");
 const IMPORT = /^\s*(?:import|export)\b[^;]*?["'](\.{1,2}\/[^"']+)["']/gm;
 
-const PACKAGE_IMPORT = /^\s*(?:import|export)\b[^;]*?\bfrom\s+["']([^."'][^"']*)["']/gm;
+const PACKAGE_IMPORT = /^\s*(?:import|export)\b(?:[^;"']*?\bfrom\s+|\s*)["']([^."'][^"']*)["']/gm;
 
 const sourceOf = (path: string): Promise<string> => Bun.file(path).text();
 

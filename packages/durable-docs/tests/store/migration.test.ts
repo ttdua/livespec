@@ -5,8 +5,16 @@ import { forgeMigrations } from "@livespec/forge";
 import { projectsMigrations } from "@livespec/projects";
 import { migrateToLatest, storeMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopTracer,
+} from "@livespec/contracts/fakes";
 import { createDocsRepository } from "../../src/store/docs-repository.ts";
+import { createDurableDocs } from "../../src/services/durable-docs.ts";
 import { docsMigrations, type DocsDb } from "../../src/store/schema.ts";
+import { recordingLogger } from "../testing.ts";
 
 // Latest migration of every module merged before `docs`. A database that already ran
 // them must still accept the docs migration, so its name has to sort after all of them.
@@ -73,9 +81,17 @@ test("Existing delta after the migration", async () => {
 
   await migrateToLatest(store.db, [storeMigrations, docsMigrations]);
 
-  const repo = createDocsRepository(store.db, { now: () => new Date(0) });
-  const revision = await repo.transaction((tx) => tx.revision(idOf("change", "c1")));
-  expect(revision?.revision).toBe(1);
-  expect(revision?.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
-  expect(revision?.updatedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  const docs = createDurableDocs({
+    repo: createDocsRepository(store.db, { now: () => new Date(0) }),
+    concurrency: { mode: async () => "lock" },
+    clock: new ManualClock(new Date(0)),
+    ids: new SequentialIdGenerator(),
+    logger: recordingLogger().logger,
+    tracer: noopTracer,
+    bus: new InMemoryEventBus(),
+  });
+  const draft = await docs.draft(idOf("project", "p1"), idOf("change", "c1"));
+  expect(draft?.revision).toBe(1);
+  expect(draft?.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+  expect(draft?.updatedAt.getTime()).toBeLessThanOrEqual(Date.now());
 });

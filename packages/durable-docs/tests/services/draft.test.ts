@@ -50,6 +50,29 @@ forEachRepository((setup) => {
     });
   });
 
+  test("a refused apply leaves the revision unchanged", async () => {
+    await using h = await setup();
+    h.setMode("detect");
+    const [seeded] = await h.seed([{ kind: "glossary-term", content: content.term("Held") }]);
+    const rewrite = (changeId: ChangeId): DeltaWrite => ({
+      projectId: P,
+      changeId,
+      op: "change",
+      itemId: must(seeded),
+      content: content.term("Held", `by ${changeId}`),
+    });
+    await h.write(rewrite(A));
+    await h.write(rewrite(B));
+    await h.apply(A);
+    const before = await h.docs.draft(P, B);
+
+    const refused = await h.docs.applyOnMerge(P, B);
+
+    expect(refused.ok ? "applied" : refused.error.code).toBe("spec-conflict");
+    expect(await h.docs.draft(P, B)).toEqual(before);
+    expect(before?.revision).toBe(1);
+  });
+
   test("Emptied delta", async () => {
     await using h = await setup();
     const term = await addTerm(h, "Unit");
