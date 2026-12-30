@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `define-agent-tools`
-**Verified at**: `2026-12-30 22:35`
+**Verified at**: `2026-12-30 23:14` (first run 2026-12-30 22:05, on `1c7baf74`: PASS_WITH_WARNINGS; its warning and four suggestions were fixed)
 **Iteration**: `1`
-**Verifier**: `superspec.verifier`, two passes: (1) requirements and scenarios of `mcp-tools-change`, `change-lifecycle`, `durable-docs` and `requests`; (2) those of the other capabilities, the contracts and the design. The parent ran checks 1, 2 and 6 and every test suite, confirmed W1 in the code, and checked by script that every requirement and every new or changed scenario is listed and that every cited file and line exists.
+**Verifier**: `superspec.verifier`, three passes: (1) requirements and scenarios of `mcp-tools-change`, `change-lifecycle`, `durable-docs` and `requests`; (2) those of the other capabilities, the contracts and the design, both on `1c7baf74`; (3) on `4df07b59`, everything that changed since, with new line numbers. The parent ran checks 1, 2 and 6 and every test suite, and checked by script that every requirement and every new or changed scenario is listed and that every cited file and line exists.
 
 ---
 
@@ -29,19 +29,19 @@ Exit 0. Nine warnings, all about requirement texts longer than 500 characters.
 
 ## 3. Requirement Evidence
 
-- [x] ADDED / MODIFIED: 47 of 47 have implementation evidence (27 ADDED, 20 MODIFIED); one with a warning (W1)
+- [x] ADDED / MODIFIED: 47 of 47 have implementation evidence (27 ADDED, 20 MODIFIED)
 - REMOVED, RENAMED: `Not applicable`, there are none
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
 | Main agent tool set (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/main-agent.ts:10`, `apps/web/src/lib/server/composition/wire-mcp.ts:77`, `tests/repo/mcp-guard.test.ts` |
-| Change state check (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-state.ts:14`, `packages/mcp/src/domain/change-tools.ts:63` |
+| Change state check (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-state.ts:14-25`, `packages/mcp/src/domain/change-tools.ts:63-75`, `apps/web/src/lib/server/composition/change-agent/states.ts:58-81`, `packages/mcp/src/services/tool-calls.ts:32-34` |
 | States that allow a main agent tool (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/domain/change-tools.ts:51`, `packages/mcp/src/domain/change-tools.ts:63`, `packages/mcp/src/domain/change-tools.ts:78` |
 | Change document tool (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-drafts.ts:21`, `apps/web/src/lib/server/composition/change-agent/delta.ts:130` |
 | Spec delta tool (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-drafts.ts:86`, `apps/web/src/lib/server/composition/change-agent/delta.ts:49`, `apps/web/src/lib/server/composition/change-agent/delta.ts:91` |
 | Draft writes check the change in their transaction (mcp-tools-change) | ADDED | Pass | `apps/web/src/lib/server/composition/change-agent/delta.ts:99-111`, `packages/changes/src/server/document.ts:21` |
 | Drafts as references (mcp-tools-change) | ADDED | Pass | `apps/web/src/lib/server/composition/change-agent/draft-references.ts:76`, `apps/web/src/lib/server/composition/change-agent/draft-references.ts:115`, `apps/web/src/lib/server/composition/wire.ts:644` |
-| Gate request tool (mcp-tools-change) | ADDED | Pass, see W1 | `apps/web/src/lib/server/composition/change-agent/gate.ts:57-86`, packages/mcp/src/tools/port-errors.ts:17-20 (see W1) |
+| Gate request tool (mcp-tools-change) | ADDED | Pass | `apps/web/src/lib/server/composition/change-agent/gate.ts:57-101`, `packages/mcp/src/tools/change-requests.ts:20-70`, `packages/mcp/src/tools/question-args.ts:36-48`, `packages/mcp/src/tools/port-errors.ts:16-37` |
 | Change question tool (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-requests.ts:73`, `apps/web/src/lib/server/composition/change-agent/question.ts:10` |
 | Reply tool (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/reply.ts:15`, `packages/requests/src/server/commands.ts:94`, `packages/requests/src/server/recipient.ts:18` |
 | Message tools of the main agent (mcp-tools-change) | ADDED | Pass | `packages/mcp/src/tools/change-messages.ts:62`, `apps/web/src/lib/server/composition/change-agent/messages.ts:17-27` |
@@ -86,14 +86,14 @@ Exit 0. Nine warnings, all about requirement texts longer than 500 characters.
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 101 new or changed ones below; the 143 unchanged scenarios of modified requirements keep their tests
+- [x] Every scenario maps to a test: 103 new or changed ones below; the 143 unchanged scenarios of modified requirements keep their tests
 - [x] The project test command was run fresh in this step
 
-All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caffeinate`.
+All runs on `4df07b59`, started 2026-12-30 22:47, one after the other under `caffeinate`.
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | 13825 pass, 0 fail, 4 skip (opt-in agent smoke tests) |
+| `task check` | 0 | 13828 pass, 0 fail, 4 skip (opt-in agent smoke tests) |
 | `task test:os` | 0 | 35 pass, 0 fail, 2 skip |
 | `task e2e:journeys:replay` | 0 | 305 passed, 406 cache entries replayed |
 | `task e2e:technical:replay` | 0 | 330 passed, 419 cache entries replayed |
@@ -124,14 +124,14 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 | An edit makes the gate stale (mcp-tools-change) | `tests/web/composition/change-agent/draft-references.test.ts:91` |
 | Draft of another project (mcp-tools-change) | `tests/web/composition/change-agent/draft-references.test.ts:104` |
 | Drafts are not searched (mcp-tools-change) | `tests/web/composition/change-agent/draft-references.test.ts:121` |
-| Gate cites the drafts (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:50` |
-| Next round after Request changes (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:88` |
-| Approved while the gate is requested (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:98`, `tests/web/composition/change-agent/gate.test.ts:107`, `tests/web/composition/change-agent/gate.test.ts:131` |
-| Spec broken after the request (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:150` |
-| Gate revised before an answer (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:174` |
-| Successor revises the gate (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:188` |
-| Invalid spec (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:201` |
-| Question about the change (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:290`, `packages/mcp/tests/tools/change-requests.test.ts:93` |
+| Gate cites the drafts (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:51`, `packages/mcp/tests/tools/change-requests.test.ts:20` |
+| Next round after Request changes (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:89` |
+| Approved while the gate is requested (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:99`, `tests/web/composition/change-agent/gate.test.ts:115`, `tests/web/composition/change-agent/gate.test.ts:124`, `tests/web/composition/change-agent/gate.test.ts:148` |
+| Spec broken after the request (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:167` |
+| Gate revised before an answer (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:191` |
+| Successor revises the gate (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:205` |
+| Invalid spec (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:250` |
+| Question about the change (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:339`, `packages/mcp/tests/tools/change-requests.test.ts:110` |
 | Reply appears in the thread (mcp-tools-change) | `tests/web/composition/change-agent/messages.test.ts:123` |
 | Request of another subject (mcp-tools-change) | `tests/web/composition/change-agent/messages.test.ts:146` |
 | Context and phase entry are skipped (mcp-tools-change) | `tests/web/composition/change-agent/messages.test.ts:45` |
@@ -146,7 +146,7 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 | Notes of Request changes (mcp-tools-change) | `tests/web/composition/change-agent/status.test.ts:442` |
 | From Start to an approved Define gate (mcp-tools-change) | `tests/web/composition/change-agent/acceptance.test.ts:121` |
 | Restart before the approval (mcp-tools-change) | `tests/web/composition/change-agent/acceptance.test.ts:151` |
-| Main agent calls are audited without their arguments (mcp-tools-change) | `tests/web/composition/change-agent/tools.test.ts:12` |
+| Main agent calls are audited without their arguments (mcp-tools-change) | `tests/web/composition/change-agent/tools.test.ts:14` |
 | Written fields only (change-lifecycle) | `packages/changes/tests/server/document.test.ts:31` |
 | Same content again (change-lifecycle) | `packages/changes/tests/server/document.test.ts:71` |
 | Blank field (change-lifecycle) | `packages/changes/tests/server/document.test.ts:82` |
@@ -176,13 +176,13 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 | State through a gate's life (requests) | `packages/requests/tests/server/queries.test.ts:50` |
 | Withdrawn gate (requests) | `packages/requests/tests/server/queries.test.ts:64` |
 | Approval read in a unit (requests) | `packages/requests/tests/server/in-unit.test.ts:156` |
-| One gate per phase iteration (requests) | `packages/requests/tests/server/commands.test.ts:155`, `packages/requests/tests/server/commands.test.ts:192` |
-| Define gate after its approval (requests) | `packages/requests/tests/server/commands.test.ts:163` |
-| Second Ship gate (requests) | `packages/requests/tests/server/commands.test.ts:172` |
+| One gate per phase iteration (requests) | `packages/requests/tests/server/commands.test.ts:155` |
+| Define gate after its approval (requests) | `packages/requests/tests/server/commands.test.ts:165` |
+| Second Ship gate (requests) | `packages/requests/tests/server/commands.test.ts:174` |
 | Define gate whose spec became invalid (requests) | `packages/requests/tests/user/answers.test.ts:364` |
 | Conditions of other requests (requests) | `packages/requests/tests/user/answers.test.ts:385` |
 | Discussion Input names its request (requests) | `packages/requests/tests/domain/thread.test.ts:20` |
-| Reply on a Shaping review (requests) | `packages/requests/tests/server/commands.test.ts:409` |
+| Reply on a Shaping review (requests) | `packages/requests/tests/server/commands.test.ts:405` |
 | Status without a passed reader (composition-root) | `tests/web/composition/wire.test.ts:1163` |
 | Unwired status reader answers unavailable (composition-root) | `tests/web/composition/wire.test.ts:1170` |
 | Payloads carry their subjects (domain-contracts) | `packages/contracts/tests/events/catalog.test.ts:450` |
@@ -193,7 +193,7 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 | Every tool refused on a queued Shaping (mcp-tools-shaping) | `packages/mcp/tests/tools/shaping-agent.test.ts:188` |
 | Every tool refused on a closed Shaping (mcp-tools-shaping) | `packages/mcp/tests/tools/shaping-agent.test.ts:199` |
 | Reply allowed during review (mcp-tools-shaping) | `packages/mcp/tests/tools/shaping-agent.test.ts:177` |
-| Shaping session lists its tools in the app (mcp-tools-shaping) | `tests/web/composition/wire.test.ts:1961` (see S1) |
+| Shaping session lists its tools in the app (mcp-tools-shaping) | `tests/web/composition/wire.test.ts:1961` |
 | Hand-back from another change (orchestrator) | `packages/orchestrator/tests/server/hand-back.test.ts:78` |
 | Message id of an Input key (orchestrator) | `packages/orchestrator/tests/domain/attempt.test.ts:32` |
 | Rendered texts carry the version (role-prompts) | `packages/prompts/tests/role/render-role-prompt.test.ts:57`, `packages/prompts/tests/phase/render-phase-entry.test.ts:43`, `packages/prompts/tests/task/render-task-packet.test.ts:41` |
@@ -201,6 +201,8 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 | Approval of an incomplete spec (ui-request-frame) | `tests/web/requests/refusal.test.ts:16` |
 | Draft of a gate changes (ui-request-frame) | `tests/web/requests/request-item-source.test.ts:136` |
 | Progress of the main agent (ui-timelines) | `tests/journeys/timeline-change.journey.ts:206`, `.e2e/cache/d85a44219341eef80c8918478b1fc9496c8794b882cf5ab268f3582dc7115d82.json` |
+| Pinned pack is missing (mcp-tools-change) | `tests/web/composition/change-agent/tools.test.ts:29` |
+| Open review findings (mcp-tools-change) | `tests/web/composition/change-agent/gate.test.ts:218` |
 
 ---
 
@@ -209,7 +211,7 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 - [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-**Drift warnings** (non-blocking): none for contracts. D13 does not name four files, see S3.
+**Drift warnings** (non-blocking): None
 
 | Decision | Status | Evidence |
 |---|---|---|
@@ -291,7 +293,7 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 
 - [x] Working tree is clean before and after the runs (`git status --short` printed nothing)
 
-**Commit range**: `9dc8265e..1c7baf74` (implementation to `66869936`, then the apply receipt). `origin/main` (`70c8932f`) is contained.
+**Commit range**: `9dc8265e..4df07b59`. `origin/main` (`70c8932f`) is contained.
 
 ---
 
@@ -299,20 +301,25 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 
 **CRITICAL**: none
 
-**WARNING**
-- **W1. A gate refused with `open-findings` does not name the findings to the agent.** "Gate request tool" says a refusal of the requests service answers with its code and reasons. `issueMessage` (`packages/mcp/src/tools/port-errors.ts:17`) reads `issues`, `missing` and `references`; the findings are in `details.findings` (`packages/requests/src/domain/findings.ts`). No agent tool can create a finding before #460, so it cannot happen in M1. Recommendation: name id and title of each open finding in the message, with a test.
+**WARNING**: none
 
-**SUGGESTION**
-- **S1.** `tests/web/composition/wire.test.ts:1961` checks how many tools are listed, not which. Assert that the seven Shaping tools are among them.
-- **S2.** A started change whose pinned pack is not installed: `readChangeState` (`apps/web/src/lib/server/composition/change-agent/states.ts`) throws, so every main agent tool answers `error`, those that need no gate included; `get_status` answers `pack-not-installed`. The plan chose this as a defect to be logged. Say it in the spec, or read the gate only for tools that need it.
-- **S3.** `design.md` D13 does not name `question.ts`, `open-requests.ts`, `role-actions.ts` and `composition/define-gate-content.ts`. Add them.
-- **S4.** "Approved while the gate is requested" (`tests/web/composition/change-agent/gate.test.ts:98`) is refused by the check before the call; the tests at lines 107 and 131 cover the race. "One gate per phase iteration" leaves its last part to the test at `commands.test.ts:192`. "Unknown key is invalid" (`packages/mcp/tests/services/tool-calls.test.ts:195`) does not assert that the handler did not run.
+**SUGGESTION**: none
+
+Issues of the first run, all solved:
+
+| Issue | Solved by |
+|---|---|
+| W1: a gate refused with `open-findings` did not name the findings | `packages/mcp/src/tools/port-errors.ts:16-37`; scenario "Open review findings" |
+| S1: the tool list in the app was checked by count only | `tests/web/composition/wire.test.ts:1961` |
+| S2: a missing pinned pack was not in the spec | `mcp-tools-change` "Change state check"; scenario "Pinned pack is missing" |
+| S3: `design.md` D13 did not name every file | D13 |
+| S4: three tests asserted less than their scenario | `tests/web/composition/change-agent/gate.test.ts:99`, `packages/requests/tests/server/commands.test.ts:155`, `packages/mcp/tests/services/tool-calls.test.ts:199` |
 
 ---
 
 ## Not verified here
 
-- A run with a real agent after the final fixes. `apply.md` records one from before them, with the user played by a script, without a browser and without a restart.
+- The web app in a browser with a real agent. `apply.md` records two runs of a real agent with the user played by a script; the second one restarted the app after Request changes. Only the wording of a tool hint changed after it (`e7f5189e`).
 - The acceptance of milestone M1 as a whole: it also needs the Shaping before the change and the review screens of #456.
 - That each test fails without its behaviour was judged by reading, not by breaking the code.
 
@@ -320,8 +327,8 @@ All runs on `1c7baf74`, started 2026-12-30 22:05, one after the other under `caf
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 cannot happen before #460; S1 to S4 are small
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS: proceed, noting:
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
