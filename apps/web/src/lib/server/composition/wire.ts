@@ -178,6 +178,7 @@ import {
   RequestViewsToken,
   RepoWorkspaceToken,
   RetentionSweepToken,
+  SpecConcurrencyToken,
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
@@ -705,12 +706,13 @@ export function wireApp(a: AppAdapters): Scope {
         { dispose: (runner) => runner.stop() },
       ),
     )
+    .bind(SpecConcurrencyToken, value(fixedSpecConcurrency("lock")))
     .bind(
       DurableDocsToken,
-      singleton(() =>
+      singleton((r) =>
         createDurableDocs({
           repo: createDocsRepository(a.store, a.clock),
-          concurrency: fixedSpecConcurrency("lock"),
+          concurrency: r.resolve(SpecConcurrencyToken),
           clock: a.clock,
           ids: a.ids,
           logger: a.logger,

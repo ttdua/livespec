@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import type { DeltaOperationArg } from "@livespec/mcp";
 import { formatChip, formatReference, type Reference } from "@livespec/references";
 import type { ReferenceSearch, Resolution } from "@livespec/references/server";
+import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
 import {
   changeDocumentReference,
   specDeltaReference,
@@ -10,11 +12,10 @@ import {
 } from "../../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
 import {
   ChangesToken,
-  DurableDocsToken,
   ReferenceSearchToken,
   ToolCallsToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { agentHarness, bindingOf, call, type AgentWorld } from "./support.ts";
+import { agentHarness, bindingOf, call, callerOf, type AgentWorld } from "./support.ts";
 
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());
@@ -25,29 +26,12 @@ async function writeDocument(w: AgentWorld, problem: string): Promise<Reference>
   return changeDocumentReference(w.changeId, written.value.version);
 }
 
-async function addRequirement(w: AgentWorld) {
-  const docs = w.app.resolve(DurableDocsToken);
-  const base = { projectId: w.projectId, changeId: w.changeId, op: "add" } as const;
-  const capability = await docs.writeDelta({
-    ...base,
-    kind: "capability",
-    content: { name: "limits", purpose: "Cap traffic", paths: [] },
-  });
-  if (!capability.ok) throw new Error(capability.error.code);
-  const requirement = await docs.writeDelta({
-    ...base,
-    kind: "requirement",
-    content: {
-      capabilityId: capability.value.itemId,
-      name: "Per-IP cap",
-      text: "Requests SHALL be capped per address.",
-      scenarios: [
-        JSON.parse('{"name":"Burst","when":["101 requests arrive"],"then":["one is refused"]}'),
-      ],
-    },
-  });
-  if (!requirement.ok) throw new Error(requirement.error.code);
-  return requirement.value.itemId;
+async function answered(w: AgentWorld, operations: readonly DeltaOperationArg[]) {
+  const edited = await changeDraftsOf(w.app).editDelta(callerOf(w), operations);
+  if (!edited.ok) throw new Error(edited.error.code);
+  const [first] = edited.value.applied;
+  if (first === undefined) throw new Error("nothing applied");
+  return { item: first.item, reference: edited.value.reference ?? "" };
 }
 
 const read = (w: AgentWorld, reference: Reference) =>
@@ -56,8 +40,28 @@ const read = (w: AgentWorld, reference: Reference) =>
 describe("Drafts as references", () => {
   test("Reading the spec delta", async () => {
     const w = await harness.started();
-    const itemId = await addRequirement(w);
-    const found = await read(w, specDeltaReference(w.changeId, 2));
+    const capability = await answered(w, [
+      {
+        op: "add",
+        kind: "capability",
+        content: { name: "limits", purpose: "Cap traffic", paths: [] },
+      },
+    ]);
+    const requirement = await answered(w, [
+      {
+        op: "add",
+        kind: "requirement",
+        content: {
+          capabilityId: idOf("doc", capability.item),
+          name: "Per-IP cap",
+          text: "Requests SHALL be capped per address.",
+          scenarios: [
+            JSON.parse('{"name":"Burst","when":["101 requests"],"then":["one is refused"]}'),
+          ],
+        },
+      },
+    ]);
+    const found = await call(w, "read_item", { reference: requirement.reference });
     expect(found).toMatchObject({
       outcome: "ok",
       data: {
@@ -65,14 +69,13 @@ describe("Drafts as references", () => {
         item: { title: "Spec delta of per-ip-cap", state: "draft", version: 2 },
       },
     });
-    const text = JSON.stringify(found);
     for (const part of [
-      `add requirement ${itemId}`,
+      `add requirement ${requirement.item}`,
       "Requests SHALL be capped per address.",
-      "101 requests arrive",
+      "101 requests",
       "one is refused",
     ]) {
-      expect(text).toContain(part);
+      expect(JSON.stringify(found)).toContain(part);
     }
   });
 

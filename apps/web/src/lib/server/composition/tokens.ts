@@ -17,7 +17,7 @@ import type {
 } from "@livespec/decider-system-one/server";
 import type { ChangesService, ChangesTables, MainSessions } from "@livespec/changes";
 import type { ShapingsService, ShapingsTables } from "@livespec/shapings";
-import type { DocsTables, DurableDocs } from "@livespec/durable-docs";
+import type { DocsTables, DurableDocs, SpecConcurrencySource } from "@livespec/durable-docs";
 import type {
   AccountDirectory,
   ForgeConnections,
@@ -150,6 +150,8 @@ export const RepoWorkspaceToken = token<RepoWorkspace>("RepoWorkspace");
 export const ReferenceSearchToken = token<ReferenceSearch>("ReferenceSearch");
 export const SpecsExportToken = token<SpecsExport>("SpecsExport");
 export const DurableDocsToken = token<DurableDocs>("DurableDocs");
+/** The spec concurrency mode of the app; it reads nothing, so it may be asked inside a unit. */
+export const SpecConcurrencyToken = token<SpecConcurrencySource>("SpecConcurrency");
 export const ToolRegistryToken = token<ToolRegistry>("ToolRegistry");
 export const SessionTokensToken = token<SessionTokens>("SessionTokens");
 export const ToolCallsToken = token<ToolCalls>("ToolCalls");
