@@ -110,10 +110,11 @@ async function enqueue(app: Scope, projectId: ProjectId, sessionId: SessionId, t
 const stateOfInput = async (app: Scope, sessionId: SessionId, text: string) =>
   (await inputsOf(app, sessionId)).find((i) => i.text === text)?.state;
 
-/** A turn of `s1` that has read the Input `go` and has not ended. */
-async function runningTurn(app: Scope, projectId: ProjectId, s1: SessionId) {
+/** A turn of `s1`, stored as `running`, that has read the Input `go` and has not ended. */
+async function runningTurn(app: Scope, projectId: ProjectId, changeId: ChangeId, s1: SessionId) {
   await enqueue(app, projectId, s1, "go");
   await until(async () => (await stateOfInput(app, s1, "go")) === "read", "turn reads go");
+  await until(async () => (await stateOf(app, changeId, s1)) === "running", "turn stored");
 }
 
 describe.each(AGENTS)("a restart right after the Start commit, $agent", ({ resumes }) => {
@@ -164,7 +165,7 @@ describe.each(AGENTS)("a restart with an unread Input, $agent", ({ resumes }) =>
   test("the current session receives each unread Input once", async () => {
     const { app: first, port: before, projectId, changeId, s1 } = await harness.briefed(EXTRA);
     const entry = await textOf(first, s1, ":phase:");
-    await runningTurn(first, projectId, s1);
+    await runningTurn(first, projectId, changeId, s1);
     await enqueue(first, projectId, s1, "steered, unread");
     await until(
       async () => (await stateOfInput(first, s1, "steered, unread")) === "delivered",
@@ -173,6 +174,7 @@ describe.each(AGENTS)("a restart with an unread Input, $agent", ({ resumes }) =>
     // The last Input is committed and its delivery never happens.
     before.deliver = async () => err(domainError("unavailable", "scripted: stopped here"));
     await enqueue(first, projectId, s1, "still queued");
+    expect(await stateOfInput(first, s1, "still queued")).toBe("queued");
     await stop(first);
 
     const { app, port } = await restart(resumes);
@@ -190,7 +192,7 @@ describe.each(AGENTS)("a restart during a turn, $agent", ({ resumes }) => {
   test("what the turn had read is not sent again and the work goes on", async () => {
     const { app: first, projectId, changeId, s1 } = await harness.briefed(EXTRA);
     const entry = await textOf(first, s1, ":phase:");
-    await runningTurn(first, projectId, s1);
+    await runningTurn(first, projectId, changeId, s1);
     await stop(first);
 
     const { app, port } = await restart(resumes);

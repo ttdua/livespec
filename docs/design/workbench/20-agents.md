@@ -54,13 +54,16 @@ Status: **approved design reference** (2026-12-06); superseded rules are kept fo
 ### Roles and sessions
 
 - Work is addressed to a **role**, not to a session: the main session of a
-  change, the Shaping session of a Shaping, or the task of a subagent. The
-  **holder** of a role is its session stored last, in whatever state. Answers,
-  findings, scout results and unread Inputs follow the holder.
+  change, the Shaping session of a Shaping, or for a subagent its task or the
+  role of the session it was opened to follow (a replacement implementer of the
+  same dispatch). The **holder** of a role is its session stored last, in
+  whatever state. Answers, findings, scout results and unread Inputs follow the
+  holder.
 - **At app start** sessions are resumed first; a main or Shaping session that
   was still starting fails. The application then continues each started change
-  and active Shaping: an ended holder gets a successor (for a Shaping under its
-  failure cap, delay and budget), which takes over the unread Inputs. A main
+  and active Shaping: an ended holder gets one successor at once, which takes
+  over the unread Inputs. For a Shaping this is past its failure cap, delay and
+  budget; those limits decide about the session after that one. A main
   successor is briefed again and inherits a wait after an interrupt.
 - **Agent start limit, 120 seconds:** an agent that has not answered the
   creation or resume of its session is ended and the session fails.

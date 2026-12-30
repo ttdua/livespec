@@ -522,10 +522,10 @@ Where the current code stands, by priority:
 | Finding decision request (`reviews`) | R3 | follows |
 | Withdrawing the decision request of a finding closed `fixed` (`reviews`) | R3 | follows |
 | **Wrong data or wasted cost: fix first** | | |
-| Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
-| Closing the Shaping session on approve and decline | R4, R9 | bus only, fire-and-forget: to fix (#245) |
-| Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#243) |
-| Withdrawing a closed Shaping's other open requests, its questions (`requests`) | R9 | not done: to fix (#238) |
+| Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit; recovery closes it at the next start; the durable close is to fix (#463) |
+| Closing the Shaping session on approve and decline | R4, R9 | bus only, fire-and-forget; recovery closes it at the next start; the durable close is to fix (#463) |
+| Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#463) |
+| Withdrawing a closed Shaping's other open requests, its questions (`requests`) | R9 | not done: to fix (#463) |
 | Project check of change Start and Shaping open (`changes`, `shapings`) | R2 | read before the unit: to fix (#325) |
 | **Lost work the user can redo: fix next** | | |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#463) |
