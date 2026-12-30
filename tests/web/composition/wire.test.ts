@@ -139,6 +139,7 @@ import {
   wireApp,
   type AppAdapters,
 } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { unavailableStatusReader } from "@livespec/mcp";
 import { startScouts } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { sqliteInputsRepositories } from "@livespec/inputs";
 import { sessionsMigrations } from "@livespec/session-pool";
@@ -1116,7 +1117,7 @@ describe("wireApp MCP bindings", () => {
     role: "main",
     taskId: "t1",
   } as const;
-  const wire = (db: Store) =>
+  const wire = (db: Store, extra: Partial<AppAdapters> = {}) =>
     wireApp({
       bus: new InMemoryEventBus(),
       store: db,
@@ -1128,6 +1129,7 @@ describe("wireApp MCP bindings", () => {
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
       ...verifyFakes(),
+      ...extra,
     });
   const auditCount = async (db: Store) =>
     Number(
@@ -1158,9 +1160,16 @@ describe("wireApp MCP bindings", () => {
     expect(names).toEqual(["get_status", "read_forge", "read_item", "search_project"]);
     await app.dispose();
   });
-  test("Unwired status reader answers unavailable", async () => {
+  test("Status without a passed reader", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const app = wire(ts.db);
+    const r = await app.resolve(ToolCallsToken).call(mainBinding, "get_status", {});
+    expect(r).toMatchObject({ outcome: "failed", code: "not-found" });
+    await app.dispose();
+  });
+  test("Unwired status reader answers unavailable", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db, { statusReader: unavailableStatusReader });
     const r = await app.resolve(ToolCallsToken).call(mainBinding, "get_status", {});
     expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
     expect(await auditCount(ts.db)).toBe(1);

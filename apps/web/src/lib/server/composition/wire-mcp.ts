@@ -6,12 +6,14 @@ import {
   createShapingAgentTools,
   createToolCalls,
   createToolRegistry,
-  unavailableStatusReader,
+  type StatusReader,
 } from "@livespec/mcp";
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
 import { createOrchestratorTools } from "@livespec/orchestrator/server";
-import { singleton, type Registry } from "@livespec/di";
+import { singleton, type Registry, type Resolver } from "@livespec/di";
+import { changeStatusOf } from "./change-agent/change-status.ts";
 import { mainAgentPortsOf } from "./change-agent/index.ts";
+import { shapingStatusOf } from "./change-agent/shaping-status.ts";
 import { itemReaderOf } from "./forge-items-adapters.ts";
 import { scoutAgentPortsOf } from "./scouts-adapters.ts";
 import { shapingAgentPortsOf } from "./shaping-agent-adapters.ts";
@@ -33,10 +35,17 @@ import { statusReaderBySubject } from "./orchestrator-adapters.ts";
 import { OrchestratorDepsToken } from "./wire-orchestrator.ts";
 import type { AppAdapters } from "./wire.ts";
 
+/** The readers of change and Shaping status; a passed reader replaces both. */
+function statusReadersOf(r: Resolver, passed: StatusReader | undefined) {
+  return passed === undefined
+    ? { change: changeStatusOf(r), shaping: shapingStatusOf(r) }
+    : { change: passed, shaping: passed };
+}
+
 /**
  * Binds the MCP services: the shared read tools and the orchestrator tools. `get_status` of a
- * project subject answers the orchestrator's project status; an unwired status reader (other
- * subjects) answers `unavailable`. `read_forge` uses the bound project forge and `read_item`
+ * project subject answers the orchestrator's project status, that of a change or a Shaping its own
+ * status unless a status reader is passed. `read_forge` uses the bound project forge and `read_item`
  * loads issues and pull requests through the forge items service. Resolving the registry never
  * opens the harness.
  */
@@ -50,7 +59,7 @@ export function bindMcp(registry: Registry, a: Pick<AppAdapters, "statusReader">
           ...createSharedReadTools({
             status: statusReaderBySubject(
               r.resolve(OrchestratorToken),
-              a.statusReader ?? unavailableStatusReader,
+              statusReadersOf(r, a.statusReader),
             ),
             references: itemReaderOf(r.resolve(ReferenceSearchToken), r.resolve(ForgeItemsToken)),
             projectForge: r.resolve(ProjectForgeToken),
