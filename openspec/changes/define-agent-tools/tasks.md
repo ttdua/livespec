@@ -56,9 +56,9 @@ Blocked by: none
 
 Blocked by: 4, 5, 6
 
-- [ ] 8.1 Drafts resolve as references, and an open gate dialog hears of their edits
-- [ ] 8.2 Adapters for states, drafts, gate, question, replies and messages
-- [ ] 8.3 Registration in the tool registry and parity of the two rule sets
+- [x] 8.1 Drafts resolve as references, and an open gate dialog hears of their edits
+- [x] 8.2 Adapters for states, drafts, gate, question, replies and messages
+- [x] 8.3 Registration in the tool registry and parity of the two rule sets
 
 ## 9. App: status of a change and of a Shaping
 
