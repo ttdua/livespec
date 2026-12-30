@@ -9,8 +9,8 @@ const OPTION_IDS = ["a", "b", "c", "d"] as const;
 
 /** What a tool description says an evidence argument takes. */
 export const REFERENCE_HINT =
-  "Evidence takes reference texts such as `ref:change/<id>@<version>`, as get_status, " +
-  "read_item and search_project return them.";
+  "Evidence takes reference texts such as `ref:change/<id>@<version>`. Copy them from a tool " +
+  "result; when you have none, call search_project with the title of your change or Shaping.";
 
 /** The arguments of `ask_question`, the same for every role. */
 export const questionArgs = v.strictObject({

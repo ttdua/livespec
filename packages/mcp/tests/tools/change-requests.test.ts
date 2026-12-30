@@ -153,7 +153,7 @@ describe("Evidence arguments", () => {
     expect(tools).toHaveLength(3);
     for (const tool of tools) {
       expect(tool.description).toContain("ref:change/<id>@<version>");
-      expect(tool.description).toContain("get_status, read_item and search_project");
+      expect(tool.description).toContain("call search_project with the title");
     }
   });
 });
