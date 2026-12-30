@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { changesMigrations, type Change } from "@livespec/changes";
 import { FakeMainSessions } from "@livespec/changes/fakes";
-import {
-  idOf,
-  type ChangeId,
-  type DomainEvent,
-  type ProjectId,
-  type SessionId,
-} from "@livespec/contracts";
+import { idOf, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -30,7 +24,6 @@ import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { verifyMigrations } from "@livespec/repo-git";
-import { fakeItemSource } from "@livespec/references/testing";
 import { requestsMigrations } from "@livespec/requests";
 import { scoutsMigrations } from "@livespec/scouts";
 import { fixLoopMigrations } from "@livespec/fix-loop";
@@ -65,6 +58,7 @@ import {
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "./verify-fakes.ts";
+import { requirementSource } from "./support/requirement-source.ts";
 
 const MODULES = [
   forgeMigrations,
@@ -96,26 +90,6 @@ const MODULES = [
 ];
 
 const S1 = idOf("session", "s-1");
-
-/** Indexes `requirement/<changeId>` at version 1 when a change is created. */
-const requirementSource = fakeItemSource<AppDatabase>("requirements", {
-  "change.created": (e: DomainEvent) => [
-    {
-      op: "upsert",
-      item: {
-        kind: "requirement",
-        id: e.type === "change.created" ? e.payload.changeId : "none",
-        version: 1,
-        title: "Per-IP cap",
-        path: "",
-        text: "",
-        state: "open",
-        open: true,
-        updatedAt: new Date(0),
-      },
-    },
-  ],
-});
 
 /** A flow with no gates and a change-iterations cap of 0, so the first counted return is over it. */
 const LOOP_MANIFEST = `name: loop

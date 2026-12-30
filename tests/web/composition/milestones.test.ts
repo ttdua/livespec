@@ -1,14 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  idOf,
-  type ChangeId,
-  type DomainEvent,
-  type ProjectId,
-  type SessionId,
-} from "@livespec/contracts";
+import { idOf, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
-import { fakeItemSource } from "@livespec/references/testing";
 import { file, skillMd } from "@livespec/skills/testing";
 import {
   ChangesToken,
@@ -22,7 +15,6 @@ import {
   SessionPoolToken,
   StoreToken,
   UserAnswersToken,
-  type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { inputSinkOf } from "../../../apps/web/src/lib/server/composition/changes-adapters.ts";
 import { requestInputsOf } from "../../../apps/web/src/lib/server/composition/requests-adapters.ts";
@@ -37,26 +29,7 @@ import {
   wireSessions,
   type SessionWorld,
 } from "../support/sessions.ts";
-
-/** Indexes `requirement/<changeId>` at version 1 when a change is created (gate evidence). */
-const requirementSource = fakeItemSource<AppDatabase>("requirements", {
-  "change.created": (e: DomainEvent) => [
-    {
-      op: "upsert",
-      item: {
-        kind: "requirement",
-        id: e.type === "change.created" ? e.payload.changeId : "none",
-        version: 1,
-        title: "Per-IP cap",
-        path: "",
-        text: "",
-        state: "open",
-        open: true,
-        updatedAt: new Date(0),
-      },
-    },
-  ],
-});
+import { requirementSource } from "./support/requirement-source.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 
