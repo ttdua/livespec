@@ -179,7 +179,7 @@ Acknowledging the next instruction of a session SHALL take the session id and a 
 - **THEN** both reads return it `acknowledged` without `ackLine`
 
 ### Requirement: Unread Inputs move to a replacement session
-Transferring from one session to its replacement SHALL move every Input of the old session that is `queued` or `delivered` to the new session in state `queued`, in one transaction, recording a `transferred` transition and keeping earlier transitions, and SHALL return the moved input ids. `read` and `acknowledged` Inputs MUST stay with the old session. Delivery to the replacement MUST hand each moved Input once. Transferring a session onto itself MUST be refused with `same-session`.
+Transferring from one session to its replacement SHALL move every Input of the old session that is `queued` or `delivered` to the new session in state `queued`, in one transaction, recording a `transferred` transition and keeping earlier transitions, and SHALL return the moved input ids. The caller MAY name Inputs that stay with the old session, and MAY carry a write that runs in the same transaction with the moved Inputs; a failing write MUST move nothing. `read` and `acknowledged` Inputs MUST stay with the old session. Delivery to the replacement MUST hand each moved Input once. Transferring a session onto itself MUST be refused with `same-session`.
 
 #### Scenario: Unread Inputs reach the replacement session
 - **WHEN** session `s-1` has a read Input, a delivered-but-unread Input and a queued Input, it is replaced by `s-2`, and delivery runs for `s-2` with waking allowed
@@ -192,6 +192,14 @@ Transferring from one session to its replacement SHALL move every Input of the o
 #### Scenario: Transfer onto the same session is refused
 - **WHEN** session `s-1` is transferred onto `s-1`
 - **THEN** the result is `same-session` and nothing moves
+
+#### Scenario: Named Inputs stay
+- **WHEN** `s-1` holds queued Inputs A and B and is transferred to `s-2` with A named to stay
+- **THEN** `s-2` holds B, and A is still `queued` for `s-1`
+
+#### Scenario: Failing write moves nothing
+- **WHEN** a transfer carries a write that throws
+- **THEN** every Input is still with the old session and no event is published
 
 ### Requirement: Routing records
 The routing log SHALL record, for one chat message of a project, the orchestrator's decision (`reply`, `command`, `attach` or `shape`), its reason, the quoted evidence from the message, the time from the `Clock`, and for `attach` the target change and optionally the Input created for it; for other decisions it MUST store no change and no Input. For any decision it SHALL store the named issues, when given: at most 20 distinct positive integers, an empty list being kept apart from none given. It MUST refuse with `invalid-routing` an unknown decision, an empty reason, empty evidence or an empty quote, an `attach` without a change and a list of issues outside those bounds; and with `already-routed` a second record for the same message.

@@ -92,7 +92,7 @@ Reconciling a task SHALL read, through the scout sessions port, the sessions of 
 - **THEN** it stays `submitted` and no second delivery effect is enqueued
 
 ### Requirement: Result delivery
-The result delivery effect and its Input SHALL both have the key `scout-result:<survey id>`, giving at most one result Input per survey. The handler SHALL enqueue one `signal` Input for the latest session of the dispatching session's role on the survey's subject (parent sessions port), also when it is `failed` or `exited`. When that session is `closed` or none is found, it SHALL enqueue nothing, log the survey id and finish.
+The result delivery effect and its Input SHALL both have the key `scout-result:<survey id>`, giving at most one result Input per survey. The handler SHALL enqueue one `signal` Input for the session that holds the dispatching session's role (parent sessions port, see `session-pool` "Role holder"), in whatever state it is, so that a successor receives it. When the survey's change or Shaping is closed or no session is found, it SHALL enqueue nothing, log the survey id and finish.
 
 #### Scenario: Shaping session receives the result
 - **WHEN** a survey dispatched by Shaping session `s-1` is submitted and the effects run
@@ -115,8 +115,12 @@ The result delivery effect and its Input SHALL both have the key `scout-result:<
 - **THEN** the dispatching session holds one `signal` Input naming state `abandoned`, one finding and the line `The scout stopped without a result.`
 
 #### Scenario: Closed subject gets no Input
-- **WHEN** the latest Shaping session of the survey's Shaping is `closed` and the result delivery effect runs
+- **WHEN** the survey's Shaping was declined and the result delivery effect runs
 - **THEN** no Input is enqueued, the effect is done, and one log line names the survey id
+
+#### Scenario: Closed session of an open Shaping
+- **WHEN** the dispatching session `s-1` of an active Shaping is `closed`, the survey is delivered, and `s-1` is then replaced by `s-3`
+- **THEN** `s-3` receives the result Input once
 
 ### Requirement: Result Input text
 The result Input text SHALL start with a header naming the survey reference `ref:session/<survey id>@<version>`, the state and the number of findings. For `submitted`, the summary and open points SHALL follow inside a data block with source `scout-result`; for `abandoned`, the line `The scout stopped without a result.` SHALL follow.
@@ -126,15 +130,15 @@ The result Input text SHALL start with a header naming the survey reference `ref
 - **THEN** the Input text holds one `scout-result` data block whose content has the closing tag escaped
 
 ### Requirement: Scout session closed after submit
-The scout close effect SHALL have the idempotency key `scout-close:<survey id>`. Its handler SHALL close, through the scout sessions port, every session of the survey's task that is not `closed`, and SHALL treat a task with no such session as done.
+The scout close effect SHALL have the idempotency key `scout-close:<survey id>`. Its handler SHALL close, through the scout sessions port, every session of the survey's task that is not `closed`, and SHALL treat a task with no such session as done. A scout session that is still open when the app starts after its survey ended is closed by the session pool's recovery (`session-pool` "Stored sessions of closed work").
 
 #### Scenario: Scout closed after submit
 - **WHEN** a survey whose scout session is `idle` is submitted and the effects run
 - **THEN** the scout session is `closed`
 
 #### Scenario: Scout resumed after submit is closed
-- **WHEN** a survey is submitted, the app stops before the close effect runs, and on the next start the scout session is resumed and the effects run
-- **THEN** the scout session is `closed` and the dispatching session holds exactly one result Input
+- **WHEN** a survey is submitted, the app stops before the close effect runs, and on the next start the pool recovers and the effects run
+- **THEN** the scout session is `closed` without having been resumed, and the dispatching session holds exactly one result Input
 
 ### Requirement: Survey reads
 The scouts service SHALL return a survey by task id or by survey id, with its state, dispatching session, task, findings in recording order and, when submitted, its result. It SHALL also list the surveys of a subject in opening order. A survey SHALL be indexed for references as kind `session` with the survey id, at its version, with the task's first line as title, the findings and the result as text, and its state.
