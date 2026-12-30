@@ -44,13 +44,25 @@ All on `66869936`, one after the other under `caffeinate`.
 
 - During the lanes "Merged on the forge during a push" timed out at 5 s several times while the machine was loaded. Its file also timed out on the unchanged `9dc8265e`. It passed in the run above.
 
-### Run with a real agent
+### Follow-up of the first verify
+
+The first verify (`1fbabbb4`) passed with one warning and four suggestions. The user decided to fix them before the PR: `a2f870c5` (spec and design), `da86d09c`, `95614dad`, reviewed by `superspec.task-reviewer` (PASS), and one more commit that rewords a tool hint after the second agent run, read by the parent only.
+
+### Runs with a real agent
+
+**Second run**, on `95614dad`, with the same setup and one restart of the app right after Request changes:
+
+- The session was resumed, the agent edited the delta and the same request was approved in round 2, revision 4 of the delta.
+- `request_gate` was refused once with `invalid-docs`; the agent repaired the spec and asked again.
+- Three calls still failed with `invalid-reference` before the agent used `search_project`: at the start of `define` no result of `get_status` holds a reference. The hint names `search_project` now; the run was not repeated after that.
+- Not covered: the web app in a browser, an agent that cannot be resumed, the Shaping before the change.
+
+**First run**
 
 On `b9a4212f`, before the final fixes: `pi-acp` built from this repository with `claude-code/claude-haiku-5-5`, the app's container, MCP over HTTP and a small test repository. A script outside the repository played the user.
 
 - The agent wrote the document and the delta, asked one question and requested the gate. After Request changes it edited the delta and requested again. The same request was approved in round 2, revision 3 of the delta.
-- Three calls failed with `invalid-reference`, because no tool said what a reference looks like. The descriptions and the message say it now; the run was not repeated.
-- Not covered by this run: the web app in a browser, a restart, the Shaping before the change.
+- Three calls failed with `invalid-reference`, because no tool said what a reference looks like. The descriptions and the message say it now.
 
 ---
 
