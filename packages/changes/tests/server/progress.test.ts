@@ -39,7 +39,7 @@ describe("Agent progress on a change", () => {
     expect(await h.service.timeline(change.id)).toEqual(rows);
   });
 
-  test("Blank progress text is refused and no row is added", async () => {
+  test("Blank progress", async () => {
     const h = await setup();
     const change = await started(h, "x");
     const rows = await h.service.timeline(change.id);

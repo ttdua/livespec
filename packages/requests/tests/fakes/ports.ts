@@ -75,7 +75,6 @@ export class FakeEvidenceResolver implements EvidenceResolver {
 const findingsKey = (c: ChangeId, p: string, i: number, review: string) =>
   `${c}|${p}|${i}|${review}`;
 
-/** Reports `{ ran: false, findings: [] }` unless set. */
 /** Refuses nothing unless a refusal is set for the change. */
 export class FakeDefineGateConditions implements DefineGateConditions {
   readonly calls: Parameters<DefineGateConditions["refusal"]>[0][] = [];
@@ -90,6 +89,7 @@ export class FakeDefineGateConditions implements DefineGateConditions {
   }
 }
 
+/** Reports `{ ran: false, findings: [] }` unless set. */
 export class FakeReviewFindings implements ReviewFindings {
   readonly calls: Parameters<ReviewFindings["ofPhase"]>[0][] = [];
   private readonly reports = new Map<string, FindingsReport>();
