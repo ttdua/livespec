@@ -27,6 +27,7 @@ function setup() {
   const checkSpy = mock(async () => ok(undefined));
   const lockedCheck = mock(async () => err({ message: "the plan is locked" }));
   const runSpy = mock(async () => ok("done"));
+  const echoSpy = mock(() => undefined);
   const tools: AnyTool[] = [
     defineTool({
       name: "echo",
@@ -34,7 +35,10 @@ function setup() {
       roles: ["main"],
       args: v.strictObject({ text: v.string() }),
       check: checkSpy,
-      run: async (_c, a) => ok(a),
+      run: async (_c, a) => {
+        echoSpy();
+        return ok(a);
+      },
     }),
     defineTool({
       name: "empty",
@@ -102,7 +106,7 @@ function setup() {
     }),
   );
   const calls = createToolCalls({ registry, audit, logger, tracer, clock });
-  return { calls, audit, logger, tracer, checkSpy, runSpy };
+  return { calls, audit, logger, tracer, checkSpy, runSpy, echoSpy };
 }
 
 describe("createToolCalls", () => {
@@ -193,13 +197,14 @@ describe("createToolCalls", () => {
   });
 
   test("unknown key is invalid", async () => {
-    const { calls, checkSpy } = setup();
+    const { calls, checkSpy, echoSpy } = setup();
     const r = await calls.call(binding(), "echo", { text: "a", projectId: "p2" });
     expect(r.outcome).toBe("invalid");
     if (r.outcome === "invalid") {
       expect(r.issues.some((i) => `${i.path} ${i.message}`.includes("projectId"))).toBe(true);
     }
     expect(checkSpy).not.toHaveBeenCalled();
+    expect(echoSpy).not.toHaveBeenCalled();
   });
 
   test("state check refuses", async () => {

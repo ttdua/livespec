@@ -139,7 +139,7 @@ import {
   wireApp,
   type AppAdapters,
 } from "../../../apps/web/src/lib/server/composition/wire.ts";
-import { unavailableStatusReader } from "@livespec/mcp";
+import { MAIN_AGENT_TOOLS, SHAPING_AGENT_TOOLS, unavailableStatusReader } from "@livespec/mcp";
 import { startScouts } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { sqliteInputsRepositories } from "@livespec/inputs";
 import { sessionsMigrations } from "@livespec/session-pool";
@@ -1961,8 +1961,11 @@ describe("Shaping agent tools in the app", () => {
   test("Shaping session lists its tools in the app", async () => {
     const t = await start();
     const registry = t.app.resolve(ToolRegistryToken);
-    expect(registry.list("shaping").map((x) => x.name)).toHaveLength(11);
-    expect(registry.list("main").map((x) => x.name)).toHaveLength(12);
+    const names = (role: "main" | "shaping") => registry.list(role).map((x) => x.name);
+    expect(names("shaping")).toHaveLength(11);
+    expect(names("shaping")).toEqual(expect.arrayContaining([...SHAPING_AGENT_TOOLS]));
+    expect(names("main")).toHaveLength(12);
+    expect(names("main")).toEqual(expect.arrayContaining([...MAIN_AGENT_TOOLS]));
     await t.done();
   });
 

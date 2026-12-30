@@ -99,6 +99,22 @@ describe("Gate request tool", () => {
   test("Approved while the gate is requested", async () => {
     const w = await ready();
     const first = await requestedGate(w);
+    const requests = w.app.resolve(RequestsToken);
+    const gateState = requests.gateState;
+    requests.gateState = async (changeId, phaseId, iteration) => {
+      requests.gateState = gateState;
+      const checked = await gateState(changeId, phaseId, iteration);
+      await userAnswers(w.app).approve(first.requestId);
+      return checked;
+    };
+    const result = await call(w, "request_gate", GATE);
+    expect(result).toMatchObject({ outcome: "failed", code: "gate-approved" });
+    expect(await gatesOf(w)).toHaveLength(1);
+  });
+
+  test("the port refuses an approved gate without the state check", async () => {
+    const w = await ready();
+    const first = await requestedGate(w);
     await userAnswers(w.app).approve(first.requestId);
     const requested = await defineGateOf(w.app)(callerOf(w), NO_EVIDENCE);
     expect(requested).toMatchObject({ ok: false, error: { code: "gate-approved" } });

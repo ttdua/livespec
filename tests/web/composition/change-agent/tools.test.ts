@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { recordingLogger } from "@livespec/mcp/testing";
 import {
+  ChangesToken,
   StoreToken,
   ToolRegistryToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -22,6 +24,23 @@ describe("Main agent tools in the app", () => {
       { tool: "write_change_document", session_id: w.s1, outcome: "ok" },
     ]);
     expect(JSON.stringify(records)).not.toContain("Burst traffic");
+  });
+
+  test("Pinned pack is missing", async () => {
+    const logger = recordingLogger();
+    const w = await harness.briefed({ logger });
+    const changes = w.app.resolve(ChangesToken);
+    const before = await changes.timeline(w.changeId);
+    await w.app.resolve(StoreToken).deleteFrom("workflow_pack_version").execute();
+    const result = await call(w, "report_progress", { text: "step", mark: "progress" });
+    expect(result).toMatchObject({ outcome: "error" });
+    expect(logger.logs).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        fields: expect.objectContaining({ tool: "report_progress" }),
+      }),
+    );
+    expect(await changes.timeline(w.changeId)).toEqual(before);
   });
 
   test("the app registers the main agent tools for main sessions only", async () => {

@@ -158,6 +158,8 @@ describe("open", () => {
     expect(codeOf(second)).toBe("gate-already-open");
     expect(!second.ok && second.error.details).toEqual({ requestId: first.id });
     expect((await h.service.open(gate("define-gate", 2))).ok).toBe(true);
+    await withdrawStored(h, first.id);
+    expect((await h.service.open(gate("define-gate"))).ok).toBe(true);
   });
 
   test("Define gate after its approval", async () => {
@@ -187,12 +189,6 @@ describe("open", () => {
     };
     expect(codeOf(await h.service.open(gate("define-gate")))).toBe("gate-approved");
     expect(await h.repo().gates(C1, "define", 1)).toHaveLength(1);
-  });
-
-  test("a new gate opens after the first is withdrawn", async () => {
-    const first = must(await h.service.open(gate("define-gate")));
-    await withdrawStored(h, first.id);
-    expect((await h.service.open(gate("define-gate"))).ok).toBe(true);
   });
 
   test("the idempotency key wins over gate-already-open and gate-approved", async () => {
