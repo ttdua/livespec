@@ -49,9 +49,9 @@ describe("createToolRegistry", () => {
     expect(r.list("scout")).toEqual([]);
   });
 
-  test("duplicate registration is refused and keeps the first tool", () => {
+  test("Duplicate name is refused", () => {
     const r = createToolRegistry();
-    r.register(make({ name: "report_progress", description: "first" }));
+    r.register(make({ name: "report_progress", description: "first", roles: ["shaping", "main"] }));
     try {
       r.register(make({ name: "report_progress", description: "second" }));
       throw new Error("expected failure");
@@ -60,7 +60,28 @@ describe("createToolRegistry", () => {
       if (!(e instanceof ToolRegistrationError)) throw e;
       expect(e.tool).toBe("report_progress");
     }
-    expect(r.get("report_progress")?.description).toBe("first");
+    expect(r.get("main", "report_progress")?.description).toBe("first");
+    expect(r.get("shaping", "report_progress")?.description).toBe("first");
+  });
+
+  test("a tool refused for one of its roles is added for none", () => {
+    const r = createToolRegistry();
+    r.register(make({ name: "report_progress" }));
+    expect(() => r.register(make({ name: "report_progress", roles: ["shaping", "main"] }))).toThrow(
+      ToolRegistrationError,
+    );
+    expect(r.list("shaping")).toEqual([]);
+  });
+
+  test("Same name for another role", () => {
+    const r = createToolRegistry();
+    r.register(make({ name: "ask_question", description: "shaping", roles: ["shaping"] }));
+    r.register(make({ name: "ask_question", description: "main" }));
+    for (const role of ["shaping", "main"] as const) {
+      expect(r.list(role).map((t) => t.description)).toEqual([role]);
+      expect(r.get(role, "ask_question")?.description).toBe(role);
+    }
+    expect(r.get("scout", "ask_question")).toBeUndefined();
   });
 
   test("invalid registrations are refused", () => {
@@ -124,7 +145,8 @@ describe("createToolRegistry", () => {
 
   test("get does not reach Object.prototype", () => {
     const r = createToolRegistry();
-    for (const n of ["constructor", "__proto__", "toString"]) expect(r.get(n)).toBeUndefined();
+    for (const n of ["constructor", "__proto__", "toString"])
+      expect(r.get("main", n)).toBeUndefined();
   });
 
   test("list is ordered by name", () => {

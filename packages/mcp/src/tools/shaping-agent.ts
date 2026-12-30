@@ -1,6 +1,7 @@
 import { domainError, err, ok, PRIORITIES } from "@livespec/contracts";
 import { parseReference, type Reference } from "@livespec/references";
 import * as v from "valibot";
+import type { ShapingAgentTool } from "../domain/shaping-tools.ts";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
 import type {
   FindingInput,
@@ -15,9 +16,9 @@ import { checkShapingState } from "./shaping-state.ts";
 const ROLES = ["shaping"] as const;
 
 /** The tool's state check, refusing with the first reason (design D2). */
-function stateCheck(states: ShapingStates, allowInReview: boolean) {
+function stateCheck(states: ShapingStates, tool: ShapingAgentTool) {
   return async (ctx: ToolContext) => {
-    const checked = await checkShapingState(states, ctx.binding, { allowInReview });
+    const checked = await checkShapingState(states, ctx.binding, tool);
     return checked.ok ? ok(undefined) : err(checked.error);
   };
 }
@@ -65,7 +66,7 @@ function recordFindingsTool(ports: ShapingAgentPorts): AnyTool {
       "Valid findings are stored together; the rest come back with their issues.",
     roles: ROLES,
     args: findingsArgs,
-    check: stateCheck(ports.states, false),
+    check: stateCheck(ports.states, "record_findings"),
     async run(ctx, args) {
       const { valid, recorded, rejected } = partition(ports, args.findings);
       if (valid.length > 0) {
@@ -117,7 +118,7 @@ function submitBriefTool(ports: ShapingAgentPorts): AnyTool {
       "The user answers the returned review request.",
     roles: ROLES,
     args: briefArgs,
-    check: stateCheck(ports.states, false),
+    check: stateCheck(ports.states, "submit_shaping_brief"),
     async run(ctx, { amendments, ...rest }) {
       const brief = {
         ...rest,
@@ -169,7 +170,7 @@ function askQuestionTool(ports: ShapingAgentPorts): AnyTool {
       "answers, evidence references and what you will do until it is answered.",
     roles: ROLES,
     args: questionArgs,
-    check: stateCheck(ports.states, false),
+    check: stateCheck(ports.states, "ask_question"),
     async run(ctx, args) {
       const evidenceRefs = parseEvidence(args.evidence);
       if (!evidenceRefs.ok) return evidenceRefs;
@@ -202,7 +203,7 @@ function dispatchSubagentTool(ports: ShapingAgentPorts): AnyTool {
       "Start a scout session for the bound Shaping in your working directory and give it a task.",
     roles: ROLES,
     args: v.strictObject({ task: v.pipe(v.string(), v.minLength(1), v.maxLength(4000)) }),
-    check: stateCheck(ports.states, false),
+    check: stateCheck(ports.states, "dispatch_subagent"),
     async run(ctx, args) {
       const started = await ports.scouts.start({
         caller: ctx.binding.sessionId,
@@ -224,7 +225,7 @@ function acknowledgeMessageTool(ports: ShapingAgentPorts): AnyTool {
       "Acknowledge the oldest message you received and have not acknowledged yet, with one line.",
     roles: ROLES,
     args: v.strictObject({ line: line(1, 200) }),
-    check: stateCheck(ports.states, true),
+    check: stateCheck(ports.states, "acknowledge_message"),
     async run(ctx, args) {
       const acked = await ports.acknowledgements.acknowledgeNext(ctx.binding.sessionId, args.line);
       return acked.ok ? ok({ inputId: acked.value.inputId }) : failed(acked.error);
@@ -240,7 +241,7 @@ function reportProgressTool(ports: ShapingAgentPorts): AnyTool {
     description: "Report one line of progress on the bound Shaping's timeline.",
     roles: ROLES,
     args: v.strictObject({ text: line(1, 200) }),
-    check: stateCheck(ports.states, true),
+    check: stateCheck(ports.states, "report_progress"),
     async run(ctx, args) {
       const recorded = await ports.writes.recordProgress(shapingOf(ctx), args.text);
       return recorded.ok ? ok({}) : failed(recorded.error);

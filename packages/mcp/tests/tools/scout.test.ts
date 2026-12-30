@@ -12,7 +12,7 @@ import { recordingLogger, recordingTracer } from "../testing/recording.ts";
 import { createInMemoryScoutAgentPorts } from "../testing/scout-ports.ts";
 import { createInMemoryShapingAgentPorts } from "../testing/shaping-ports.ts";
 import { InMemoryStatusReader } from "../testing/status-reader.ts";
-import { createScoutTools } from "../../src/tools/scout.ts";
+import { allowedSurveyTools, createScoutTools } from "../../src/tools/scout.ts";
 import { createShapingAgentTools } from "../../src/tools/shaping-agent.ts";
 import { createSharedReadTools } from "../../src/tools/shared-read.ts";
 
@@ -82,6 +82,13 @@ describe("scout tool set", () => {
     const names = (role: SessionRole) => registry.list(role).map((t) => t.name);
     expect(names("scout").toSorted()).toEqual([...READ_TOOLS, ...SCOUT_TOOLS].toSorted());
     expect(names("shaping").some((n) => SCOUT_TOOLS.includes(n))).toBe(false);
+  });
+
+  test("only an open survey allows the scout tools", () => {
+    expect(allowedSurveyTools("open")).toEqual(SCOUT_TOOLS);
+    for (const state of ["submitted", "abandoned", undefined] as const) {
+      expect(allowedSurveyTools(state)).toEqual([]);
+    }
   });
 
   test("Another role cannot call them", async () => {
