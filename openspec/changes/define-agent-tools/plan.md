@@ -330,6 +330,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - Content of a paused change → `packages/changes/tests/domain/define-gate.test.ts`
 - Gate can be requested → `packages/changes/tests/domain/define-gate.test.ts`
 - Progress is recorded → `packages/changes/tests/server/progress.test.ts`
+- Blank progress → `packages/changes/tests/server/progress.test.ts`
 - Progress on a closed change → `packages/changes/tests/server/progress.test.ts`
 - Required only with a delta → `packages/changes/tests/server/phase-gate.test.ts`
 - Exit checks are not asked → `packages/changes/tests/server/phase-gate.test.ts`

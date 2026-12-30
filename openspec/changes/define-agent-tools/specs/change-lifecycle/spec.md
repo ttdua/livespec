@@ -58,11 +58,15 @@ The package SHALL decide whether the Define gate of a change can be requested. I
 - **THEN** there is no refusal
 
 ### Requirement: Agent progress on a change
-`recordProgress(id, { text, mark }, actor)` SHALL append a `progress` timeline row with the text, the mark (`progress`, `ready` or `blocked`) and the current phase and iteration, for a started, open change, paused or not. It MUST NOT change the change's phase, status or version. A change that is not started or is closed MUST be refused with `not-started` or `change-closed`.
+`recordProgress(id, { text, mark }, actor)` SHALL append a `progress` timeline row with the text, the mark (`progress`, `ready` or `blocked`) and the current phase and iteration, for a started, open change, paused or not. It MUST NOT change the change's phase, status or version. The text SHALL be stored trimmed, and a blank text MUST be refused with `invalid-change`. A change that is not started or is closed MUST be refused with `not-started` or `change-closed`.
 
 #### Scenario: Progress is recorded
 - **WHEN** progress `spec written` with mark `ready` is recorded in `define`
 - **THEN** the timeline ends with a `progress` row holding that text, that mark and phase `define`, and the change is unchanged
+
+#### Scenario: Blank progress
+- **WHEN** progress `   ` is recorded
+- **THEN** the result is `invalid-change` and no row is added
 
 #### Scenario: Progress on a closed change
 - **WHEN** progress is recorded on an abandoned change
