@@ -77,12 +77,12 @@ describe("hand-back", () => {
 
   test("Hand-back from another change", async () => {
     const s = await setup();
-    const { m, c1: c2 } = await attached(s);
-    const other = idOf("change", "c2");
-    expect(code(await s.service.handBack(P1, m.id, "why", other))).toBe("not-attached");
+    const { m, c1 } = await attached(s);
+    const c2 = idOf("change", "c2");
+    expect(code(await s.service.handBack(P1, m.id, "why", c2))).toBe("not-attached");
     expect(await s.chat.isHandedBack(P1, m.id, 2)).toBe(false);
     expect(s.conversation.submissions).toHaveLength(1);
-    must(await s.service.handBack(P1, m.id, "why", c2));
+    must(await s.service.handBack(P1, m.id, "why", c1));
     expect(s.conversation.submissions.at(-1)).toMatchObject({ messageId: m.id, attempt: 2 });
   });
 
