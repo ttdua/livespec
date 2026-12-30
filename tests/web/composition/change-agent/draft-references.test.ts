@@ -14,8 +14,17 @@ import {
   ChangesToken,
   ReferenceSearchToken,
   ToolCallsToken,
+  UserAnswersToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { agentHarness, bindingOf, call, callerOf, type AgentWorld } from "./support.ts";
+import { addTerm, requestedGate, writeDrafts } from "./gate-support.ts";
+import {
+  agentHarness,
+  bindingOf,
+  call,
+  callerOf,
+  userAnswers,
+  type AgentWorld,
+} from "./support.ts";
 
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());
@@ -77,6 +86,19 @@ describe("Drafts as references", () => {
     ]) {
       expect(JSON.stringify(found)).toContain(part);
     }
+  });
+
+  test("An edit makes the gate stale", async () => {
+    const w = await harness.started();
+    await writeDrafts(w);
+    const gate = await requestedGate(w);
+    const { contentVersion } = await userAnswers(w.app).view(gate.requestId);
+    await addTerm(w, "Quota");
+    const approved = await w.app
+      .resolve(UserAnswersToken)
+      .answer(idOf("request", gate.requestId), { optionId: "approve", contentVersion });
+    expect(approved).toMatchObject({ ok: false, error: { code: "stale" } });
+    expect((await userAnswers(w.app).view(gate.requestId)).state.stage).toBe("open");
   });
 
   test("Draft of another project", async () => {
