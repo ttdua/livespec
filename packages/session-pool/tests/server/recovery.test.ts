@@ -9,6 +9,7 @@ import {
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   scoutRequest,
   shapingRequest,
   settled,
@@ -665,6 +666,18 @@ describe("recovery", () => {
     );
     const all = await next.repo.listBySubject({ kind: "change", id: CHANGE });
     expect(all.find((s) => s.id !== id)?.brief).toEqual(brief);
+  });
+
+  test("Successor of a failed session keeps the brief: a main session that is replaced", async () => {
+    const bed = await createBed({ tier: "deep" });
+    beds.push(bed);
+    const brief = { kind: "change-main", name: "Billing" } as const;
+    const id = await openIdle(bed, mainRequest({ brief }));
+    bed.port.emit(id, { kind: "exited", code: 1 });
+    await until(async () => (await stateOf(bed, id)) === "failed");
+    const successor = await replaceOk(bed, id);
+    expect(successor).not.toBe(id);
+    expect((await bed.repo.find(successor))?.brief).toEqual(brief);
   });
 
   test("Successor keeps the pin", async () => {

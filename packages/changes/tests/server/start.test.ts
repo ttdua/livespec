@@ -156,9 +156,13 @@ describe("Main session", () => {
     const change = await create(h, "x");
     h.phaseEntries.failNext();
     must(await h.service.start(change.id, "user"));
-    expect(h.inputs.inputs).toHaveLength(1);
+    const context = `change:${change.id}:context`;
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([context]);
     must(await h.service.ensureMainSession(change.id));
-    expect(h.inputs.inputs).toHaveLength(2);
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      context,
+      `change:${change.id}:phase:define:1`,
+    ]);
   });
 
   test("A throwing context enqueue keeps Start committed and is retried", async () => {

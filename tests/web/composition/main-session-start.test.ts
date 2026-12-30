@@ -129,6 +129,29 @@ describe("the start step", () => {
     expect((await sessionsOf(app, changeId)).map((s) => s.id)).toEqual([s1, s2]);
   });
 
+  test("Successor ends too", async () => {
+    const { app: first, changeId, s1 } = await briefed();
+    await stop(first);
+    const port = unresumable();
+    const app = wire(port);
+    app.resolve(McpOriginToken).set(ORIGIN);
+    await sessionStartOf(app);
+    const s2 = await holderOf(app, changeId);
+    expect(s2).not.toBe(s1);
+    await until(async () => (await port.state(s2)).ok, "successor launched");
+    port.emit(s2, { kind: "exited", code: 1 });
+    await until(async () => (await stateOf(app, changeId, s2)) === "failed", "failed");
+    expect((await sessionsOf(app, changeId)).map((s) => s.id)).toEqual([s1, s2]);
+    // Replacements of one change run one after the other: one the app had begun would come first.
+    expect((await app.resolve(ChangesToken).replaceMainSession(changeId, "user")).ok).toBe(true);
+    const s3 = await holderOf(app, changeId);
+    expect((await sessionsOf(app, changeId)).map((s) => [s.id, s.generation])).toEqual([
+      [s1, 1],
+      [s2, 2],
+      [s3, 3],
+    ]);
+  });
+
   test("Resumed session is kept", async () => {
     const { app: first, changeId, s1 } = await briefed();
     const rows = await first.resolve(ChangesToken).timeline(changeId);

@@ -822,10 +822,15 @@ describe("Phase entry after a move", () => {
     const created = await create(h, "x");
     h.sessions.failNext();
     must(await h.service.start(created.id, "user"));
-    h.gates.approve(created.id, "define", 1);
+    await moveTo(h, created.id, "plan");
     h.phaseEntries.calls.length = 0;
-    expect(phaseOf(must(await h.service.nextPhase(created.id, "agent"))).phaseId).toBe("plan");
+    h.logger.logs.length = 0;
+    expect(phaseOf(must(await h.service.nextPhase(created.id, "agent"))).phaseId).toBe("build");
     expect(h.phaseEntries.calls).toEqual([]);
     expect(h.inputs.inputs).toEqual([]);
+    const warnings = h.logger.logs.filter((l) => l.level === "warn");
+    expect(warnings.map((l) => l.fields)).toEqual([
+      expect.objectContaining({ changeId: created.id, code: "no-main-session" }),
+    ]);
   });
 });
