@@ -257,7 +257,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
-  /** Status of change and Shaping subjects; absent → `unavailable` answers from `get_status`. */
+  /** Status of change and Shaping subjects; absent → the app's readers of both. */
   statusReader?: StatusReader;
   /** The orchestrator's pi-durable file, `<dataDir>/orchestrator.db`; absent → `startOrchestrator` fails. */
   orchestratorDbPath?: string;

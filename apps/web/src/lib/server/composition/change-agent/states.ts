@@ -1,8 +1,8 @@
-import type { Change, ChangesService } from "@livespec/changes";
-import type { ChangeId } from "@livespec/contracts";
+import type { Change, ChangeErrorCode, ChangesService, PhaseGate } from "@livespec/changes";
+import { ok, type Async, type ChangeId } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
 import type { ChangeStates, ChangeToolState } from "@livespec/mcp";
-import type { RequestsService } from "@livespec/requests";
+import type { GateState, RequestsService } from "@livespec/requests";
 import { ChangesToken, RequestsToken } from "../tokens.ts";
 
 /** The reads behind a change's state. */
@@ -11,15 +11,37 @@ export type StateSources = {
   readonly requests: Pick<RequestsService, "gateState">;
 };
 
-async function startedState(
-  { changes, requests }: StateSources,
+type StartedState = Extract<Change["state"], { stage: "started" }>;
+
+/** The reads behind the current gate of a change. */
+export type GateSources = {
+  readonly changes: Pick<ChangesService, "phaseGate">;
+  readonly requests: Pick<RequestsService, "gateState">;
+};
+
+/** The gate of a started change's current phase, and where its request stands. */
+export type CurrentGate = Readonly<{ phaseGate: PhaseGate; request: GateState }>;
+
+/**
+ * Reads the gate of `phase`; `undefined` when the change closed in the meantime. Refused when the
+ * gate cannot be read, as with a pinned pack that is not installed.
+ */
+export async function readCurrentGate(
+  { changes, requests }: GateSources,
   id: ChangeId,
-  { paused, phase }: Extract<Change["state"], { stage: "started" }>,
-): Promise<ChangeToolState> {
+  phase: StartedState["phase"],
+): Async<CurrentGate | undefined, ChangeErrorCode> {
   const found = await changes.phaseGate(id);
-  if (!found.ok && found.error.code === "change-closed") return { stage: "closed" };
-  if (!found.ok) throw new Error(`gate of change ${id} unreadable: ${found.error.code}`);
-  const gate = await requests.gateState(id, phase.phaseId, phase.iteration);
+  if (!found.ok) return found.error.code === "change-closed" ? ok(undefined) : found;
+  const request = await requests.gateState(id, phase.phaseId, phase.iteration);
+  return ok({ phaseGate: found.value, request });
+}
+
+/** The state the tool rules decide on, from a started change and its current gate. */
+export function startedToolState(
+  { paused, phase }: StartedState,
+  { phaseGate, request }: CurrentGate,
+): ChangeToolState {
   return {
     stage: "started",
     paused,
@@ -27,10 +49,20 @@ async function startedState(
       id: phase.phaseId,
       kind: phase.kind,
       iteration: phase.iteration,
-      gate: found.value.gate,
+      gate: phaseGate.gate,
     },
-    gateApproved: gate.state === "approved",
+    gateApproved: request.state === "approved",
   };
+}
+
+async function startedState(
+  sources: StateSources,
+  id: ChangeId,
+  state: StartedState,
+): Promise<ChangeToolState> {
+  const read = await readCurrentGate(sources, id, state.phase);
+  if (!read.ok) throw new Error(`gate of change ${id} unreadable: ${read.error.code}`);
+  return read.value === undefined ? { stage: "closed" } : startedToolState(state, read.value);
 }
 
 /**
