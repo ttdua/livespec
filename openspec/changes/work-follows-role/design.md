@@ -108,7 +108,7 @@ The briefing's last step runs the same check for every incoming finding. Whichev
 
 ### D12. The task is cut by measured length
 
-`fitTask` renders the packet, and while it is longer than 100,000 characters it applies the next cut: drop reports from the oldest; shorten findings to the largest common length that fits; keep the tail of the failure output; drop the phase sections; then files, `Verify` command and requirements. Measuring the rendered text includes the escaping of data blocks. A `Left out` fact states each cut.
+`fitTask` renders the packet, and while it is longer than 100,000 characters it applies the next cut: drop reports from the oldest; shorten findings to the largest common length that fits; keep the tail of the failure output; drop the phase sections; then files, `Verify` command and requirements; last, leave out the last findings and count them, when their titles and locations alone do not fit. Measuring the rendered text includes the escaping of data blocks. A `Left out` fact states each cut.
 
 ## Risks / Trade-offs
 
