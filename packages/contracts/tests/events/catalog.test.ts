@@ -331,12 +331,6 @@ describe("event catalog", () => {
     expect(returned.payload.iteration).toBe(2);
     expect(replaced.payload.sessionId).toBe(idOf("session", "session-2"));
     expect(step.payload.step).toBe("stuck-raised");
-    const agentSteps: DomainEvent[] = (["document-written", "progress"] as const).map((kind) => ({
-      ...envelope,
-      type: "change.step-recorded",
-      payload: { changeId, step: kind },
-    }));
-    expect(agentSteps).toHaveLength(2);
     expect(EVENT_TYPES).toContain("change.step-recorded");
   });
 
@@ -453,7 +447,12 @@ describe("event catalog", () => {
     ]);
   });
 
-  test("one payload sample per type builds an event of that type", () => {
+  test("Payloads carry their subjects", () => {
+    const agentSteps: EventPayloads["change.step-recorded"][] = [
+      { changeId, step: "document-written" },
+      { changeId, step: "progress" },
+    ];
+    expect(agentSteps.map((p) => p.step)).toEqual(["document-written", "progress"]);
     const events = EVENT_TYPES.map((t) => build(t));
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
   });

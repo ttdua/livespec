@@ -152,7 +152,7 @@ describe("open", () => {
     expect((await h.service.open(gate("plan-gate"))).ok).toBe(true);
   });
 
-  test("a second gate of the same origin is refused with the open gate's id", async () => {
+  test("One gate per phase iteration", async () => {
     const first = must(await h.service.open(gate("define-gate")));
     const second = await h.service.open(gate("define-gate"));
     expect(codeOf(second)).toBe("gate-already-open");

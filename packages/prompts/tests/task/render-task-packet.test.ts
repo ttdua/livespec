@@ -38,7 +38,7 @@ function issuePaths(r: TaskPacketRequest): string[] {
 }
 
 describe("renderTaskPacket", () => {
-  test("marker, wrapper, determinism", () => {
+  test("Rendered texts carry the version", () => {
     const text = render(req());
     expect(text.startsWith('<task version="6">')).toBe(true);
     expect(text.endsWith("</task>")).toBe(true);

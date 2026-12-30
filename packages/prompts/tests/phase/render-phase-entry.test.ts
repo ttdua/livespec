@@ -40,7 +40,7 @@ const asksAndOutputs = (text: string) =>
   section(text, LABELS["asks"]) + section(text, LABELS["outputs"]);
 
 describe("renderPhaseEntry", () => {
-  test("first entry into build", () => {
+  test("Rendered texts carry the version", () => {
     const text = render(ctx());
     expect(text.startsWith('<phase-entered version="6">')).toBe(true);
     expect(text.endsWith("</phase-entered>")).toBe(true);
