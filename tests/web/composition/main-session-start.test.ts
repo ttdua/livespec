@@ -12,6 +12,7 @@ import {
 import { sqliteChangeRepositories } from "@livespec/changes";
 import { noopLogger } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
+import { sqliteReviewRepositories } from "@livespec/reviews";
 import {
   ChangesToken,
   EventBusToken,
@@ -21,6 +22,7 @@ import {
   SessionPoolToken,
   StoreToken,
   VerifyRunnerToken,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import {
@@ -35,6 +37,10 @@ import {
   wireSessions,
   type SessionWorld,
 } from "../support/sessions.ts";
+import {
+  findingOf as findingIn,
+  roundOf,
+} from "../../../packages/reviews/tests/testing/builders.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 
@@ -161,12 +167,15 @@ async function unopenedChange() {
   return changeId;
 }
 
-/** A logger that keeps the errors logged through it. */
+/** A logger that keeps the errors and the failed port calls logged through it. */
 function errorLog() {
   const errors: { msg: string; fields?: LogFields }[] = [];
   const logger: Logger = {
     ...noopLogger,
     error: (msg, fields) => errors.push(fields === undefined ? { msg } : { msg, fields }),
+    warn: (msg, fields) => {
+      if (msg === "changes port call failed") errors.push({ msg, ...(fields && { fields }) });
+    },
     child: () => logger,
   };
   return { logger, errors };
@@ -296,6 +305,85 @@ describe("the start step", () => {
       `change:${changeId}:context`,
       expect.stringContaining(`change:${changeId}:phase:build:1`),
     ]);
+  });
+});
+
+/** Stores a finding of another change that was moved to `changeId`. */
+async function moveFindingTo(store: Store, changeId: ChangeId) {
+  const change = await sqliteChangeRepositories(store).get(changeId);
+  if (change === undefined) throw new Error("no change");
+  const { projectId } = change;
+  const origin = await seedChange(store, projectId, "origin", { stage: "not-started" });
+  const round = roundOf("r-moved", { changeId: origin, projectId, state: "completed" });
+  const repo = sqliteReviewRepositories(store);
+  await repo.insertRound(round);
+  const finding = findingIn("f-moved", round, {
+    disposition: {
+      kind: "moved-to-change",
+      changeId,
+      reason: "owned there",
+      by: "user",
+      at: new Date(0).toISOString(),
+    },
+  });
+  await repo.insertFindings([finding]);
+}
+
+/** A start step that is opening its change worktree when the disposal of the app begins. */
+async function disposedWhileOpening(prepare: (app: Scope, changeId: ChangeId) => Promise<void>) {
+  const changeId = await unopenedChange();
+  const opening = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  releases.push(gate.resolve);
+  const { logger, errors } = errorLog();
+  const app = wire(new ScriptedAcpSessions(), {
+    logger,
+    phaseEntries: { render: async () => ok("phase entry") },
+  });
+  const workspace = app.resolve(RepoWorkspaceToken);
+  const openChange = workspace.openChange.bind(workspace);
+  workspace.openChange = async (...args) => {
+    opening.resolve();
+    await gate.promise;
+    return openChange(...args);
+  };
+  await prepare(app, changeId);
+  app.resolve(McpOriginToken).set(ORIGIN);
+  await opening.promise;
+  const disposing = stop(app);
+  gate.resolve();
+  await disposing;
+  const after = wire(new ScriptedAcpSessions());
+  const session = await holderOf(after, changeId);
+  const inputs = await after.resolve(InputQueueToken).list({ sessionId: session });
+  return { changeId, errors, inputs };
+}
+
+describe("incoming findings of a briefing that runs while the app is being disposed", () => {
+  test("the context names a moved finding and the hand-over finds it there", async () => {
+    const { changeId, errors, inputs } = await disposedWhileOpening(async (app, id) => {
+      await moveFindingTo(app.resolve(StoreToken), id);
+    });
+    expect(errors).toEqual([]);
+    const context = inputs.find((i) => i.idempotencyKey === `change:${changeId}:context`);
+    expect(context?.text).toContain(", f-moved):");
+    expect(inputs.filter((i) => i.idempotencyKey.endsWith(":handoff"))).toEqual([]);
+  });
+
+  test("a finding moved while the context is written is handed over", async () => {
+    const { errors, inputs } = await disposedWhileOpening(async (app, id) => {
+      const store = app.resolve(StoreToken);
+      const queue = app.resolve(InputQueueToken);
+      const enqueue = queue.enqueue.bind(queue);
+      queue.enqueue = async (input, opts) => {
+        const context = JSON.stringify(input).includes(`"change:${id}:context"`);
+        if (context) await moveFindingTo(store, id);
+        return enqueue(input, opts);
+      };
+    });
+    expect(errors).toEqual([]);
+    expect(inputs.filter((i) => i.text.includes(", f-moved):"))).toEqual([]);
+    expect(inputs.filter((i) => i.idempotencyKey === "finding:f-moved:handoff")).toHaveLength(1);
   });
 });
 

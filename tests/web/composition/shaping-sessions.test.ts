@@ -31,7 +31,7 @@ import {
   StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
-import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
+import { shapingSessionsStartOf } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
 import {
   createWorld,
   openShaping,
@@ -638,7 +638,7 @@ describe("Shaping sessions composition", () => {
         return app.resolve(t as never);
       }) as Scope["resolve"],
     };
-    await startShapingSessions(resolver);
+    await shapingSessionsStartOf(resolver)();
     expect(logs.map((l) => l.msg)).toContain("shaping sessions start: shapings not listed");
     expect(await shapingRolesOf(app, id)).toHaveLength(1);
   });

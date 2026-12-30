@@ -107,17 +107,10 @@ export function bindShapingSessions(
 }
 
 /**
- * Gives every active Shaping its session, whatever its delay, budget and failure cap say; part of
- * the start step after the pool's recovery.
- * A failing project or Shaping is logged and skipped, so the others still start.
- */
-export async function startShapingSessions(r: Resolver): Promise<void> {
-  await shapingSessionsStartOf(r)();
-}
-
-/**
- * `startShapingSessions` with its services resolved now, so the returned step also runs while the
- * scope is being disposed.
+ * The step that gives every active Shaping its session, whatever its delay, budget and failure cap
+ * say; part of the start step after the pool's recovery. Its services are resolved now, so the
+ * returned step also runs while the scope is being disposed. A failing project or Shaping is logged
+ * and skipped, so the others still start.
  */
 export function shapingSessionsStartOf(r: Resolver): () => Promise<void> {
   const sessions = r.resolve(ShapingSessionsToken);

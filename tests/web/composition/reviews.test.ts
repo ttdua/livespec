@@ -21,6 +21,7 @@ import type { Scope } from "@livespec/di";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { installBundledPacks } from "@livespec/packs";
 import { verifyMigrations } from "@livespec/repo-git";
+import { sqliteReviewRepositories } from "@livespec/reviews";
 import { sqliteUnitRepositories } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -33,12 +34,15 @@ import {
   EffectDispatcherToken,
   EventBusToken,
   InputQueueToken,
+  McpOriginToken,
   PacksToken,
   ProjectsToken,
   RepoWorkspaceToken,
   RequestsToken,
   ReviewsToken,
+  SessionPoolToken,
   ShapingsToken,
+  StoreToken,
   UnitsToken,
   UserAnswersToken,
   type AppDatabase,
@@ -47,7 +51,23 @@ import { startRequests } from "../../../apps/web/src/lib/server/composition/wire
 import { startReviews } from "../../../apps/web/src/lib/server/composition/wire-reviews.ts";
 import { startUnits } from "../../../apps/web/src/lib/server/composition/wire-units.ts";
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import {
+  findingOf as findingIn,
+  roundOf,
+} from "../../../packages/reviews/tests/testing/builders.ts";
+import { must } from "../../../packages/changes/tests/server/test-support.ts";
 import { MODULES } from "../support/app-modules.ts";
+import {
+  createWorld,
+  mainSessionOf,
+  ScriptedAcpSessions,
+  seedChange,
+  seedProject,
+  startChange,
+  until,
+  wireSessions,
+  type SessionWorld,
+} from "../support/sessions.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 
 /** Self-gated define (spec review), build and review (whole-change review) phases. */
@@ -84,6 +104,7 @@ type World = {
   app: Scope;
   bus: InMemoryEventBus;
   mains: FakeMainSessions;
+  ids: SequentialIdGenerator;
   projectId: ProjectId;
 };
 
@@ -97,14 +118,19 @@ const RESOLVE: Record<Exclude<Order, "none">, (app: Scope) => unknown> = {
   changes: (app) => app.resolve(ChangesToken),
 };
 
-function wire(store: TestStore<AppDatabase>["db"], git: InMemoryGit, scheduler?: ManualScheduler) {
+function wire(
+  store: TestStore<AppDatabase>["db"],
+  git: InMemoryGit,
+  scheduler?: ManualScheduler,
+  mains = new FakeMainSessions(),
+  ids = new SequentialIdGenerator(),
+) {
   const bus = new InMemoryEventBus();
-  const mains = new FakeMainSessions();
   const app = wireApp({
     bus,
     store,
     clock: new ManualClock(new Date(0)),
-    ids: new SequentialIdGenerator(),
+    ids,
     logger: noopLogger,
     tracer: noopTracer,
     forge: fakeForgeAdapters(),
@@ -114,7 +140,7 @@ function wire(store: TestStore<AppDatabase>["db"], git: InMemoryGit, scheduler?:
     mainSessions: mains,
     ...(scheduler === undefined ? {} : { scheduler }),
   });
-  return { app, bus, mains };
+  return { app, bus, mains, ids };
 }
 
 async function setup(order: Order = "none", scheduler?: ManualScheduler): Promise<World> {
@@ -123,7 +149,7 @@ async function setup(order: Order = "none", scheduler?: ManualScheduler): Promis
   });
   const git = new InMemoryGit();
   git.createRemote(REMOTE, { "README.md": "x" });
-  const { app, bus, mains } = wire(ts.db, git, scheduler);
+  const { app, bus, mains, ids } = wire(ts.db, git, scheduler);
   if (order !== "none") RESOLVE[order](app);
   startRequests(app);
   await startUnits(app);
@@ -154,7 +180,7 @@ async function setup(order: Order = "none", scheduler?: ManualScheduler): Promis
   if (!switched.ok) throw new Error(switched.error.code);
   const cloned = await git.clone(REMOTE, added.value.clonePath);
   if (!cloned.ok) throw new Error(cloned.error.code);
-  return { ts, git, app, bus, mains, projectId: added.value.id };
+  return { ts, git, app, bus, mains, ids, projectId: added.value.id };
 }
 
 async function dispose(w: World): Promise<void> {
@@ -301,6 +327,206 @@ async function findingOf(w: World, changeId: ChangeId, id: FindingId) {
   const rounds = await w.app.resolve(ReviewsToken).listFindings(changeId);
   return rounds.flatMap((r) => r.findings).find((f) => f.id === id);
 }
+
+/** A started change that reviews, and a second one, `c9` of the scenarios, in the given stage. */
+async function originAndTarget(w: World, target: "started" | "not-started" = "started") {
+  const origin = await changeIn(w, "review");
+  const created = await w.app
+    .resolve(ChangesToken)
+    .create({ projectId: w.projectId, base: "target-cap", context: { summary: "s" } }, "user");
+  if (!created.ok) throw new Error(created.error.code);
+  const id = created.value.id;
+  if (target === "started") await start(w.app, id);
+  return { origin, target: id, finding: await openFinding(w, origin) };
+}
+
+async function start(app: Scope, id: ChangeId): Promise<void> {
+  const started = await app.resolve(ChangesToken).start(id, "user");
+  if (!started.ok) throw new Error(started.error.code);
+}
+
+async function move(app: Scope, from: ChangeId, findingId: FindingId, to: ChangeId) {
+  const item = { findingId, kind: "moved-to-change", changeId: to, reason: "owned there" };
+  const closed = await app.resolve(ReviewsToken).closeFindings(from, [item]);
+  if (!closed.ok || closed.value.accepted.length !== 1) throw new Error("not moved");
+}
+
+const runEffects = (app: Scope) => app.resolve(EffectDispatcherToken).runDue();
+
+/** The Inputs of the change's main session, position order. */
+async function mainInputs(app: Scope, changeId: ChangeId) {
+  const session = await app.resolve(ChangesToken).mainSession(changeId);
+  if (session === undefined) throw new Error("no main session");
+  return app.resolve(InputQueueToken).list({ sessionId: session });
+}
+
+/** How often the finding reaches the main session: as a handoff and as a context line. */
+async function received(app: Scope, changeId: ChangeId, findingId: FindingId) {
+  const inputs = await mainInputs(app, changeId);
+  return {
+    handoffs: inputs.filter((i) => i.idempotencyKey === `finding:${findingId}:handoff`).length,
+    inContext: inputs.filter((i) => i.text.includes(`, ${findingId}):`)).length,
+  };
+}
+
+const HANDED = { handoffs: 1, inContext: 0 };
+const LISTED = { handoffs: 0, inContext: 1 };
+
+describe("moved findings reach the target's main session once", () => {
+  test("Linked to a running change", async () => {
+    const w = await setup();
+    try {
+      const c = await originAndTarget(w);
+      await move(w.app, c.origin, c.finding, c.target);
+      await runEffects(w.app);
+      expect(await received(w.app, c.target, c.finding)).toEqual(HANDED);
+      const handoff = (await mainInputs(w.app, c.target)).at(-1);
+      expect(handoff?.class).toBe("signal");
+    } finally {
+      await dispose(w);
+    }
+  });
+
+  test("the context line of a finding is the one the handoff check reads", async () => {
+    const w = await setup();
+    try {
+      const c = await originAndTarget(w, "not-started");
+      await move(w.app, c.origin, c.finding, c.target);
+      await start(w.app, c.target);
+      await runEffects(w.app);
+      expect(await received(w.app, c.target, c.finding)).toEqual(LISTED);
+    } finally {
+      await dispose(w);
+    }
+  });
+
+  test("Stop right after the disposition", async () => {
+    const first = await setup();
+    try {
+      const c = await originAndTarget(first);
+      await move(first.app, c.origin, c.finding, c.target);
+      expect(await received(first.app, c.target, c.finding)).toEqual({
+        handoffs: 0,
+        inContext: 0,
+      });
+      await first.app.dispose();
+      const store = openStore<AppDatabase>(first.ts.path);
+      const { app } = wire(store, first.git, undefined, first.mains, first.ids);
+      startRequests(app);
+      await startReviews(app);
+      await startEffects(app);
+      await runEffects(app);
+      expect(await received(app, c.target, c.finding)).toEqual(HANDED);
+      await app.dispose();
+    } finally {
+      await first.ts.dispose();
+    }
+  });
+
+  test("Finding recorded while the context is written", async () => {
+    const w = await setup();
+    try {
+      const c = await originAndTarget(w, "not-started");
+      const reviews = w.app.resolve(ReviewsToken);
+      const read = reviews.findingsForContext.bind(reviews);
+      const reading = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      reviews.findingsForContext = async (id) => {
+        const found = await read(id);
+        reading.resolve();
+        await released.promise;
+        return found;
+      };
+      const starting = start(w.app, c.target);
+      await reading.promise;
+      await move(w.app, c.origin, c.finding, c.target);
+      await runEffects(w.app);
+      released.resolve();
+      await starting;
+      await runEffects(w.app);
+      expect(await received(w.app, c.target, c.finding)).toEqual(HANDED);
+    } finally {
+      await dispose(w);
+    }
+  });
+});
+
+describe("moved findings and the pool's main sessions", () => {
+  /** A started change on the real pool, and a finding of another change stored without a round. */
+  async function pooled(world: SessionWorld, app: Scope, port: ScriptedAcpSessions) {
+    const { projectId } = await seedProject(world, app);
+    app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const target = await startChange(app, projectId);
+    const origin = await seedChange(app.resolve(StoreToken), projectId, "origin");
+    const round = roundOf("r-moved", { changeId: origin, projectId, state: "completed" });
+    const repo = sqliteReviewRepositories(app.resolve(StoreToken));
+    await repo.insertRound(round);
+    await repo.insertFindings([findingIn("f-moved", round)]);
+    const session = await mainSessionOf(app, target);
+    if (session === undefined) throw new Error("no main session");
+    const state = async () => (await app.resolve(SessionPoolToken).session(session))?.state;
+    const queue = app.resolve(InputQueueToken);
+    const readEverything = () =>
+      until(async () => {
+        if ((await port.state(session)).ok) port.finishTurn(session);
+        const unread = await queue.list(
+          { sessionId: session },
+          { states: ["queued", "delivered"] },
+        );
+        return unread.length === 0 && (await state()) === "idle";
+      }, "briefing read");
+    return { target, origin, finding: idOf("finding", "f-moved"), session, state, readEverything };
+  }
+
+  async function withPool(
+    run: (world: SessionWorld, app: Scope, port: ScriptedAcpSessions) => Promise<void>,
+  ): Promise<void> {
+    const world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const app = wireSessions(world, { agentSessions: port });
+    try {
+      await run(world, app, port);
+    } finally {
+      await app.dispose();
+      await world.dispose();
+    }
+  }
+
+  test("Handoff to an interrupted session", () =>
+    withPool(async (world, app, port) => {
+      const c = await pooled(world, app, port);
+      await c.readEverything();
+      await until(async () => {
+        const done = await app.resolve(ChangesToken).interrupt(c.target, "user");
+        return done.ok;
+      }, "interrupted");
+      await move(app, c.origin, c.finding, c.target);
+      await runEffects(app);
+      const inputs = await mainInputs(app, c.target);
+      expect(inputs.at(-1)).toMatchObject({
+        idempotencyKey: `finding:${c.finding}:handoff`,
+        class: "signal",
+        state: "queued",
+      });
+      expect(await c.state()).toBe("idle");
+    }));
+
+  for (const read of [true, false]) {
+    test(`Successor learns of an earlier finding once, its handoff ${read ? "read" : "unread"}`, () =>
+      withPool(async (world, app, port) => {
+        const c = await pooled(world, app, port);
+        await c.readEverything();
+        if (!read) must(await app.resolve(ChangesToken).interrupt(c.target, "user"));
+        await move(app, c.origin, c.finding, c.target);
+        await runEffects(app);
+        if (read) await c.readEverything();
+        must(await app.resolve(ChangesToken).replaceMainSession(c.target, "user"));
+        await runEffects(app);
+        expect(await mainSessionOf(app, c.target)).not.toBe(c.session);
+        expect(await received(app, c.target, c.finding)).toEqual(read ? LISTED : HANDED);
+      }));
+  }
+});
 
 describe("reviews composition", () => {
   test("Review exit check is bound", async () => {

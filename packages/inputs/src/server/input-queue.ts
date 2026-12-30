@@ -15,11 +15,15 @@ import {
   type InputTransition,
 } from "../domain/values.ts";
 import { acknowledge, acknowledgeNext } from "./acknowledge.ts";
+import type { InputRepository } from "../store/index.ts";
 import type { InputsDeps } from "./deps.ts";
 import { enqueue, type EnqueueOptions } from "./enqueue.ts";
 import { traced } from "@livespec/contracts/app";
 
-export type InputListScope = { readonly sessionId: SessionId } | { readonly projectId: ProjectId };
+export type InputListScope =
+  | { readonly sessionId: SessionId }
+  | { readonly sessionIds: readonly SessionId[] }
+  | { readonly projectId: ProjectId };
 
 export type InputQueue = {
   enqueue(
@@ -49,6 +53,18 @@ export type InputQueue = {
 const notFound = (id: InputId) =>
   err(domainError("input-not-found", `input ${id} not found`, { inputId: id }));
 
+function scopeAttributes(scope: InputListScope): SpanAttributes {
+  if ("sessionId" in scope) return { "session.id": scope.sessionId };
+  if ("sessionIds" in scope) return { "sessions.count": scope.sessionIds.length };
+  return { "project.id": scope.projectId };
+}
+
+function listScope(repo: InputRepository, scope: InputListScope, states: readonly InputState[]) {
+  if ("sessionId" in scope) return repo.listBySession(scope.sessionId, states);
+  if ("sessionIds" in scope) return repo.listBySessions(scope.sessionIds, states);
+  return repo.listByProject(scope.projectId, states);
+}
+
 export function createInputQueue(deps: InputsDeps): InputQueue {
   const read = () => deps.repos(deps.db).inputs;
   return {
@@ -69,26 +85,16 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
       if ((await repo.find(id)) === undefined) return notFound(id);
       return ok(await repo.history(id));
     },
-    list: (scope, opts) => {
-      const attrs: SpanAttributes =
-        "sessionId" in scope
-          ? { "session.id": scope.sessionId }
-          : { "project.id": scope.projectId };
-      return deps.tracer.span(
+    list: (scope, opts) =>
+      deps.tracer.span(
         "inputs.list",
         async (span) => {
-          const states = opts?.states ?? INPUT_STATES;
-          const repo = read();
-          const found =
-            "sessionId" in scope
-              ? await repo.listBySession(scope.sessionId, states)
-              : await repo.listByProject(scope.projectId, states);
+          const found = await listScope(read(), scope, opts?.states ?? INPUT_STATES);
           span.setAttribute("inputs.count", found.length);
           return found;
         },
-        attrs,
-      );
-    },
+        scopeAttributes(scope),
+      ),
     hasWakingInput: (s) => read().hasQueuedWaking(s),
     acknowledgeNext: (s, line) =>
       traced(deps.tracer, "inputs.acknowledge", { "session.id": s }, () =>

@@ -58,7 +58,7 @@ describe("applying a finding decision", () => {
     expect(effects.map((e) => [e.kind, e.idempotency_key, JSON.parse(e.payload)])).toEqual([
       ["reviews.follow-up", `finding:${f1}`, { findingId: f1 }],
     ]);
-    expect(await h.dispatcher.runDue()).toBe(1);
+    expect(await h.dispatcher.runDue()).toBe(2);
     expect(h.followUp.changes).toEqual([
       {
         id: idOf("change", "follow-1"),
@@ -212,7 +212,7 @@ describe("resumeDecisions", () => {
     );
     expect(await h.service.resumeDecisions()).toBe(1);
     expect(await h.service.resumeDecisions()).toBe(0);
-    expect(await h.dispatcher.runDue()).toBe(1);
+    expect(await h.dispatcher.runDue()).toBe(2);
     const [effect] = await h.effects();
     if (effect === undefined) throw new Error("no effect");
     await h.handlers["reviews.follow-up"]({

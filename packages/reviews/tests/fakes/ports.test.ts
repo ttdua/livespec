@@ -4,7 +4,7 @@ import { ManualClock } from "@livespec/contracts/fakes";
 import { createTestStore } from "@livespec/store/testing";
 import type { ReviewsDb } from "../../src/server/deps.ts";
 import { reviewsMigrations } from "../../src/store/index.ts";
-import { CHANGE, PROJECT, SESSION } from "../testing/builders.ts";
+import { CHANGE, PROJECT } from "../testing/builders.ts";
 import {
   FakeChangeHeads,
   FakeFindingDecisions,
@@ -130,14 +130,24 @@ describe("reviews port fakes", () => {
     expect(!failed.ok && failed.error.code).toBe("unavailable");
   });
 
-  test("handoff enqueues once per key and can fail", async () => {
+  test("handoff enqueues once per key, is held by its session and can fail", async () => {
     const h = new FakeHandoffInputs();
-    expect(await h.contextDelivered(CHANGE)).toBe(false);
-    const req = { projectId: PROJECT, sessionId: SESSION, key: "k", text: "t" };
+    expect(await h.held(CHANGE)).toBeUndefined();
+    const sessionId = idOf("session", "s-1");
+    h.setSession(CHANGE, sessionId);
+    h.setContext(CHANGE, "text");
+    const req = { projectId: PROJECT, sessionId, key: "finding:f1:handoff", text: "t" };
     await h.enqueue(req);
     await h.enqueue(req);
-    expect(h.enqueued).toHaveLength(1);
-    h.setFailing(true);
-    await expect(h.enqueue({ ...req, key: "k2" })).rejects.toThrow("handoff enqueue failed");
+    expect(h.enqueued).toEqual([req]);
+    expect(await h.held(CHANGE)).toEqual({
+      session: sessionId,
+      context: "text",
+      handoffs: new Set([idOf("finding", "f1")]),
+    });
+    h.failNext();
+    await expect(h.enqueue({ ...req, key: "finding:f2:handoff" })).rejects.toThrow(
+      "handoff enqueue failed",
+    );
   });
 });

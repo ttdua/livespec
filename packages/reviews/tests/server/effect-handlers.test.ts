@@ -72,8 +72,9 @@ describe("reviews.follow-up effect", () => {
   });
 
   test("Target started before the disposition is recorded", async () => {
-    h.changes.set(changeFact({ id: C12, name: "limit-later", mainSession: S12 }));
-    h.handoff.setContextDelivered(C12, true);
+    h.changes.set(changeFact({ id: C12, name: "limit-later" }));
+    h.handoff.setSession(C12, S12);
+    h.handoff.setContext(C12, "# Change context");
     const { f1 } = await answered({ option: "new-change", notes: "after v1" });
     await h.dispatcher.runDue();
     expect((await stored(f1)).disposition?.kind).toBe("new-change");
@@ -83,8 +84,8 @@ describe("reviews.follow-up effect", () => {
     expect(h.handoff.enqueued[0]?.text).toContain("Missing guard");
   });
 
-  test("no handoff while the target's context Input is not delivered", async () => {
-    h.changes.set(changeFact({ id: C12, stage: "not-started", mainSession: S12 }));
+  test("no handoff to a new change that is not started", async () => {
+    h.changes.set(changeFact({ id: C12, stage: "not-started" }));
     const { f1 } = await answered({ option: "new-change" });
     await h.dispatcher.runDue();
     expect((await stored(f1)).disposition?.kind).toBe("new-change");

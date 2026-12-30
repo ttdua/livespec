@@ -18,7 +18,7 @@ import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
 import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
-import { mainSessionReaderOf } from "./main-sessions-reader.ts";
+import { mainSessionReaderOf, type MainSessionReader } from "./main-sessions-reader.ts";
 import { findingDecisionsOf, reviewRequestsOf } from "./review-requests.ts";
 import {
   changeFactsOf,
@@ -39,6 +39,7 @@ import {
   IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
+  MainSessionsToken,
   PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -46,6 +47,7 @@ import {
   RequestsToken,
   ReviewsLifecycleToken,
   ReviewsToken,
+  SessionPoolToken,
   ShapingsToken,
   StoreToken,
   TracerToken,
@@ -58,12 +60,34 @@ import {
  */
 const ReviewsDepsToken = token<ReviewsServiceDeps>("ReviewsDeps");
 
+/**
+ * The main sessions and the pool as the reviews deps read them: resolved at each call, so that
+ * building the deps neither forms a cycle nor creates the pool, until `hold` keeps the instances.
+ */
+function reviewsSessions(r: Resolver) {
+  let mains = mainSessionReaderOf(r);
+  let pool = () => r.resolve(SessionPoolToken);
+  return {
+    mains: { current: (id) => mains.current(id) } satisfies MainSessionReader,
+    pool: () => pool(),
+    /** Resolves both now, so that they still answer once disposal has begun. */
+    hold(now: Resolver): void {
+      mains = now.resolve(MainSessionsToken);
+      const held = now.resolve(SessionPoolToken);
+      pool = () => held;
+    },
+  };
+}
+
+const ReviewsSessionsToken = token<ReturnType<typeof reviewsSessions>>("ReviewsSessions");
+
 function reviewsDeps(r: Resolver, late: Resolver): ReviewsServiceDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   const units = sqliteUnitRepositories(store);
   const refs = changeRefsOf(changes, r.resolve(ProjectsToken));
   const requests = () => late.resolve(RequestsToken);
+  const { mains, pool } = r.resolve(ReviewsSessionsToken);
   return {
     db: store,
     repos: sqliteReviewRepositories,
@@ -71,7 +95,8 @@ function reviewsDeps(r: Resolver, late: Resolver): ReviewsServiceDeps {
       changes,
       listing: () => late.resolve(ChangesToken),
       flows: packFlowsOf(r.resolve(PacksToken), sqlitePacksRepository(store)),
-      mains: mainSessionReaderOf(r),
+      mains,
+      projects: r.resolve(ProjectsToken),
     }),
     heads: changeHeadsOf(refs, r.resolve(RepoWorkspaceToken)),
     unitFiles: unitFilesOf(units),
@@ -94,7 +119,7 @@ function reviewsDeps(r: Resolver, late: Resolver): ReviewsServiceDeps {
       shapings: () => late.resolve(ShapingsToken),
     }),
     shapings: shapingFactsOf(() => late.resolve(ShapingsToken)),
-    handoff: handoffInputsOf(r.resolve(InputQueueToken)),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken), mains, pool),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
@@ -106,6 +131,7 @@ function reviewsDeps(r: Resolver, late: Resolver): ReviewsServiceDeps {
 /** Binds the reviews service and its request-event lifecycle. */
 export function bindReviews(registry: Registry, late: Resolver): Registry {
   return registry
+    .bind(ReviewsSessionsToken, singleton(reviewsSessions))
     .bind(
       ReviewsDepsToken,
       singleton((r) => reviewsDeps(r, late)),
@@ -151,6 +177,7 @@ export const reviewsEffectContribution: EffectHandlerContribution = {
     return {
       "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
       "reviews.resume": (effect) => handlers()["reviews.resume"](effect),
+      "reviews.handoff": (effect) => handlers()["reviews.handoff"](effect),
     } satisfies ReviewsHandlers;
   },
 };
@@ -170,11 +197,15 @@ export function unitReviewsOf(r: Resolver): UnitReviews {
   return { ofChange: (id) => r.resolve(ReviewsToken).unitReviews.ofChange(id) };
 }
 
-/** The incoming findings the changes service delivers at Start; they still answer during disposal. */
+/**
+ * The incoming findings the changes service delivers at Start; they still answer during disposal.
+ * Resolves the pool, so call it where the pool is already part of what is being built.
+ */
 export function incomingFindingsOf(r: Resolver): IncomingFindings {
   const reviews = r.resolve(ReviewsToken);
+  r.resolve(ReviewsSessionsToken).hold(r);
   return {
-    of: (changeId) => reviews.incomingFindings(changeId),
-    handOver: async () => undefined,
+    of: (changeId) => reviews.findingsForContext(changeId),
+    handOver: (changeId) => reviews.handOverIncoming(changeId),
   };
 }

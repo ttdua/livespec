@@ -460,6 +460,29 @@ describe("Incoming findings", () => {
     expect(contextOf(h, change.id)).not.toContain("Incoming findings");
   });
 
+  test("a failing hand-over does not fail a briefing that gave context and phase entry", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.incoming.handOver = async () => {
+      throw new Error("reviews gone");
+    };
+    must(await h.service.start(change.id, "user"));
+    must(await h.service.ensureMainSession(change.id));
+    expect(contextOf(h, change.id)).toContain("# Change context");
+    expect(h.logger.logs.filter((l) => l.level === "warn").map((l) => l.fields)).toContainEqual(
+      expect.objectContaining({ call: "IncomingFindings.handOver", code: "hand-over-threw" }),
+    );
+  });
+
+  test("a failing phase entry after the context still hands the incoming findings over", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.phaseEntries.failNext();
+    must(await h.service.start(change.id, "user"));
+    expect(h.incoming.handedOver).toEqual([change.id]);
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([`change:${change.id}:context`]);
+  });
+
   test("a failing incoming read keeps Start committed and is retried", async () => {
     const h = await setup();
     const change = await create(h, "x");

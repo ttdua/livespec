@@ -22,6 +22,11 @@ export interface InputRepository {
   findByKey(key: string): Promise<Input | undefined>;
   /** Position order. */
   listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
+  /** Position order across the sessions. */
+  listBySessions(
+    sessions: readonly SessionId[],
+    states: readonly InputState[],
+  ): Promise<readonly Input[]>;
   /** Position order across the project's sessions. */
   listByProject(p: ProjectId, states: readonly InputState[]): Promise<readonly Input[]>;
   /** True if `s` has a queued Input that wakes (any class but `notice`). */
@@ -80,7 +85,22 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
   const findRowByKey = (key: string) =>
     db.selectFrom("inputs").selectAll().where("idempotency_key", "=", key).executeTakeFirst();
 
+  const listBySessions = async (sessions: readonly SessionId[], states: readonly InputState[]) => {
+    if (sessions.length === 0 || states.length === 0) return [];
+    const rows = await db
+      .selectFrom("inputs")
+      .selectAll()
+      .where("session_id", "in", [...sessions])
+      .where("state", "in", [...states])
+      .orderBy("position")
+      .execute();
+    return rows.map(rowToInput);
+  };
+
   return {
+    listBySessions,
+    listBySession: (s, states) => listBySessions([s], states),
+
     async insertOrGet(i) {
       const inserted = await db
         .insertInto("inputs")
@@ -111,18 +131,6 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
     async findByKey(key) {
       const row = await findRowByKey(key);
       return row === undefined ? undefined : rowToInput(row);
-    },
-
-    async listBySession(s, states) {
-      if (states.length === 0) return [];
-      const rows = await db
-        .selectFrom("inputs")
-        .selectAll()
-        .where("session_id", "=", s)
-        .where("state", "in", [...states])
-        .orderBy("position")
-        .execute();
-      return rows.map(rowToInput);
     },
 
     async listByProject(p, states) {
