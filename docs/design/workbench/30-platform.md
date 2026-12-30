@@ -193,7 +193,7 @@ normally do; the application commits what it renders and checks the rest.
 | Tool | What it does | When it is used |
 |---|---|---|
 | `write_change_document` | Writes the proposal and design fields of the change. | Define. |
-| `edit_spec_delta` | Applies 1 to N operations, each adding, changing or removing a requirement, scenario, glossary term, decision, or product or constraints item in the change's draft delta; each operation is answered on its own; takes the spec lock. | Define; after an answer that changes behavior. |
+| `edit_spec_delta` | Applies 1 to N operations, each adding, changing or removing a requirement, glossary term, decision, or product or constraints item in the change's draft delta (a scenario is edited through its requirement); each operation is answered on its own; takes the spec lock. | Define; after an answer that changes behavior. |
 | `write_plan` | Writes the units (covers, scenarios, files, depends, `Verify`, difficulty, tags, optional build mode). | Plan. |
 | `request_unit_amendment` | Proposes a change to a locked unit; becomes an amendment request. | Build, when a unit must change after the plan gate. |
 | `start_unit` | The application checks the unit can start, runs its `Verify` (must be red) and records the start receipt. | Before building a unit inline. |

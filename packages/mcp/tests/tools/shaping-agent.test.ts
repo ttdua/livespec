@@ -387,7 +387,10 @@ describe("ask_question", () => {
       evidence: ["ref:requirement/r1@1", "chg:c1"],
     });
     expect(r).toMatchObject({ outcome: "failed", code: "invalid-reference" });
-    if (r.outcome === "failed") expect(r.message).toBe("evidence.1: invalid reference chg:c1");
+    if (r.outcome === "failed")
+      expect(r.message).toBe(
+        "evidence.1: invalid reference chg:c1; expected ref:<kind>/<id>@<version>",
+      );
     expect(s.ports.calls.questions).toEqual([]);
   });
 

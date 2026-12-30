@@ -147,6 +147,30 @@ describe("Gate request tool", () => {
     expect(await gatesOf(w)).toHaveLength(1);
   });
 
+  test.each(["invalid", "empty"])("Spec broken after the request: %s", async (variant) => {
+    const w = await harness.started();
+    await call(w, "write_change_document", { problem: "p", scope: "s" });
+    const edit = async (operation: unknown) => {
+      const result = await call(w, "edit_spec_delta", { operations: [operation] });
+      return JSON.parse(JSON.stringify(result)).data as { applied: { item: string }[] };
+    };
+    const term = (name: string, definition: string) => ({
+      op: "add",
+      kind: "glossary-term",
+      content: { term: name, definition },
+    });
+    const added = await edit(term("Burst", "Many requests"));
+    const gate = await requestedGate(w);
+    const operation =
+      variant === "empty" ? { op: "remove", item: added.applied[0]?.item } : term("Broken", "");
+    expect((await edit(operation)).applied).toHaveLength(1);
+    await expect(userAnswers(w.app).approve(gate.requestId)).rejects.toThrow(
+      "gate-conditions-unmet",
+    );
+    expect((await viewOf(w, gate.requestId)).state.stage).toBe("open");
+    expect((await edit(term("Quota", "A cap"))).applied).toHaveLength(1);
+  });
+
   test("Gate revised before an answer", async () => {
     const w = await ready();
     const first = await requestedGate(w);
@@ -240,6 +264,27 @@ describe("Change question tool", () => {
       onLater: "l",
     });
     expect(asked).toMatchObject({ ok: false, error: { code: "change-closed" } });
+  });
+
+  test("a question is opened without reading the gate of the phase", async () => {
+    const w = await harness.started();
+    const changes = w.app.resolve(ChangesToken);
+    const phaseGate = changes.phaseGate;
+    changes.phaseGate = async () => {
+      throw new Error("the gate was read");
+    };
+    const asked = await changeQuestionOf(w.app)(callerOf(w), {
+      ask: "Socket or port?",
+      whyNow: "w",
+      options: [
+        { id: "a", label: "Socket", consequence: "s", recommended: true },
+        { id: "b", label: "Port", consequence: "p", recommended: false },
+      ],
+      evidence: [{ kind: "change", id: w.changeId, version: 3 }],
+      onLater: "l",
+    });
+    changes.phaseGate = phaseGate;
+    expect(asked.ok).toBe(true);
   });
 
   test("Question about the change", async () => {

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { ChangeDocument } from "../../src/domain/change.ts";
-import { defineGateRefusal, type DefineGateFacts } from "../../src/domain/define-gate.ts";
+import {
+  defineGateContentRefusal,
+  defineGateRefusal,
+  type DefineGateFacts,
+} from "../../src/domain/define-gate.ts";
 import { NOW, cid, startedAt } from "./testkit.ts";
 
 const document = (fields: Partial<ChangeDocument> = {}): ChangeDocument => ({
@@ -55,6 +59,13 @@ describe("Define gate conditions", () => {
   test("A phase whose gate is self has no gate", () => {
     expect(refusal({ gate: "self", hasDelta: false })?.code).toBe("no-gate");
     expect(refusal({ gate: "escalating" })).toBeUndefined();
+  });
+
+  test("Content of a paused change", () => {
+    expect(defineGateContentRefusal(ready)).toBeUndefined();
+    expect(defineGateContentRefusal({ ...ready, hasDelta: false })?.code).toBe("no-spec-delta");
+    const paused = startedAt("define", { state: { paused: true } });
+    expect(defineGateRefusal(paused, ready)?.code).toBe("change-paused");
   });
 
   test("The authoring refusals come first", () => {

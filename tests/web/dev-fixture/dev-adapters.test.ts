@@ -62,12 +62,14 @@ describe("dev adapters, board seams", () => {
     expect(on.statusSignals).toHaveLength(1);
     expect(on.shapingSignals).toBeDefined();
     expect(on.gateStatus).toBeDefined();
+    expect(on.gateConditions).toBeDefined();
     expect(on.decorateBoardService).toBeDefined();
     const off = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data" });
     expect(off.mainSessions).toBeUndefined();
     expect(off.statusSignals).toBeUndefined();
     expect(off.shapingSignals).toBeUndefined();
     expect(off.gateStatus).toBeUndefined();
+    expect(off.gateConditions).toBeUndefined();
     expect(off.decorateBoardService).toBeUndefined();
   });
 });

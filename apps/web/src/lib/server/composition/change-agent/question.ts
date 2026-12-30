@@ -1,4 +1,4 @@
-import { ok } from "@livespec/contracts";
+import { domainError, err, ok } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
 import type { ChangeRequests } from "@livespec/mcp";
 import { ChangesToken, RequestsToken } from "../tokens.ts";
@@ -9,9 +9,14 @@ import { ChangesToken, RequestsToken } from "../tokens.ts";
  */
 export function changeQuestionOf(r: Resolver): ChangeRequests["question"] {
   return async (by, question) => {
-    const current = await r.resolve(ChangesToken).phaseGate(by.changeId);
-    if (!current.ok) return current;
-    const { phaseId, kind, iteration } = current.value.phase;
+    const found = await r.resolve(ChangesToken).get(by.changeId);
+    if (!found.ok) return found;
+    const { state } = found.value;
+    if (state.stage === "closed") return err(domainError("change-closed", "the change is closed"));
+    if (state.stage !== "started") {
+      return err(domainError("not-started", "the change is not started"));
+    }
+    const { phaseId, kind, iteration } = state.phase;
     const opened = await r.resolve(RequestsToken).open({
       projectId: by.projectId,
       kind: "question",

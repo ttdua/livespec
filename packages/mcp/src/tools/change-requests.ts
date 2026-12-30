@@ -5,7 +5,12 @@ import type { GateArg, MainAgentPorts } from "../change-ports.ts";
 import { defineTool, type AnyTool, type ToolError } from "../domain/tool.ts";
 import { changeCallerOf, changeStateCheck } from "./change-state.ts";
 import { failed } from "./port-errors.ts";
-import { parseReferences, questionArgs, questionContentOf } from "./question-args.ts";
+import {
+  parseReferences,
+  questionArgs,
+  questionContentOf,
+  REFERENCE_HINT,
+} from "./question-args.ts";
 import { line, list, text } from "./schema.ts";
 
 const ROLES = ["main"] as const;
@@ -43,7 +48,8 @@ function requestGateTool({ states, requests }: MainAgentPorts): AnyTool {
     description:
       "Ask the user to approve the Define gate of the current iteration, with claims and their " +
       "evidence. The change, its document and its spec delta are cited for you. " +
-      "Call it again to revise the open gate.",
+      "Call it again to revise the open gate. " +
+      REFERENCE_HINT,
     roles: ROLES,
     args: gateArgs,
     check: changeStateCheck(states, "request_gate"),
@@ -69,7 +75,8 @@ function askQuestionTool({ states, requests }: MainAgentPorts): AnyTool {
     name: "ask_question",
     description:
       "Ask the user a non-blocking question about the change, with 2 to 4 candidate answers, " +
-      "evidence references and what you will do until it is answered.",
+      "evidence references and what you will do until it is answered. " +
+      REFERENCE_HINT,
     roles: ROLES,
     args: questionArgs,
     check: changeStateCheck(states, "ask_question"),

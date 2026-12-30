@@ -120,7 +120,11 @@ import {
 } from "@livespec/skills/server";
 import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { forgeItemSource } from "@livespec/forge-items";
-import { requestItemSource, type ReviewFindings } from "@livespec/requests";
+import {
+  requestItemSource,
+  type DefineGateConditions,
+  type ReviewFindings,
+} from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
@@ -315,6 +319,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → the requests service's gates. */
   gateStatus?: GateStatus;
+  /** What an approval of a Define gate asks; absent → the stored change document and delta. */
+  gateConditions?: DefineGateConditions;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
   /** Test override; Task 3 renders from the pinned pack by default. */

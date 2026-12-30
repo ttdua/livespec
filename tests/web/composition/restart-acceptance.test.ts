@@ -21,6 +21,7 @@ import {
 import { ScriptedAcpSessions, seedProject, startChange, until } from "../support/sessions.ts";
 import { requirementSource } from "./support/requirement-source.ts";
 import { holderOf, ORIGIN, restartHarness, sessionsOf, stateOf } from "./support/restarts.ts";
+import { storeDefineDrafts } from "../support/define-drafts.ts";
 
 const harness = restartHarness();
 const { wire, stop } = harness;
@@ -185,6 +186,7 @@ describe.each(AGENTS)("a restart during a turn, $agent", ({ resumes }) => {
 async function asked(kind: Extract<RequestKind, "question" | "define-gate">) {
   const started = await harness.briefed(EXTRA);
   const { app, projectId, changeId, s1 } = started;
+  if (kind === "define-gate") await storeDefineDrafts(app, projectId, changeId);
   const question = {
     options: [
       { id: "socket", label: "Socket", consequence: "uses the socket", recommended: true },

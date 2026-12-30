@@ -112,7 +112,10 @@ export function decideInterrupt(change: Change, f: Facts): Decision {
   });
 }
 
-/** A progress row for the current phase iteration; the change stays as it is, paused or not. */
+/**
+ * A progress row with the trimmed text for the current phase iteration; the change stays as it is,
+ * paused or not. Blank text is `invalid-change`.
+ */
 export function decideProgress(
   change: Change,
   report: Readonly<{ text: string; mark: ProgressMark }>,
@@ -120,12 +123,18 @@ export function decideProgress(
 ): Decision {
   const started = requireStarted(change);
   if (!started.ok) return started;
+  const text = report.text.trim();
+  if (text === "") {
+    return refuse("invalid-change", "the progress text is empty", {
+      issues: [{ path: "text", message: "must not be empty" }],
+    });
+  }
   const { phaseId, kind, iteration } = started.value.phase;
   const row = {
     phaseId,
     phaseKind: kind,
     iteration,
-    reason: report.text,
+    reason: text,
     detail: report.mark,
   };
   return ok({

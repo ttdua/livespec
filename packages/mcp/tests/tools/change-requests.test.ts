@@ -56,7 +56,7 @@ describe("Gate request tool", () => {
       expect(await s.call("request_gate", args)).toEqual({
         outcome: "failed",
         code: "invalid-reference",
-        message: `${path}: invalid reference chg:c1`,
+        message: `${path}: invalid reference chg:c1; expected ref:<kind>/<id>@<version>`,
       });
     }
     expect(s.ports.calls.gates).toEqual([]);
@@ -122,8 +122,21 @@ describe("Change question tool", () => {
     expect(await s.call("ask_question", { ...args, evidence: ["chg:c1"] })).toEqual({
       outcome: "failed",
       code: "invalid-reference",
-      message: "evidence.0: invalid reference chg:c1",
+      message: "evidence.0: invalid reference chg:c1; expected ref:<kind>/<id>@<version>",
     });
     expect(s.ports.calls.questions).toEqual([]);
+  });
+});
+
+describe("Evidence arguments", () => {
+  test("the descriptions say what a reference looks like", () => {
+    const tools = (["main", "shaping"] as const)
+      .flatMap((role) => setup().registry.list(role))
+      .filter((t) => ["request_gate", "ask_question"].includes(t.name));
+    expect(tools).toHaveLength(3);
+    for (const tool of tools) {
+      expect(tool.description).toContain("ref:change/<id>@<version>");
+      expect(tool.description).toContain("get_status, read_item and search_project");
+    }
   });
 });

@@ -9,7 +9,7 @@ import type {
   ShapingStates,
 } from "../shaping-ports.ts";
 import { failed } from "./port-errors.ts";
-import { questionArgs, questionContentOf } from "./question-args.ts";
+import { questionArgs, questionContentOf, REFERENCE_HINT } from "./question-args.ts";
 import { replyTool } from "./reply.ts";
 import { evidence, int, line, list, text } from "./schema.ts";
 import { checkShapingState } from "./shaping-state.ts";
@@ -138,7 +138,8 @@ function askQuestionTool(ports: ShapingAgentPorts): AnyTool {
     name: "ask_question",
     description:
       "Ask the user a non-blocking question about the bound Shaping, with 2 to 4 candidate " +
-      "answers, evidence references and what you will do until it is answered.",
+      "answers, evidence references and what you will do until it is answered. " +
+      REFERENCE_HINT,
     roles: ROLES,
     args: questionArgs,
     check: stateCheck(ports.states, "ask_question"),

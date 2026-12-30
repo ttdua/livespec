@@ -11,6 +11,7 @@ import {
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
 import { createRoleHolders, sqliteSessionRepository } from "@livespec/session-pool/server";
 import { changeUnitsOf } from "./change-units.ts";
+import { defineGateConditionsOf } from "./define-gate-content.ts";
 import { mainSessionReaderOf } from "./main-sessions-reader.ts";
 import { openWorkOf } from "./open-work.ts";
 import {
@@ -27,6 +28,7 @@ import { reviewedShapingsOf, shapingSessionOf } from "./reviewed-shapings.ts";
 import {
   ClockToken,
   DialogDraftsToken,
+  DurableDocsToken,
   EventBusToken,
   ForgeItemsToken,
   IdGeneratorToken,
@@ -53,7 +55,10 @@ const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
  * from the changes service, and the sessions of askers and Shapings from the session repository:
  * changes and Shapings depend on requests, never the other way, so there is no cycle.
  */
-function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): RequestsServiceDeps {
+function requestsDeps(
+  r: Resolver,
+  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
+): RequestsServiceDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   const holders = createRoleHolders(sqliteSessionRepository(store));
@@ -66,6 +71,15 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
       r.resolve(ForgeItemsToken),
     ),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
+    conditions:
+      a.gateConditions ??
+      defineGateConditionsOf({
+        documents: changes,
+        docs: {
+          draft: (p, c) => r.resolve(DurableDocsToken).draft(p, c),
+          validate: (p, c) => r.resolve(DurableDocsToken).validate(p, c),
+        },
+      }),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     askers: { holderOf: async (asker) => (await holders.of(asker))?.id ?? asker },
     mainSessions: {
@@ -91,7 +105,10 @@ function userAnswersDeps(r: Resolver): UserAnswersDeps {
 }
 
 /** Binds the requests service, the user answers and the change-event lifecycle. */
-export function bindRequests(registry: Registry, a: Pick<AppAdapters, "reviewFindings">): Registry {
+export function bindRequests(
+  registry: Registry,
+  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
+): Registry {
   return registry
     .bind(
       RequestsDepsToken,

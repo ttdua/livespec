@@ -105,6 +105,7 @@ export type RequestErrorCode =
   | "unresolved-evidence"
   | "evidence-unavailable"
   | "open-findings"
+  | "gate-conditions-unmet"
   | "gate-already-open"
   | "gate-approved"
   | "request-not-found"

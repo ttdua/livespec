@@ -5,6 +5,7 @@ import {
   ok,
   type ChangeId,
   type Clock,
+  type DomainError,
   type DomainEvent,
   type ProjectId,
   type RequestId,
@@ -22,6 +23,7 @@ import type {
 import type {
   AnswerDrafts,
   AskerSessions,
+  DefineGateConditions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
@@ -72,6 +74,20 @@ export class FakeEvidenceResolver implements EvidenceResolver {
 
 const findingsKey = (c: ChangeId, p: string, i: number, review: string) =>
   `${c}|${p}|${i}|${review}`;
+
+/** Refuses nothing unless a refusal is set for the change. */
+export class FakeDefineGateConditions implements DefineGateConditions {
+  readonly calls: Parameters<DefineGateConditions["refusal"]>[0][] = [];
+  private readonly refusals = new Map<ChangeId, DomainError<string>>();
+
+  refuse(changeId: ChangeId, refusal: DomainError<string>): void {
+    this.refusals.set(changeId, refusal);
+  }
+  async refusal(q: Parameters<DefineGateConditions["refusal"]>[0]) {
+    this.calls.push(q);
+    return this.refusals.get(q.changeId);
+  }
+}
 
 /** Reports `{ ran: false, findings: [] }` unless set. */
 export class FakeReviewFindings implements ReviewFindings {
