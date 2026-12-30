@@ -6,11 +6,9 @@ import {
   createToolRegistry,
   type ToolCallResult,
 } from "@livespec/mcp";
-import { createInMemoryMainAgentPorts, RecordingAuditLog } from "@livespec/mcp/testing";
-import { changeQuestionOf } from "../../../../apps/web/src/lib/server/composition/change-agent/question.ts";
+import { RecordingAuditLog } from "@livespec/mcp/testing";
 import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
-import { defineGateOf } from "../../../../apps/web/src/lib/server/composition/change-agent/gate.ts";
-import { changeStatesOf } from "../../../../apps/web/src/lib/server/composition/change-agent/states.ts";
+import { mainAgentPortsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/index.ts";
 import { bindingOf, callerOf, type AgentWorld } from "./support.ts";
 
 /** One main agent tool call over the app adapters. */
@@ -21,12 +19,7 @@ export function call(
   sessionId: SessionId = w.s1,
 ): Promise<ToolCallResult> {
   const registry = createToolRegistry();
-  for (const made of createMainAgentTools({
-    ...createInMemoryMainAgentPorts(),
-    states: changeStatesOf(w.app),
-    drafts: changeDraftsOf(w.app),
-    requests: { gate: defineGateOf(w.app), question: changeQuestionOf(w.app) },
-  })) {
+  for (const made of createMainAgentTools(mainAgentPortsOf(w.app))) {
     registry.register(made);
   }
   const calls = createToolCalls({

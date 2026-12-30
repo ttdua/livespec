@@ -148,7 +148,8 @@ function acknowledgementsOf(r: Resolver): ShapingAgentPorts["acknowledgements"] 
   };
 }
 
-function repliesOf(r: Resolver): ShapingAgentPorts["replies"] {
+/** Replies of a session in a request's thread, as any agent stores them. */
+export function repliesOf(r: Resolver): ShapingAgentPorts["replies"] {
   return {
     reply: async (by, request, text) => {
       const id = parseId("request", request);
