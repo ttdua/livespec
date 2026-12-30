@@ -172,6 +172,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 | `ask_question` | Creates a non-blocking question request with 2–4 candidate answers and their consequences. | Something only the user can decide; the agent keeps working on the rest. |
 | `submit_shaping_brief` | Writes the shaping brief and requests the Shaping review. | The user and the agent agree on the outcome. |
 | `dispatch_subagent` | Starts a scout with a task. | A survey too wide for the shaping session. |
+| `reply_to_request` | Stores the agent's message in the thread of one of its requests. | The user discusses a request. |
 | `acknowledge_message` | Writes the one-line acknowledgement under the user's message. | Once, when a user message reaches the session. |
 | `report_progress` | Adds a progress entry to the timeline (not shown in the chat). | After a meaningful step. |
 
@@ -207,9 +208,10 @@ normally do; the application commits what it renders and checks the rest.
 | `close_findings` | Closes 1 to N review findings, each with one disposition the agent may record: `fixed` (fix commit covered by a green merged unit receipt, or the revised spec item or plan unit), `rejected` (reason, optional verification) or `moved-to-change` (an open change and a reason). | Every finding is closed before a re-review and before leaving the phase. |
 | `request_finding_decision` | Asks the user, as a `scope-decision` request, how to handle one valid finding no open change handles: fix here, new change, Shaping or skip. | A finding is out of this change's scope and no open change takes it. |
 | `write_durable_docs_table` | Upserts 1 to N rows: per durable doc, updated or not needed and why. | Ship. |
-| `acknowledge_message` | One-line acknowledgement under the user's message. | Once per user message. |
+| `reply_to_request` | As for the Shaping agent. | The user discusses a request. |
+| `acknowledge_message` | One-line acknowledgement of the oldest unacknowledged message of the user, from the chat or a request's discussion; for a chat message it answers the message id. | Once per user message. |
 | `report_progress` | Progress, `ready` or `blocked` for the timeline and the orchestrator. | After a meaningful step; at the end of a phase. |
-| `hand_back_message` | Returns a user message as beyond the change's scope, with a one-sentence reason. | A forwarded request does not belong to this change. |
+| `hand_back_message` | Returns a user message, named by the message id `acknowledge_message` answered, to the orchestrator as beyond the change's scope, with a one-sentence reason; a message not attached to the change is refused. | A forwarded request does not belong to this change. |
 
 ### Subagents
 

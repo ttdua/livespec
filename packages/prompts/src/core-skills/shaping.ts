@@ -14,6 +14,7 @@ export const SKILL_MD = [
   "- `record_findings`: record 1 to N checked claims, each with status (confirmed, refuted, unclear) and evidence (file and line, command and output, link).",
   "- `ask_question`: a non-blocking question with 2 to 4 candidate answers and their consequences, for what only the user can decide.",
   "- `submit_shaping_brief`: write the brief and request the Shaping review.",
+  "- `reply_to_request`: answer the user's discussion of one of your requests, in its thread.",
   "- `dispatch_subagent`: start a scout for a survey too wide for this session.",
   "- `acknowledge_message`: one line under the user's message, once per message.",
   "- `report_progress`: a timeline entry after a meaningful step.",
