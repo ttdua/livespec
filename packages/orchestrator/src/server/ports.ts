@@ -7,6 +7,7 @@ import type {
   Priority,
   ProjectId,
   RepoRef,
+  SessionId,
   ShapingId,
 } from "@livespec/contracts";
 import type { InputErrorCode, RoutingErrorCode, RoutingRecord } from "@livespec/inputs";
@@ -38,6 +39,8 @@ export type RoutingStep =
 
 export interface ChangesPort {
   get(id: ChangeId): Promise<Change | undefined>;
+  /** The session that holds the change's main role now. */
+  mainSession(id: ChangeId): Promise<SessionId | undefined>;
   ensureMainSession(id: ChangeId): Async<Change, ChangeErrorCode>;
   /**
    * Appends `note` to the change's context and stores the routing in one transaction; a refused

@@ -214,6 +214,40 @@ describe("incomingFindings", () => {
   });
 });
 
+describe("findings of a main session", () => {
+  const S9 = idOf("session", "s-9");
+  const moved = () =>
+    seedRound(
+      closed("f1", { ...base, kind: "moved-to-change", changeId: C9 }),
+      closed("f2", { ...base, kind: "moved-to-change", changeId: C9 }),
+    );
+  const ids = async () => (await h.service.findingsForContext(C9)).map((f) => String(f.findingId));
+  const held = (key: string) =>
+    h.handoff.enqueue({ projectId: PROJECT, sessionId: S9, key, text: "t" });
+
+  test("a new context lists every finding of a change without a session", async () => {
+    await moved();
+    expect(await ids()).toEqual(["f1", "f2"]);
+  });
+
+  test("a new context leaves out the findings whose handoff the session holds", async () => {
+    await moved();
+    h.handoff.setSession(C9, S9);
+    await held("finding:f1:handoff");
+    expect(await ids()).toEqual(["f2"]);
+  });
+
+  test("handing over enqueues only what neither the context nor a handoff holds", async () => {
+    await moved();
+    h.changes.set(changeFact({ id: C9 }));
+    h.handoff.setSession(C9, S9);
+    h.handoff.setContext(C9, `## Incoming findings\n\n- t (from change ${CHANGE}, f2): later`);
+    await h.service.handOverIncoming(C9);
+    await h.service.handOverIncoming(C9);
+    expect(h.handoff.enqueued.map((e) => e.key)).toEqual(["finding:f1:handoff"]);
+  });
+});
+
 describe("unknown targets", () => {
   test("Unknown target is listed as lost", async () => {
     h.shapings.set(PROJECT, []);

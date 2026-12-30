@@ -32,6 +32,8 @@ export type SessionRecord = {
   /** Set for main and Shaping sessions only. */
   readonly generation: number | null;
   readonly taskId: string;
+  /** Names the role within the subject: the role for `main` and `shaping`, else a task id. */
+  readonly roleKey: string;
   readonly cwd: string;
   readonly work: Work;
   readonly phaseKind: PhaseKind | null;
@@ -84,7 +86,9 @@ export type NewSession = Pick<
   | "paused"
   | "createdAt"
 > &
-  Partial<Pick<SessionRecord, "unitId" | "attempt" | "triedModels" | "pin">>;
+  Partial<
+    Pick<SessionRecord, "roleKey" | "unitId" | "attempt" | "triedModels" | "pin" | "holdAfter">
+  >;
 
 export type LaunchFacts = {
   readonly agentId: AgentId;
@@ -135,7 +139,7 @@ export type SessionRepository = {
   setSubjectPriority(subject: SessionSubject, priority: Priority): Promise<void>;
   /** Sets the paused flag on every session of the subject. */
   setSubjectPaused(subject: SessionSubject, paused: boolean): Promise<void>;
-  /** Creation order. */
+  /** Creation order; sessions of the same instant in the order they were inserted. */
   listBySubject(subject: SessionSubject): Promise<readonly SessionRecord[]>;
   /** Sessions in `starting`, `idle` or `running`, creation order. */
   listLive(): Promise<readonly SessionRecord[]>;
@@ -176,6 +180,8 @@ export type SessionRepository = {
     at: Date,
     decisionId: string | null,
   ): Promise<void>;
+  /** Gives the triggers of the listed Inputs that have no outcome yet to `to`, in the caller's transaction. */
+  moveTriggers(ids: readonly InputId[], to: SessionId, trx: Kysely<SessionsTables>): Promise<void>;
   triggerOf(inputId: InputId): Promise<StoredTrigger | undefined>;
   /** Triggers of the session that are not milestones and have no outcome yet, enqueue order. */
   undecidedTriggers(sessionId: SessionId): Promise<readonly StoredTrigger[]>;

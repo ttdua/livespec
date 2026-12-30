@@ -1,3 +1,4 @@
+import { FakeMainSessions } from "@livespec/changes/fakes";
 import { ok, type AgentId, type ChangeId, type SessionId, type UnitId } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
@@ -96,7 +97,7 @@ async function rateModels(app: Scope, agentId: AgentId): Promise<void> {
 /** Ends the turns of the session until it has read every Input it was sent. */
 async function settleSession(app: Scope, port: ScriptedAcpSessions, id: SessionId): Promise<void> {
   await until(async () => {
-    port.finishTurn(id);
+    if ((await port.state(id)).ok) port.finishTurn(id);
     const waiting = await app
       .resolve(InputQueueToken)
       .list({ sessionId: id }, { states: ["queued", "delivered"] });
@@ -128,6 +129,7 @@ export async function loopWorld(
     projectId,
     verify,
     ids: sessions.ids,
+    mains: new FakeMainSessions(),
     dispose: async () => {
       await app.dispose();
       await sessions.dispose();
@@ -142,9 +144,16 @@ export async function loopWorld(
   return { ...world, port, sessions, clock, changeId, unitId, main };
 }
 
-/** A new container on the store of a disposed one, with a new agent adapter. */
-export async function restartLoop(w: LoopWorld): Promise<LoopWorld> {
+/**
+ * A new container on the store of a disposed one, with a new agent adapter; `beforeRecovery` runs
+ * before its pool recovers the sessions.
+ */
+export async function restartLoop(
+  w: LoopWorld,
+  beforeRecovery?: (app: Scope) => Promise<void>,
+): Promise<LoopWorld> {
   const { app, bus, port } = await start(w);
+  await beforeRecovery?.(app);
   app.resolve(McpOriginToken).set(ORIGIN);
   const dispose = async () => {
     await app.dispose();

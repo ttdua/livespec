@@ -62,6 +62,7 @@ export const poolSession = (id: string, over: Partial<SessionView> = {}): Sessio
   endReason: null,
   activityVersion: 0,
   held: false,
+  current: true,
   ...over,
 });
 

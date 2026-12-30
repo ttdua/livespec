@@ -6,6 +6,7 @@ import {
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   scoutRequest,
   until,
 } from "../testing/support.ts";
@@ -90,10 +91,8 @@ describe("slot order", () => {
     const release = await holdSlot();
     const created = createdOrder();
     const y = await openOk(bed, mainRequest({ subject: subject("y"), taskId: "change:y" }));
-    const w = await openOk(
-      bed,
-      mainRequest({ subject: subject("w"), taskId: "change:w", generation: 2 }),
-    );
+    const first = await openOk(bed, mainRequest({ subject: subject("w"), taskId: "change:w" }));
+    const w = await replaceOk(bed, first);
     const z = await openOk(bed, scout("z", "z-impl"));
     const x = await openOk(bed, scout("x", "x-review"));
     await until(waiting(x));
@@ -213,8 +212,8 @@ describe("slot order", () => {
     });
     const main = await runningChange("x");
     await publish("change.paused", "x");
-    const next = await bed.pool.replace(main, 2);
-    expect(next.ok && (await bed.repo.find(next.value))?.paused).toBe(true);
+    const next = await replaceOk(bed, main);
+    expect((await bed.repo.find(next))?.paused).toBe(true);
   });
 
   test("a wake of a running change goes before a launch of a new change", async () => {

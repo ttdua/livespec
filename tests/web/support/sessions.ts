@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changesMigrations } from "@livespec/changes";
+import { changesMigrations, sqliteChangeRepositories, type Change } from "@livespec/changes";
 import {
   idOf,
   ok,
@@ -60,11 +60,12 @@ import {
   SessionPoolToken,
   ShapingsToken,
   type AppDatabase,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { bindScoutEvents } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { startSessions } from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
-import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
+import { SessionStartToken } from "../../../apps/web/src/lib/server/composition/wire-session-start.ts";
 import { wireApp, type AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "../composition/verify-fakes.ts";
 
@@ -153,9 +154,8 @@ export type WireOptions = {
 };
 
 /**
- * Wires the app on a new connection to the world's database and starts the session pool and the
- * request lifecycle, as
- * `composeApp` does; disposing the app closes that connection. Read-only sessions get a sandbox
+ * Wires the app on a new connection to the world's database and starts the session pool, the
+ * request lifecycle and the session start step, as `composeApp` does; disposing the app closes that connection. Read-only sessions get a sandbox
  * that locks nothing, and scratch folders on disk only when `extra.dataDir` is set.
  */
 export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
@@ -184,18 +184,15 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
   bindScoutEvents(app);
   startSessions(app);
   startRequests(app);
-  const started = startShapingSessions(app);
-  // A start pass failing is not this helper's concern; callers wait for the result with `shapingStartOf`.
-  started.catch(() => undefined);
-  shapingStarts.set(app, started);
+  app.resolve(SessionStartToken);
   return app;
 }
 
-const shapingStarts = new WeakMap<Scope, Promise<void>>();
-
-/** Resolves when the Shaping start step of `wireSessions` has finished. */
-export const shapingStartOf = (app: Scope): Promise<void> =>
-  shapingStarts.get(app) ?? Promise.resolve();
+/**
+ * Resolves when the start step that continues main and Shaping sessions has finished; it begins
+ * once the MCP origin is set and the pool has recovered.
+ */
+export const sessionStartOf = (app: Scope): Promise<void> => app.resolve(SessionStartToken).done;
 
 /** Opens a Shaping with one issue source; returns its id. */
 export async function openShaping(
@@ -282,6 +279,41 @@ export async function seedProject(
 export const changeWorktreeOf = (world: SessionWorld): string =>
   join(world.dir, "ls_projects", "acme", "api", ".worktrees", "per-ip-cap");
 
+/** The state of a change in its build phase. */
+export const STARTED: Extract<Change["state"], { stage: "started" }> = {
+  stage: "started",
+  pin: { packId: "agent-skills", versionId: "v1", number: 1 },
+  phase: { phaseId: "build", kind: "build", iteration: 1 },
+  paused: false,
+  mainSessionOpened: false,
+  startedAt: new Date("2026-12-20T09:00:00Z"),
+  changeIterations: 0,
+  leftPlan: true,
+  phaseIterations: {},
+};
+
+/** Stores a change without its service, so nothing opens a session for it; returns its id. */
+export async function seedChange(
+  store: Store,
+  projectId: ProjectId,
+  id: string,
+  state: Change["state"] = STARTED,
+): Promise<ChangeId> {
+  const changeId = idOf("change", id);
+  await sqliteChangeRepositories(store).insert({
+    id: changeId,
+    projectId,
+    name: id,
+    createdAt: new Date("2026-12-20T09:00:00Z"),
+    priority: "normal",
+    dependsOn: [],
+    context: { summary: "s", references: [], notes: [] },
+    state,
+    version: 1,
+  });
+  return changeId;
+}
+
 /** Creates and starts a change; returns its id. */
 export async function startChange(
   app: Scope,
@@ -300,11 +332,9 @@ export async function startChange(
   return created.value.id;
 }
 
-/** The main session the change stored, if any. */
+/** The session that holds the change's main role, if any. */
 export async function mainSessionOf(app: Scope, changeId: ChangeId) {
-  const change = await app.resolve(ChangesToken).get(changeId);
-  if (!change.ok || change.value.state.stage !== "started") return undefined;
-  return change.value.state.mainSession;
+  return app.resolve(ChangesToken).mainSession(changeId);
 }
 
 /** The bearer token the pool gave the session's `livespec` MCP server. */

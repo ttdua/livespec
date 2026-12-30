@@ -141,6 +141,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { startScouts } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { sqliteInputsRepositories } from "@livespec/inputs";
+import { sessionsMigrations } from "@livespec/session-pool";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   createWorld,
@@ -172,6 +173,7 @@ const MODULES = [
   mcpLibraryMigrations,
   dialogsMigrations,
   changesMigrations,
+  sessionsMigrations,
   shapingsMigrations,
   requestsMigrations,
   unitsMigrations,
@@ -1518,7 +1520,7 @@ describe("wireApp changes", () => {
     await using _ts = ts;
     const change = await app.resolve(ChangesToken).get(changeId);
     if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
-    const sessionId = change.value.state.mainSession;
+    const sessionId = await app.resolve(ChangesToken).mainSession(changeId);
     if (sessionId === undefined) throw new Error("no session");
     // Start also sends the first phase entry (no trigger, so it stays on the queue, D6).
     const inputs = (await app.resolve(InputQueueToken).list({ sessionId })).filter(
@@ -2105,7 +2107,6 @@ describe("Shaping agent tools in the app", () => {
       subject: { kind: "shaping", id: t.shapingId },
       cwd: "/w",
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${t.shapingId}`,
       projectId: t.projectId,
     });
@@ -2135,7 +2136,6 @@ describe("Shaping agent tools in the app", () => {
       subject: { kind: "shaping", id: t.shapingId },
       cwd: "/w",
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${t.shapingId}`,
       projectId: t.projectId,
     });
@@ -2199,7 +2199,6 @@ describe("Scout results in the app", () => {
       subject: { kind: "shaping", id: shapingId },
       cwd: changeWorktreeOf(world),
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${shapingId}`,
       projectId,
     });
@@ -2354,21 +2353,18 @@ describe("Scout results in the app", () => {
     // Disposed before the effects run: the scout stays stored as live.
     await t.app.dispose();
     const repo = (app: T["app"]) => sqliteSessionRepository(app.resolve(StoreToken));
-    // A new agent process: the stored agent session is resumed through the pool.
     const fresh = new ScriptedAcpSessions();
     const second = wireSessions(t.world, { agentSessions: fresh });
     const stored = await repo(second).find(scoutId);
     expect(stored?.state === "idle" || stored?.state === "running").toBe(true);
     expect(stored?.agentSessionId).not.toBeNull();
     second.resolve(McpOriginToken).set("http://127.0.0.1:4321");
-    // A close that comes before the resume prevents it, so the effects start after it.
-    await until(() => fresh.requestOf(scoutId) !== undefined, "scout resumed");
+    await second.resolve(SessionPoolToken).recovered();
+    // Its survey has ended, so the recovery closes the scout in place of a resume.
+    expect((await repo(second).find(scoutId))?.state).toBe("closed");
+    expect(fresh.requestOf(scoutId)).toBeUndefined();
     await startEffects(second);
-    // The rest of the recovery is not awaited: the effects run again until the scout is closed.
-    await until(async () => {
-      await second.resolve(EffectDispatcherToken).runDue();
-      return (await repo(second).find(scoutId))?.state === "closed";
-    }, "scout closed");
+    await second.resolve(EffectDispatcherToken).runDue();
     const results = (await signalsOf(second, t.parent)).filter((i) => i.text.includes("SUMMARY-1"));
     expect(results).toHaveLength(1);
     await second.dispose();

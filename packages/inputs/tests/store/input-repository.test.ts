@@ -230,6 +230,16 @@ describe("transfer", () => {
     ]);
   });
 
+  test("leaves the Inputs the caller keeps, judged on the full row", async () => {
+    const a = await put({ class: "signal" });
+    const b = await put();
+    await repo.markDelivered(a.id, S1, "started", at(10));
+    const keep = (i: Input) => i.class === "signal" && i.state === "delivered";
+    expect(await repo.transfer(S1, S2, at(20), keep)).toEqual([ref(b)]);
+    expect(await repo.find(a.id)).toEqual({ ...a, state: "delivered" });
+    expect((await repo.history(a.id)).map((t) => t.kind)).toEqual(["queued", "delivered"]);
+  });
+
   test("returns an empty list when nothing is transferable", async () => {
     expect(await repo.transfer(S1, S2, at(1))).toEqual([]);
   });

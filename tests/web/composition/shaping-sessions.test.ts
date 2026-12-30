@@ -31,14 +31,15 @@ import {
   StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
-import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
+import { shapingSessionsStartOf } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
 import {
   createWorld,
   openShaping,
   ScriptedAcpSessions,
+  seedChange,
   seedProject,
   shapingSessionsOf,
-  shapingStartOf,
+  sessionStartOf,
   until,
   wireSessions,
   type SessionWorld,
@@ -497,7 +498,7 @@ describe("Shaping sessions composition", () => {
     resumable.resume = (req) => resumable.create(req);
     const second = await setup({ port: resumable });
     second.app.resolve(McpOriginToken).set(ORIGIN);
-    await shapingStartOf(second.app);
+    await sessionStartOf(second.app);
     await Bun.sleep(100);
     expect(await shapingRolesOf(second.app, id)).toHaveLength(1);
   });
@@ -516,8 +517,101 @@ describe("Shaping sessions composition", () => {
     await first.app.dispose();
     const second = await setup({ port: new ScriptedAcpSessions() });
     second.app.resolve(McpOriginToken).set(ORIGIN);
-    await shapingStartOf(second.app);
+    await sessionStartOf(second.app);
     await until(async () => (await shapingRolesOf(second.app, id)).length === 1, "session");
+  });
+
+  /** The resume of every stored session fails. */
+  function unresumable(): ScriptedAcpSessions {
+    const port = new ScriptedAcpSessions();
+    port.resume = async () => err(domainError("unavailable", "scripted: gone"));
+    return port;
+  }
+
+  async function restartUnresumable(first: Awaited<ReturnType<typeof seeded>>, logs: Line[]) {
+    apps.splice(apps.indexOf(first.app), 1);
+    await first.app.dispose();
+    const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+    const timers = manualTimers();
+    const next = await setup({ port: unresumable(), logs, clock, timers });
+    next.app.resolve(McpOriginToken).set(ORIGIN);
+    await sessionStartOf(next.app);
+    return { ...next, clock, timers };
+  }
+
+  /** Stores generations 2 to 7 of the Shaping's session: all failed but the last, which is idle. */
+  async function spendLimits(app: Scope, session: SessionId) {
+    const repo = sqliteSessionRepository(app.resolve(StoreToken));
+    const rec = await repo.find(session);
+    if (rec === undefined) throw new Error("no session");
+    for (const generation of [2, 3, 4, 5, 6, 7]) {
+      const id = idOf("session", `s-${generation}`);
+      await repo.insert({ ...rec, id, generation });
+      await repo.setState(id, generation === 7 ? "idle" : "failed");
+    }
+  }
+
+  test("Failed resume is replaced at once", async () => {
+    const first = await seeded();
+    const id = await openShaping(first.app, first.projectId);
+    await spendLimits(first.app, await launched(first.app, first.port, id));
+    const logs: Line[] = [];
+    const next = await restartUnresumable(first, logs);
+    const sessions = await shapingRolesOf(next.app, id);
+    expect(sessions).toHaveLength(8);
+    expect(sessions.find((s) => s.id === idOf("session", "s-7"))?.state).toBe("failed");
+    const opened = sessions.at(-1)!;
+    const repo = sqliteSessionRepository(next.app.resolve(StoreToken));
+    expect((await repo.find(opened.id))?.generation).toBe(8);
+    expect(next.timers.pending()).toBe(0);
+    expect(logs).toEqual([]);
+
+    // The failure cap decides about the next one.
+    await until(() => next.port.requestOf(opened.id) !== undefined, "successor launched");
+    next.port.emit(opened.id, { kind: "exited", code: 1 });
+    await until(() => logs.length > 0, "cap logged");
+    expect(logs.map((l) => l.msg)).toEqual(["shaping session failure cap reached"]);
+    expect(await shapingRolesOf(next.app, id)).toHaveLength(8);
+  });
+
+  test("Limits apply to the replacement", async () => {
+    const first = await seeded();
+    const id = await openShaping(first.app, first.projectId);
+    await launched(first.app, first.port, id);
+    const next = await restartUnresumable(first, []);
+    const opened = (await shapingRolesOf(next.app, id)).at(-1)!;
+    expect(await shapingRolesOf(next.app, id)).toHaveLength(2);
+    await until(() => next.port.requestOf(opened.id) !== undefined, "successor launched");
+    next.port.emit(opened.id, { kind: "exited", code: 1 });
+    await until(() => next.timers.pending() === 1, "waiting replacement");
+    expect(await shapingRolesOf(next.app, id)).toHaveLength(2);
+    next.clock.advance(30_000);
+    next.timers.tick(30_000);
+    await until(async () => (await shapingRolesOf(next.app, id)).length === 3, "third session");
+  });
+
+  test("Container without an origin", async () => {
+    const knobs = newKnobs();
+    const first = await seeded({ knobs });
+    first.app.resolve(EventBusToken).subscribe("shaping.activated", () => {
+      knobs.failAfter = knobs.calls;
+    });
+    const shapingId = await openShaping(first.app, first.projectId);
+    // Ensures of one Shaping run in order: this one ends after that of the activation.
+    await first.app.resolve(ShapingSessionsToken).ensure(shapingId);
+    const changeId = await seedChange(first.app.resolve(StoreToken), first.projectId, "c-1");
+    apps.splice(apps.indexOf(first.app), 1);
+    await first.app.dispose();
+
+    const { app } = await setup();
+    const done = sessionStartOf(app);
+    apps.splice(apps.indexOf(app), 1);
+    await app.dispose();
+    await done;
+    const { app: after } = await setup();
+    const pool = after.resolve(SessionPoolToken);
+    expect(await pool.listSessions({ shapingId })).toEqual([]);
+    expect(await pool.listSessions({ changeId })).toEqual([]);
   });
 
   test("start pass continues past a failing Shaping", async () => {
@@ -544,7 +638,7 @@ describe("Shaping sessions composition", () => {
         return app.resolve(t as never);
       }) as Scope["resolve"],
     };
-    await startShapingSessions(resolver);
+    await shapingSessionsStartOf(resolver)();
     expect(logs.map((l) => l.msg)).toContain("shaping sessions start: shapings not listed");
     expect(await shapingRolesOf(app, id)).toHaveLength(1);
   });

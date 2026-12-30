@@ -45,8 +45,7 @@ export function notStarted(over: Partial<Change> = {}): Change {
 /** A started state that lost its main session. */
 export function withoutMainSession(change: Change): Extract<ChangeState, { stage: "started" }> {
   if (change.state.stage !== "started") throw new Error("expected a started change");
-  const { mainSession: _dropped, ...rest } = change.state;
-  return rest;
+  return { ...change.state, mainSessionOpened: false };
 }
 
 export function startedAt(
@@ -65,8 +64,7 @@ export function startedAt(
       pin: PIN,
       phase: { phaseId, kind: phase.kind, iteration: over.iterations?.[phaseId] ?? 1 },
       paused: false,
-      mainSession: idOf("session", "s-1"),
-      sessionGeneration: 1,
+      mainSessionOpened: true,
       startedAt: new Date(Date.UTC(2026, 11, 1)),
       changeIterations: 0,
       leftPlan: false,

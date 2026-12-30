@@ -1,4 +1,5 @@
 import { isMilestoneKind, type InputId, type SessionId } from "@livespec/contracts";
+import { roleKeyOf } from "../../src/domain/role.ts";
 import { isLive } from "../../src/domain/session.ts";
 import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow } from "../../src/domain/values.ts";
@@ -46,6 +47,7 @@ export function inMemorySessionRepository(): SessionRepository {
     triedModels: [],
     pin: null,
     ...s,
+    roleKey: s.roleKey ?? roleKeyOf(s.role, s.taskId),
     decisionId: null,
     agentId: null,
     model: null,
@@ -56,10 +58,14 @@ export function inMemorySessionRepository(): SessionRepository {
     activityVersion: 0,
     endedAt: null,
     endReason: null,
-    holdAfter: null,
+    holdAfter: s.holdAfter ?? null,
   });
 
-  const findByKey: SessionRepository["findByKey"] = async (subject, role, generation) =>
+  const byKey = (
+    subject: SessionRecord["subject"],
+    role: SessionRecord["role"],
+    generation: number,
+  ): SessionRecord | undefined =>
     all().find(
       (s) =>
         s.subject.kind === subject.kind &&
@@ -72,13 +78,13 @@ export function inMemorySessionRepository(): SessionRepository {
     async insert(s) {
       const existing =
         sessions.get(s.id) ??
-        (s.generation === null ? undefined : await findByKey(s.subject, s.role, s.generation));
+        (s.generation === null ? undefined : byKey(s.subject, s.role, s.generation));
       if (existing !== undefined) return { session: existing, added: false };
       const session = fresh(s);
       sessions.set(s.id, session);
       return { session, added: true };
     },
-    findByKey,
+    findByKey: async (subject, role, generation) => byKey(subject, role, generation),
     find: async (id) => sessions.get(id),
     async setState(id, state, patch) {
       update(id, {
@@ -113,9 +119,9 @@ export function inMemorySessionRepository(): SessionRepository {
       for (const s of all()) if (sameSubject(s, subject)) update(s.id, { paused });
     },
     async listBySubject(subject) {
-      return ordered(
-        all().filter((s) => s.subject.kind === subject.kind && s.subject.id === subject.id),
-      );
+      return all()
+        .filter((s) => sameSubject(s, subject))
+        .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     },
     listLive: async () => ordered(all().filter((s) => isLive(s.state))),
     listByStates: async (states) => ordered(all().filter((s) => states.includes(s.state))),
@@ -170,6 +176,12 @@ export function inMemorySessionRepository(): SessionRepository {
       for (const inputId of inputIds) {
         const t = triggers.get(inputId);
         if (t !== undefined) triggers.set(inputId, { ...t, outcome, decidedAt: at, decisionId });
+      }
+    },
+    async moveTriggers(ids, to) {
+      for (const inputId of ids) {
+        const t = triggers.get(inputId);
+        if (t !== undefined && t.outcome === null) triggers.set(inputId, { ...t, sessionId: to });
       }
     },
     triggerOf: async (inputId) => triggers.get(inputId),

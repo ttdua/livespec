@@ -1,6 +1,7 @@
 import type { OutboxTables } from "@livespec/store";
 import { MILESTONE_KINDS, type SessionId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
+import { roleKeyOf } from "../domain/role.ts";
 import { isLive } from "../domain/session.ts";
 import type { TurnRecord } from "../domain/turn-record.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
@@ -86,6 +87,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           role: s.role,
           generation: s.generation,
           task_id: s.taskId,
+          role_key: s.roleKey ?? roleKeyOf(s.role, s.taskId),
           cwd: s.cwd,
           work: JSON.stringify(s.work),
           phase_kind: s.phaseKind,
@@ -99,6 +101,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           attempt: s.attempt ?? null,
           tried_models: s.triedModels === undefined ? null : JSON.stringify(s.triedModels),
           pin: s.pin === undefined || s.pin === null ? null : JSON.stringify(s.pin),
+          hold_after: s.holdAfter ?? null,
         })
         .onConflict((oc) => oc.doNothing())
         .returning("id")
@@ -190,7 +193,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .where("subject_kind", "=", subject.kind)
         .where("subject_id", "=", subject.id)
         .orderBy("created_at")
-        .orderBy("id")
+        .orderBy(sql`rowid`)
         .execute();
       return rows.map(rowToSession);
     },
@@ -325,6 +328,16 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .updateTable("session_effort_triggers")
         .set({ outcome, decided_at: toIso(at), decision_id: decisionId })
         .where("input_id", "in", inputIds)
+        .execute();
+    },
+
+    async moveTriggers(ids, to, trx) {
+      if (ids.length === 0) return;
+      await trx
+        .updateTable("session_effort_triggers")
+        .set({ session_id: to })
+        .where("input_id", "in", ids)
+        .where("outcome", "is", null)
         .execute();
     },
 

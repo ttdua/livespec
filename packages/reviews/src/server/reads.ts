@@ -3,6 +3,7 @@ import type { ChangeFact } from "../domain/change-fact.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
+import { handOverFindings } from "./handoff.ts";
 import type { ShapingFact } from "./ports.ts";
 
 /** A finding as listed: verdicts latest first, `disputed` when the latest one is a refutation. */
@@ -209,6 +210,17 @@ const locationText = (f: Finding): string =>
       : `${f.location.path}:${f.location.line}`
     : f.location.ref;
 
+const asIncoming = (f: Finding): IncomingFinding => ({
+  findingId: f.id,
+  title: f.title,
+  severity: f.severity,
+  location: locationText(f),
+  evidence: f.evidence,
+  fix: f.fix,
+  originChangeId: f.changeId,
+  reason: f.disposition?.reason ?? "",
+});
+
 /** Findings moved or turned into a change that target this change. */
 export function incomingFindings(
   deps: ReviewsServiceDeps,
@@ -216,19 +228,36 @@ export function incomingFindings(
 ): Promise<readonly IncomingFinding[]> {
   return deps.tracer.span(
     "reviews.incomingFindings",
+    async () => (await readRepo(deps).incoming(changeId)).map(asIncoming),
+    { "change.id": changeId },
+  );
+}
+
+/**
+ * The incoming findings a new context Input of the change lists: those whose handoff the main
+ * session does not hold.
+ */
+export function findingsForContext(
+  deps: ReviewsServiceDeps,
+  changeId: ChangeId,
+): Promise<readonly IncomingFinding[]> {
+  return deps.tracer.span(
+    "reviews.findingsForContext",
     async () => {
       const found = await readRepo(deps).incoming(changeId);
-      return found.map((f): IncomingFinding => ({
-        findingId: f.id,
-        title: f.title,
-        severity: f.severity,
-        location: locationText(f),
-        evidence: f.evidence,
-        fix: f.fix,
-        originChangeId: f.changeId,
-        reason: f.disposition?.reason ?? "",
-      }));
+      if (found.length === 0) return [];
+      const held = await deps.handoff.held(changeId);
+      return found.filter((f) => held?.handoffs.has(f.id) !== true).map(asIncoming);
     },
+    { "change.id": changeId },
+  );
+}
+
+/** Hands over every incoming finding the change's main session lacks. */
+export function handOverIncoming(deps: ReviewsServiceDeps, changeId: ChangeId): Promise<void> {
+  return deps.tracer.span(
+    "reviews.handOverIncoming",
+    async () => handOverFindings(deps, changeId, await readRepo(deps).incoming(changeId)),
     { "change.id": changeId },
   );
 }

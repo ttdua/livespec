@@ -18,10 +18,10 @@ describe("@livespec/fix-loop entries", () => {
     expect(testing.UNIT).toBe(idOf("unit", "u-1"));
   });
   test("the implementer task names the trailer that a finish requires", async () => {
-    const { implementerTask } = await import("../../packages/fix-loop/src/server/task-text.ts");
+    const { fitTask } = await import("../../packages/fix-loop/src/server/fit-task.ts");
     const { loopUnit } = await import("@livespec/fix-loop/testing");
     const unit = loopUnit({ name: "form" });
-    const text = implementerTask({
+    const text = fitTask({
       changeName: "login",
       unit,
       round: 1,

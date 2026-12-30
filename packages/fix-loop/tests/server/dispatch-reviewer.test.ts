@@ -3,10 +3,12 @@ import { idOf } from "@livespec/contracts";
 import { CHANGE, MAIN, UNIT, loopFinding, loopRound } from "../testing/builders.ts";
 import { loopReceipt, loopUnit } from "../testing/builders.ts";
 import {
+  FIRST,
   IN_REVIEW,
   PIN,
   buildGreen,
   dispatchReviewer,
+  reviewState,
   subagents,
   taskOfSubagent,
   withPack,
@@ -96,8 +98,7 @@ describe("Dispatching a reviewer", () => {
     });
     expect(subagents(h)).toEqual([]);
     expect(await h.mainInputs()).toEqual([]);
-    const records = await h.repo.reviewsOfChange(CHANGE);
-    expect(records.map((r) => r.state.kind)).toEqual(["cancelled"]);
+    expect((await reviewState(h, FIRST))?.kind).toBe("cancelled");
     await h.dispose();
   });
 
@@ -161,8 +162,7 @@ describe("Dispatching a reviewer", () => {
     h.reviews.faults.fail("openRound");
     await expect(dispatchReviewer(h)).rejects.toThrow("openRound");
     await h.idle();
-    const records = await h.repo.reviewsOfChange(CHANGE);
-    expect(records.map((r) => r.state.kind)).toEqual(["cancelled"]);
+    expect((await reviewState(h, FIRST))?.kind).toBe("cancelled");
     expect(subagents(h)).toEqual([]);
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
@@ -188,7 +188,7 @@ describe("Dispatching a reviewer", () => {
     h.setChange({ ...IN_REVIEW, ...change });
     expect(codeOf(await dispatchReviewer(h, asked))).toBe(code);
     expect(await h.reviews.ofChange(CHANGE)).toEqual([]);
-    expect(await h.repo.reviewsOfChange(CHANGE)).toEqual([]);
+    expect(await h.repo.review(FIRST)).toBeUndefined();
     expect(subagents(h)).toEqual([]);
     await h.dispose();
   });

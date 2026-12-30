@@ -17,6 +17,7 @@ import { loopPackOf } from "./loop-pack.ts";
 import { loopReviewsOf } from "./loop-reviews.ts";
 import { loopSessionsOf } from "./loop-sessions.ts";
 import { loopChangesOf, loopUnitsOf } from "./loop-units.ts";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 import {
   ClockToken,
   DurableDocsToken,
@@ -26,6 +27,7 @@ import {
   GitToken,
   IdGeneratorToken,
   LoggerToken,
+  MainSessionsToken,
   ModelPoolsToken,
   ProjectsToken,
   RepoWorkspaceToken,
@@ -53,6 +55,7 @@ const servicesOf = (r: Resolver) => ({
   workspace: atFirstCall(r, RepoWorkspaceToken),
   models: atFirstCall(r, ModelPoolsToken),
   pool: atFirstCall(r, SessionPoolToken),
+  mains: atFirstCall(r, MainSessionsToken),
 });
 
 /** Aborted when the fix loop is disposed. */
@@ -62,19 +65,22 @@ const LoopServicesToken = token<ReturnType<typeof servicesOf>>("FixLoopServices"
 const FixLoopDepsToken = token<FixLoopServiceDeps>("FixLoopDeps");
 
 function fixLoopDeps(r: Resolver, a: Pick<AppAdapters, "skills">): FixLoopServiceDeps {
-  const { units, reviews, projects, docs, workspace, models, pool } = r.resolve(LoopServicesToken);
+  const { units, reviews, projects, docs, workspace, models, pool, mains } =
+    r.resolve(LoopServicesToken);
   const store = r.resolve(StoreToken);
   const git = r.resolve(GitToken);
   const changes = sqliteChangeRepositories(store);
+  const holders: MainSessionReader = { current: (id) => mains().current(id) };
   const refs = changeRefsOf(changes, { get: (id) => projects().get(id) });
   return {
     db: store,
-    changes: loopChangesOf(changes),
+    changes: loopChangesOf(changes, holders),
     units: loopUnitsOf({ refs, units, docs, workspace, git }),
     reviews: loopReviewsOf(reviews),
     sessions: loopSessionsOf({
       repo: sqliteSessionRepository(store),
       changes,
+      mains: holders,
       models,
       pool,
       signal: r.resolve(LoopStopToken).signal,

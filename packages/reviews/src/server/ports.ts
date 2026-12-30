@@ -159,10 +159,19 @@ export type ShapingFacts = {
   ofProject(projectId: ProjectId): Promise<readonly ShapingFact[]>;
 };
 
+/** What the current main session of a change holds, or has on its way from an earlier one. */
+export type HeldHandoffs = {
+  session: SessionId;
+  /** The text of the session's context Input; absent while it has none. */
+  context?: string;
+  /** The findings whose handoff Input the session holds. */
+  handoffs: ReadonlySet<FindingId>;
+};
+
 export type HandoffInputs = {
-  /** Whether the change's context Input is already enqueued. */
-  contextDelivered(changeId: ChangeId): Promise<boolean>;
-  /** Idempotent by `key`. */
+  /** `undefined` when the change has no main session. */
+  held(changeId: ChangeId): Promise<HeldHandoffs | undefined>;
+  /** Enqueues a `signal`; idempotent by `key`. */
   enqueue(req: {
     projectId: ProjectId;
     sessionId: SessionId;

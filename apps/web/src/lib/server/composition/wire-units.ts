@@ -15,6 +15,7 @@ import {
 import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
 import { buildModeAdvisorOf } from "./unit-advisor.ts";
+import { mainSessionReaderOf } from "./main-sessions-reader.ts";
 import { requestAnswersOf, unitRequestsOf } from "./unit-requests.ts";
 import { verifyRunsOf } from "./unit-verify-runs.ts";
 import { unitWorkspaceOf } from "./unit-workspace.ts";
@@ -86,6 +87,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       logger: r.resolve(LoggerToken),
     }),
     advisor: buildModeAdvisorOf({
+      mains: mainSessionReaderOf(r),
       deciders: r.resolve(DeciderListToken),
       changes,
       projects,

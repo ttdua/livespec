@@ -56,7 +56,7 @@ const inShip = (id: ChangeId): Change => ({
     pin: { packId: "pk", versionId: "v-1", number: 1 },
     phase: { phaseId: "ship", kind: "ship", iteration: 1 },
     paused: false,
-    sessionGeneration: 1,
+    mainSessionOpened: false,
     startedAt: new Date(0),
     changeIterations: 0,
     leftPlan: true,

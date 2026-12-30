@@ -103,15 +103,17 @@ export type World = {
   projectId: ProjectId;
   verify: SwitchableVerify;
   ids: SequentialIdGenerator;
+  /** Kept across `reopen`, as the pool's sessions are kept in the store. */
+  mains: FakeMainSessions;
   dispose(): Promise<void>;
 };
 
-type Parts = Pick<World, "git" | "verify" | "ids"> & {
+type Parts = Pick<World, "git" | "verify" | "ids" | "mains"> & {
   readonly unitsExitCheck?: PhaseExitCheck;
 };
 
 /** The app over `store`; disposing it closes that connection. */
-function wire(store: Store, { git, verify, ids, ...opts }: Parts) {
+function wire(store: Store, { git, verify, ids, mains, ...opts }: Parts) {
   const bus = new InMemoryEventBus();
   const app = wireApp({
     bus,
@@ -125,7 +127,7 @@ function wire(store: Store, { git, verify, ids, ...opts }: Parts) {
     ...verifyFakes(),
     verify,
     skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
-    mainSessions: new FakeMainSessions(),
+    mainSessions: mains,
     ...opts,
   });
   return { app, bus };
@@ -168,7 +170,8 @@ export async function setup({
   git.createRemote(REMOTE, { "README.md": "x" });
   const verify = new SwitchableVerify();
   const ids = new SequentialIdGenerator();
-  const { app, bus } = wire(ts.db, { git, verify, ids, ...opts });
+  const mains = new FakeMainSessions();
+  const { app, bus } = wire(ts.db, { git, verify, ids, mains, ...opts });
   startRequests(app);
   await startUnits(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
@@ -193,6 +196,7 @@ export async function setup({
     projectId: added.value.id,
     verify,
     ids,
+    mains,
     dispose: async () => {
       await app.dispose();
       await ts.dispose();

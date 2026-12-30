@@ -1,7 +1,37 @@
 import { describe, expect, test } from "bun:test";
+import type { SessionId } from "@livespec/contracts";
 import { unitDone, unitsOf } from "./scenarios.ts";
-import { CHANGE, MAIN, UNIT, loopReceipt, loopUnit } from "../testing/builders.ts";
-import { API, apiUnit, codeOf, implementers, modelOf, must, setupLoop } from "./test-support.ts";
+import { CHANGE, MAIN, PROJECT, UNIT, loopReceipt, loopUnit } from "../testing/builders.ts";
+import {
+  API,
+  apiUnit,
+  codeOf,
+  implementers,
+  modelOf,
+  must,
+  setupLoop,
+  type Loop,
+} from "./test-support.ts";
+
+const noteOf = (key: string) =>
+  ({ projectId: PROJECT, class: "instruction", text: key, key }) as const;
+
+/** Runs rounds 1 to 4 red; `before` changes the session of round 4 before round 5 takes it. */
+async function roundFive(before: (h: Loop, session: SessionId) => unknown) {
+  const h = await setupLoop();
+  must(await h.dispatch());
+  for (let round = 1; round <= 3; round++) await h.redRound();
+  const session = await h.sessionOf();
+  h.units.duringFinish = async () => {
+    h.units.duringFinish = undefined;
+    await before(h, session);
+  };
+  await h.redRound();
+  return { h, session };
+}
+
+/** Round 5 waits: its session runs a turn on a note. */
+const waitingRoundFive = () => roundFive((h, s) => h.sessions.enqueue(s, noteOf("queued-note")));
 
 describe("Dispatching a unit", () => {
   test("Unit dispatched", async () => {
@@ -268,6 +298,66 @@ describe("Session, model and effort per round", () => {
     await h.dispose();
   });
 
+  test("Round five on a busy session", async () => {
+    const { h, session } = await waitingRoundFive();
+    expect(await h.stateOf()).toBe("building@5");
+    expect(h.sessions.efforts).toEqual([]);
+    expect(await h.taskInputs(session)).toHaveLength(1);
+    const effortAtTask: (string | undefined)[] = [];
+    h.sessions.onInput = (s) => effortAtTask.push(h.sessions.sessionOf(s).effort);
+    await h.endTurn();
+    expect(h.sessions.efforts).toEqual([{ sessionId: session, fixRound: 5 }]);
+    expect(effortAtTask).toEqual(["max"]);
+    expect(await h.taskInputs(session)).toHaveLength(2);
+    expect(h.logger.logs.some((l) => l.msg === "fix round effort not set")).toBe(false);
+    await h.dispose();
+  });
+
+  test("Round five on a session that is launching", async () => {
+    const { h, session: lost } = await waitingRoundFive();
+    await h.stop();
+    const session = await h.succeed(lost);
+    h.sessions.set(session, { state: "pending" });
+    await h.boot();
+    expect(await h.taskInputs(session)).toEqual([]);
+    h.sessions.set(session, { state: "idle" });
+    const created = { sessionId: session, role: "implementer", model: modelOf("m1") };
+    await h.publish("session.created", { ...created, effort: "high" });
+    expect(h.sessions.efforts).toEqual([{ sessionId: session, fixRound: 5 }]);
+    expect(await h.taskInputs(session)).toHaveLength(1);
+    await h.dispose();
+  });
+
+  test("a stop wins over the wait for a busy session", async () => {
+    const { h, session } = await waitingRoundFive();
+    await h.interrupt();
+    expect(await h.stateOf()).toBe("halted:interrupted@5");
+    expect(await h.taskInputs(session)).toHaveLength(1);
+    await h.dispose();
+  });
+
+  test("a pause outlasts the turn a busy session was waited for", async () => {
+    const { h, session } = await waitingRoundFive();
+    h.setChange({ paused: true });
+    await h.endTurn();
+    expect(h.sessions.efforts).toEqual([]);
+    expect(await h.taskInputs(session)).toHaveLength(1);
+    h.setChange({});
+    await h.publish("change.resumed", { changeId: CHANGE });
+    expect(h.sessions.efforts).toHaveLength(1);
+    expect(await h.taskInputs(session)).toHaveLength(2);
+    await h.dispose();
+  });
+
+  test("a busy session that dies is replaced at the highest level", async () => {
+    const { h, session } = await waitingRoundFive();
+    h.sessions.die(session);
+    await h.idle();
+    expect(implementers(h).at(-1)).toMatchObject({ follows: session, pin: { effort: "max" } });
+    expect(await h.taskInputs(await h.sessionOf())).toHaveLength(1);
+    await h.dispose();
+  });
+
   test("Larger budget of a pack", async () => {
     const h = await setupLoop([loopUnit({ budget: 7 })]);
     must(await h.dispatch());
@@ -333,6 +423,7 @@ describe("Session, model and effort per round", () => {
     for (let round = 1; round <= 3; round++) await h.redRound();
     expect(implementers(h)[1]).toMatchObject({
       attempt: 4,
+      follows: implementers(h)[0]!.id,
       triedModels: [modelOf("m1")],
       work: { fixRound: 4, previousTier: "broad" },
     });
@@ -363,7 +454,10 @@ describe("Lost implementer session", () => {
     await h.idle();
     const next = await h.sessionOf();
     expect(next).not.toBe(dead);
-    expect(implementers(h)[1]).toMatchObject({ pin: { model: modelOf("m1"), effort: "high" } });
+    expect(implementers(h)[1]).toMatchObject({
+      follows: dead,
+      pin: { model: modelOf("m1"), effort: "high" },
+    });
     const task = (await h.taskInputs(next))[0]?.text;
     expect(task).toContain("2 of 5");
     expect(task).toContain("Round 1, outcome: red");
@@ -400,6 +494,68 @@ describe("Lost implementer session", () => {
     expect(implementers(h)).toHaveLength(4);
     expect(await h.stateOf()).toBe("halted:session-lost@1");
     expect((await h.mainInputs())[0]?.text).toContain("session-lost");
+    await h.dispose();
+  });
+
+  test("Unread note reaches the replacement", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    const dead = await h.sessionOf();
+    must(await h.service.sendNote(UNIT, "use the shared cap"));
+    h.sessions.die(dead);
+    await h.idle();
+    const next = await h.sessionOf();
+    expect(next).not.toBe(dead);
+    expect(h.sessions.inputsOf(next).map((i) => i.key)).toEqual([
+      expect.stringContaining("fix-loop:note:"),
+      expect.stringContaining("fix-loop:task:"),
+    ]);
+    await h.dispose();
+  });
+
+  test("the end of a session with a successor for its task stops no build", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    const first = await h.sessionOf();
+    const successor = await h.succeed(first);
+    h.sessions.set(first, { state: "closed", endReason: "closed" });
+    await h.publish("session.ended", { sessionId: first, reason: "closed" });
+    expect(await h.stateOf()).toBe("building@1");
+    await h.restart();
+    expect(await h.stateOf()).toBe("building@1");
+    expect(await h.taskInputs(successor)).toHaveLength(1);
+    await h.sessions.close(successor);
+    await h.idle();
+    expect(await h.stateOf()).toBe("halted:session-closed@1");
+    await h.dispose();
+  });
+
+  test("New dispatch starts clean", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    must(await h.service.sendNote(UNIT, "use the shared cap"));
+    await h.interrupt();
+    must(await h.dispatch());
+    const [first, second] = implementers(h);
+    expect(first).not.toHaveProperty("follows");
+    expect(second).not.toHaveProperty("follows");
+    expect(h.sessions.inputsOf(second!.id).map((i) => i.key)).toEqual([
+      expect.stringContaining("fix-loop:task:"),
+    ]);
+    await h.dispose();
+  });
+
+  test("a change that closes while the session is opened stops the build", async () => {
+    const h = await setupLoop();
+    h.sessions.faults.refuse("open", "work-closed");
+    const release = h.sessions.holdChain("open");
+    const dispatching = h.dispatch();
+    await h.turns();
+    h.setChange({ stage: "closed" });
+    release();
+    must(await dispatching);
+    expect(await h.stateOf()).toBe("halted:change-closed@1");
+    expect(h.timers.delays).toEqual([]);
     await h.dispose();
   });
 

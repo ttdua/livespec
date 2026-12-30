@@ -271,7 +271,7 @@ describe("launch", () => {
       ],
     });
     bed.decider.answerNext("session", { model: modelRef("model-b"), effort: "high", reason: "x" });
-    const clamped = await openOk(bed, mainRequest({ generation: 1 }));
+    const clamped = await openOk(bed, mainRequest());
     await until(idle(clamped));
     expect(bed.port.requestOf(clamped)?.effort).toBe("medium");
   });
@@ -492,23 +492,18 @@ describe("read-only sessions", () => {
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
     await until(preparing);
-    const enqueue = bed.queue.enqueue.bind(bed.queue);
-    const handedOff = Promise.withResolvers<void>();
-    bed.queue.enqueue = async (input) => {
-      const queued = await enqueue(input);
-      handedOff.resolve();
-      return queued;
-    };
-    const replacing = bed.pool.replace(id, 2);
-    await handedOff.promise;
+    const before = bed.timers.pending();
+    const replacing = bed.pool.replace(id);
+    // The stop of the old session waits for its launch.
+    await until(() => bed.timers.pending() > before);
     release();
     const next = await replacing;
     if (!next.ok) throw new Error(next.error.code);
-    await until(() => bed.port.requestOf(next.value) !== undefined);
+    await until(() => bed.port.requestOf(next.value.session) !== undefined);
     expect(bed.port.requestOf(id)).toBeUndefined();
     expect(await stateOf(bed, id)).toBe("closed");
     expect(removed(id)).toBe(1);
-    expect(removed(next.value)).toBe(0);
+    expect(removed(next.value.session)).toBe(0);
   });
 
   test("Disposed while the place is prepared", async () => {

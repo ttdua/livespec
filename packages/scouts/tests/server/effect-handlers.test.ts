@@ -51,17 +51,10 @@ describe("scouts.deliver-result", () => {
   test("Replaced parent receives the result", async () => {
     await submitted();
     const s3 = idOf("session", "s-3");
-    h.parents.set(DISPATCHER, { id: s3, state: "idle" });
+    h.parents.set(DISPATCHER, s3);
     await h.dispatcher.runDue();
     expect(h.inputs.of(s3)).toHaveLength(1);
     expect(h.inputs.of(DISPATCHER)).toHaveLength(0);
-  });
-
-  test("Failed parent keeps the result for its replacement", async () => {
-    await submitted();
-    h.parents.set(DISPATCHER, { id: DISPATCHER, state: "failed" });
-    await h.dispatcher.runDue();
-    expect(h.inputs.of(DISPATCHER)).toHaveLength(1);
   });
 
   test("Abandoned survey is reported", async () => {
@@ -78,7 +71,7 @@ describe("scouts.deliver-result", () => {
 
   test("Closed subject gets no Input", async () => {
     await submitted();
-    h.parents.set(DISPATCHER, { id: DISPATCHER, state: "closed" });
+    h.parents.set(DISPATCHER, undefined);
     await h.dispatcher.runDue();
     expect(h.inputs.queued).toEqual([]);
     const done = (await h.effects()).every((e) => e.state === "done");
@@ -87,16 +80,9 @@ describe("scouts.deliver-result", () => {
     expect(lines).toHaveLength(1);
   });
 
-  test("no parent session found gets no Input", async () => {
-    await submitted();
-    h.parents.set(DISPATCHER, undefined);
-    await h.dispatcher.runDue();
-    expect(h.inputs.queued).toEqual([]);
-  });
-
   test("scout text stays out of logs", async () => {
     await submitted("secret-summary");
-    h.parents.set(DISPATCHER, { id: DISPATCHER, state: "closed" });
+    h.parents.set(DISPATCHER, undefined);
     await h.dispatcher.runDue();
     expect(JSON.stringify(h.logger.logs)).not.toContain("secret-summary");
   });

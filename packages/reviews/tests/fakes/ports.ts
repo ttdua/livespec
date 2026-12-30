@@ -8,6 +8,7 @@ import {
   type Clock,
   type ProjectId,
   type RequestId,
+  type SessionId,
   type ShapingId,
 } from "@livespec/contracts";
 import { transact } from "@livespec/store";
@@ -39,6 +40,9 @@ export class FakeChangeFacts implements ChangeFacts {
   ofProjectCalls = 0;
   set(fact: ChangeFact): void {
     this.facts.set(fact.id, fact);
+  }
+  remove(id: ChangeId): void {
+    this.facts.delete(id);
   }
   async get(id: ChangeId) {
     return this.facts.get(id);
@@ -248,25 +252,41 @@ export class FakeShapingFacts implements ShapingFacts {
 
 type HandoffReq = Parameters<HandoffInputs["enqueue"]>[0];
 
-/** Context Inputs are not delivered until set. */
+/** A change has no main session until set. */
 export class FakeHandoffInputs implements HandoffInputs {
   readonly enqueued: HandoffReq[] = [];
-  private readonly delivered = new Set<ChangeId>();
-  private failing = false;
-  setContextDelivered(changeId: ChangeId, delivered: boolean): void {
-    if (delivered) this.delivered.add(changeId);
-    else this.delivered.delete(changeId);
+  private readonly sessions = new Map<ChangeId, SessionId>();
+  private readonly contexts = new Map<SessionId, string>();
+  private failures = 0;
+  setSession(changeId: ChangeId, session: SessionId): void {
+    this.sessions.set(changeId, session);
   }
-  /** Makes `enqueue` throw. */
-  setFailing(failing: boolean): void {
-    this.failing = failing;
+  /** The context Input of the change's current main session. */
+  setContext(changeId: ChangeId, text: string): void {
+    const session = this.sessions.get(changeId);
+    if (session === undefined) throw new Error(`change ${changeId} has no session`);
+    this.contexts.set(session, text);
   }
-  async contextDelivered(changeId: ChangeId) {
-    return this.delivered.has(changeId);
+  /** The next `enqueue` throws, once. */
+  failNext(): void {
+    this.failures += 1;
+  }
+  async held(changeId: ChangeId) {
+    const session = this.sessions.get(changeId);
+    if (session === undefined) return undefined;
+    const context = this.contexts.get(session);
+    const handoffs = new Set(
+      this.enqueued
+        .filter((e) => e.sessionId === session)
+        .map((e) => idOf("finding", e.key.split(":")[1] ?? "")),
+    );
+    return { session, handoffs, ...(context === undefined ? {} : { context }) };
   }
   async enqueue(req: HandoffReq) {
-    if (this.failing) throw new Error("handoff enqueue failed");
-    if (this.enqueued.some((e) => e.key === req.key)) return;
-    this.enqueued.push(req);
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error("handoff enqueue failed");
+    }
+    if (!this.enqueued.some((e) => e.key === req.key)) this.enqueued.push(req);
   }
 }

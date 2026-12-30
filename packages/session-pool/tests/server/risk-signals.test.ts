@@ -16,6 +16,7 @@ const record = (role: SessionRecord["role"], work: Work): SessionRecord => ({
   role,
   generation: null,
   taskId: "task-1",
+  roleKey: "task-1",
   cwd: "/work",
   work,
   phaseKind: null,

@@ -101,7 +101,7 @@ async function readSourcesThenShaping(
 /** Reads an active Shaping into its session request and context; anything else → `undefined`. */
 export function shapingSessionSource(deps: ShapingSessionSourceDeps): ShapingSessionSource {
   return {
-    async read(shapingId: ShapingId, generation: number) {
+    async read(shapingId: ShapingId) {
       const { stored, found } = await readSourcesThenShaping(deps.shapings, shapingId);
       if (!found.ok || found.value.state.stage !== "active") return undefined;
       const shaping = found.value;
@@ -118,7 +118,6 @@ export function shapingSessionSource(deps: ShapingSessionSourceDeps): ShapingSes
           role: "shaping",
           cwd: project.value.clonePath,
           work: tags.length === 0 ? { kind: "shaping" } : { kind: "shaping", sourceTags: tags },
-          generation,
           taskId: `shaping:${shapingId}`,
           brief: workBrief({
             kind: "shaping",

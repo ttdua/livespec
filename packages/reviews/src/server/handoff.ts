@@ -1,7 +1,26 @@
-import type { ChangeFact } from "../domain/change-fact.ts";
+import type { ChangeId } from "@livespec/contracts";
+import type { NewEffect } from "@livespec/store";
 import type { Finding, FindingLocation } from "../domain/finding.ts";
+import { handoffKey } from "../domain/handoff-key.ts";
 import type { ReviewsServiceDeps } from "./deps.ts";
-import { errorNameOf } from "./run-command.ts";
+
+export const HANDOFF_EFFECT = "reviews.handoff";
+
+/** The change a disposition moved the finding to; `undefined` for every other disposition. */
+export function targetChangeId(finding: Finding): ChangeId | undefined {
+  const d = finding.disposition;
+  return d?.kind === "moved-to-change" || d?.kind === "new-change" ? d.changeId : undefined;
+}
+
+/** The outbox effects that hand the moved ones of `findings` over; stored with their disposition. */
+export const handoffEffects = (findings: readonly Finding[]): NewEffect[] =>
+  findings
+    .filter((f) => targetChangeId(f) !== undefined)
+    .map((f) => ({
+      kind: HANDOFF_EFFECT,
+      idempotencyKey: handoffKey(f.id),
+      payload: { findingId: f.id },
+    }));
 
 const locationText = (loc: FindingLocation): string =>
   loc.kind === "file"
@@ -26,30 +45,36 @@ function handoffText(finding: Finding): string {
   ].join("\n");
 }
 
+/** Whether the `Incoming findings` section of a context Input has the finding's own line. */
+function listsFinding(context: string, finding: Finding): boolean {
+  const start = context.indexOf("## Incoming findings");
+  const line = `(from change ${finding.changeId}, ${finding.id}):`;
+  return start !== -1 && context.includes(line, start);
+}
+
 /**
- * Enqueues the handoff Input of a recorded disposition when the target's context Input is
- * already enqueued (D8). A failure is logged and never undoes the disposition.
+ * Enqueues the handoff Input of each of `findings`, moved to `changeId`, that the change's main
+ * session holds neither in its context Input nor as a handoff (D10). Does nothing for a change
+ * that is not started or whose main session has no context Input yet: the briefing calls this
+ * after it stored one. A failing port rejects, and a later call completes the rest.
  */
-export async function handOff(
+export async function handOverFindings(
   deps: ReviewsServiceDeps,
-  finding: Finding,
-  target: ChangeFact | undefined,
+  changeId: ChangeId,
+  findings: readonly Finding[],
 ): Promise<void> {
-  if (target?.mainSession === undefined) return;
-  try {
-    if (!(await deps.handoff.contextDelivered(target.id))) return;
+  if (findings.length === 0) return;
+  const target = await deps.changes.get(changeId);
+  if (target?.stage !== "started") return;
+  const held = await deps.handoff.held(changeId);
+  if (held?.context === undefined) return;
+  for (const finding of findings) {
+    if (held.handoffs.has(finding.id) || listsFinding(held.context, finding)) continue;
     await deps.handoff.enqueue({
       projectId: target.projectId,
-      sessionId: target.mainSession,
-      key: `finding:${finding.id}:handoff`,
+      sessionId: held.session,
+      key: handoffKey(finding.id),
       text: handoffText(finding),
-    });
-  } catch (error) {
-    deps.logger.warn("reviews finding handoff not enqueued", {
-      findingId: finding.id,
-      changeId: target.id,
-      code: "handoff-failed",
-      errorName: errorNameOf(error),
     });
   }
 }

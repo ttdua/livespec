@@ -244,15 +244,27 @@ describe("closeFindings", () => {
     expect(h.decisions.withdrawn).toHaveLength(1);
   });
 
+  const moveToC9 = (findingId: FindingId | undefined) =>
+    h.service.closeFindings(CHANGE, [
+      { findingId, kind: "moved-to-change", changeId: C9, reason: "c9 owns it" },
+    ]);
+
+  /** `c9` started, its main session `s-9` holding `context`. */
+  function runningTarget(context = "# Change context") {
+    h.changes.set(changeFact({ id: C9 }));
+    h.handoff.setSession(C9, S9);
+    h.handoff.setContext(C9, context);
+  }
+
   test("Linked to a running change", async () => {
-    h.changes.set(changeFact({ id: C9, mainSession: S9 }));
-    h.handoff.setContextDelivered(C9, true);
+    runningTarget();
     const { ids } = await findings(findingItem());
-    must(
-      await h.service.closeFindings(CHANGE, [
-        { findingId: ids[0], kind: "moved-to-change", changeId: C9, reason: "c9 owns it" },
-      ]),
-    );
+    must(await moveToC9(ids[0]));
+    expect(await h.effects()).toMatchObject([
+      { kind: "reviews.handoff", idempotency_key: `finding:${ids[0]}:handoff`, state: "pending" },
+    ]);
+    expect(h.handoff.enqueued).toEqual([]);
+    await h.dispatcher.runDue();
     expect(h.handoff.enqueued).toEqual([
       {
         projectId: PROJECT,
@@ -261,35 +273,84 @@ describe("closeFindings", () => {
         text: expect.stringContaining("Missing guard"),
       },
     ]);
-    expect((await h.repo().incoming(C9)).map((f) => f.id)).toEqual(ids);
+    expect((await h.service.incomingFindings(C9)).map((f) => String(f.findingId))).toEqual(
+      ids.map(String),
+    );
   });
 
-  test("no handoff while the context Input is not yet enqueued", async () => {
-    h.changes.set(changeFact({ id: C9, mainSession: S9 }));
+  test("a finding closed in another way stores no handoff effect", async () => {
     const { ids } = await findings(findingItem());
     must(
       await h.service.closeFindings(CHANGE, [
-        { findingId: ids[0], kind: "moved-to-change", changeId: C9, reason: "later" },
+        { findingId: ids[0], kind: "rejected", reason: "dup" },
       ]),
     );
-    expect(h.handoff.enqueued).toEqual([]);
+    expect(await h.effects()).toEqual([]);
   });
 
   test("Failed handoff keeps the disposition", async () => {
-    h.changes.set(changeFact({ id: C9, mainSession: S9 }));
-    h.handoff.setContextDelivered(C9, true);
-    h.handoff.setFailing(true);
+    runningTarget();
+    h.handoff.failNext();
     const { ids } = await findings(findingItem());
-    const answer = must(
-      await h.service.closeFindings(CHANGE, [
-        { findingId: ids[0], kind: "moved-to-change", changeId: C9, reason: "c9 owns it" },
-      ]),
-    );
-    expect(answer.accepted).toHaveLength(1);
+    expect(must(await moveToC9(ids[0])).accepted).toHaveLength(1);
+    await h.dispatcher.runDue();
     expect((await stored(ids[0])).disposition?.kind).toBe("moved-to-change");
-    const warning = h.logger.logs.find((l) => l.level === "warn");
-    expect(warning?.fields).toMatchObject({ findingId: ids[0] });
+    expect(h.handoff.enqueued).toEqual([]);
+    h.clock.advance(60_000);
+    await h.dispatcher.runDue();
+    expect(h.handoff.enqueued).toHaveLength(1);
+    expect((await h.effects()).map((e) => e.state)).toEqual(["done"]);
   });
+
+  test("Another text names the finding", async () => {
+    const { ids } = await findings(findingItem());
+    runningTarget(`## Notes\n\n- see ${ids[0]} of change ${CHANGE}`);
+    must(await moveToC9(ids[0]));
+    await h.dispatcher.runDue();
+    expect(h.handoff.enqueued).toHaveLength(1);
+  });
+
+  test("a context with the finding's line gets no handoff", async () => {
+    const { ids } = await findings(findingItem());
+    runningTarget(`## Incoming findings\n\n- t (from change ${CHANGE}, ${ids[0]}): r`);
+    must(await moveToC9(ids[0]));
+    await h.dispatcher.runDue();
+    expect(h.handoff.enqueued).toEqual([]);
+    expect((await h.effects()).map((e) => e.state)).toEqual(["done"]);
+  });
+
+  const started = () => h.changes.set(changeFact({ id: C9 }));
+  const nothing = () => {};
+  const merged = () =>
+    h.changes.set(changeFact({ id: C9, stage: "closed", closeOutcome: "merged" }));
+
+  const doneWithoutInput = [
+    ["not started", () => h.changes.set(changeFact({ id: C9, stage: "not-started" })), nothing],
+    ["without a main session", started, nothing],
+    [
+      "without a context yet",
+      () => {
+        started();
+        h.handoff.setSession(C9, S9);
+      },
+      nothing,
+    ],
+    ["merged before the effect runs", () => runningTarget(), merged],
+    ["gone before the effect runs", () => runningTarget(), () => h.changes.remove(C9)],
+  ] as const;
+
+  test.each(doneWithoutInput)(
+    "Closed or removed target: the effect for a target %s is done without an Input",
+    async (_name, before, after) => {
+      before();
+      const { ids } = await findings(findingItem());
+      expect(must(await moveToC9(ids[0])).accepted).toHaveLength(1);
+      after();
+      await h.dispatcher.runDue();
+      expect(h.handoff.enqueued).toEqual([]);
+      expect((await h.effects()).map((e) => e.state)).toEqual(["done"]);
+    },
+  );
 
   test("a batch is one transaction with one version", async () => {
     const { ids } = await findings(findingItem(), findingItem());

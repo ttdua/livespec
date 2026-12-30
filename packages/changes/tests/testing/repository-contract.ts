@@ -28,8 +28,7 @@ export const STARTED: Change["state"] = {
   pin: { packId: "superpowers", versionId: "v1", number: 3 },
   phase: { phaseId: "build", kind: "build", iteration: 2 },
   paused: true,
-  mainSession: idOf("session", "s1"),
-  sessionGeneration: 2,
+  mainSessionOpened: true,
   startedAt: new Date(5000),
   changeIterations: 1,
   leftPlan: true,
@@ -68,6 +67,20 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       await repo.insert(full);
       expect(await repo.get(id("b"))).toEqual(full);
       expect(await repo.get(id("zzz"))).toBeUndefined();
+    });
+
+    test("started() lists started changes only", async () => {
+      await repo.insert(changeOf("new", "not-started"));
+      await repo.insert(changeOf("b", "beta", { state: STARTED, createdAt: new Date(2000) }));
+      await repo.insert(
+        changeOf("a", "alpha", { state: STARTED, projectId: idOf("project", "p2") }),
+      );
+      await repo.insert(
+        changeOf("c", "gamma", {
+          state: { stage: "closed", outcome: { kind: "abandoned" }, closedAt: new Date(20) },
+        }),
+      );
+      expect((await repo.started()).map((c) => c.id)).toEqual([id("a"), id("b")]);
     });
 
     test("closed state round-trips", async () => {

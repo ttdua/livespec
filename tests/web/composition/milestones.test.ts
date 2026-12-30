@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  idOf,
-  type ChangeId,
-  type DomainEvent,
-  type ProjectId,
-  type SessionId,
-} from "@livespec/contracts";
+import { idOf, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
-import { fakeItemSource } from "@livespec/references/testing";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { file, skillMd } from "@livespec/skills/testing";
 import {
   ChangesToken,
@@ -21,7 +15,6 @@ import {
   SessionPoolToken,
   StoreToken,
   UserAnswersToken,
-  type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { inputSinkOf } from "../../../apps/web/src/lib/server/composition/changes-adapters.ts";
 import { requestInputsOf } from "../../../apps/web/src/lib/server/composition/requests-adapters.ts";
@@ -36,26 +29,7 @@ import {
   wireSessions,
   type SessionWorld,
 } from "../support/sessions.ts";
-
-/** Indexes `requirement/<changeId>` at version 1 when a change is created (gate evidence). */
-const requirementSource = fakeItemSource<AppDatabase>("requirements", {
-  "change.created": (e: DomainEvent) => [
-    {
-      op: "upsert",
-      item: {
-        kind: "requirement",
-        id: e.type === "change.created" ? e.payload.changeId : "none",
-        version: 1,
-        title: "Per-IP cap",
-        path: "",
-        text: "",
-        state: "open",
-        open: true,
-        updatedAt: new Date(0),
-      },
-    },
-  ],
-});
+import { requirementSource } from "./support/requirement-source.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 
@@ -579,3 +553,85 @@ async function useLoopPack(app: Scope, projectId: ProjectId): Promise<void> {
     .changeSettings(projectId, project.value.settings.version, { workflowPack: "loop" });
   if (!switched.ok) throw new Error(switched.error.code);
 }
+
+describe("inputSinkOf", () => {
+  const sinkOf = (app: Scope) =>
+    inputSinkOf(app.resolve(InputQueueToken), () => app.resolve(SessionPoolToken));
+
+  /** A main session stored as the successor, as a replacement cut before its takeover leaves it. */
+  async function storeSuccessor(app: Scope, from: SessionId): Promise<SessionId> {
+    const repo = sqliteSessionRepository(app.resolve(StoreToken));
+    const record = await repo.find(from);
+    if (record === undefined) throw new Error("no stored session");
+    const id = idOf("session", "successor");
+    await repo.insert({ ...record, id, generation: 2, createdAt: new Date() });
+    return id;
+  }
+
+  test("given answers for the plain and the suffixed key", async () => {
+    const { app, port, projectId, changeId, session } = await setup();
+    const sink = sinkOf(app);
+    const enqueue = async (sessionId: SessionId, key: string) => {
+      const sent = await sink.enqueue({ projectId, sessionId, key, text: key, class: "signal" });
+      expect(sent.ok).toBe(true);
+    };
+    const given = (key: string) => sink.given({ changeId, key });
+    await enqueue(session, "read:plain");
+    await enqueue(session, `read:suffixed:${session}`);
+    await until(
+      async () => {
+        port.finishTurn(session);
+        const unread = await app
+          .resolve(InputQueueToken)
+          .list({ sessionId: session }, { states: ["queued", "delivered"] });
+        return unread.length === 0;
+      },
+      "inputs read",
+      2000,
+    );
+    releaseAgent = port.holdDeliveries();
+    await enqueue(session, "unread:plain");
+    await enqueue(session, `unread:suffixed:${session}`);
+    const keys = ["read:plain", "read:suffixed", "unread:plain", "unread:suffixed", "nobody"];
+    expect(await Promise.all(keys.map(given))).toEqual(["held", "held", "held", "held", "none"]);
+    const successor = await storeSuccessor(app, session);
+    expect(await Promise.all(keys.map(given))).toEqual([
+      "earlier",
+      "earlier",
+      "held",
+      "held",
+      "none",
+    ]);
+    await enqueue(successor, `read:plain:${successor}`);
+    expect(await given("read:plain")).toBe("held");
+  });
+
+  test("an enqueue with a trigger does not wait for the delivery", async () => {
+    const { app, port, projectId, session } = await setup();
+    releaseAgent = port.holdDeliveries();
+    const asked = Promise.withResolvers<void>();
+    const deliver = port.deliver.bind(port);
+    port.deliver = (s, input) => {
+      asked.resolve();
+      return deliver(s, input);
+    };
+    // A delivery that hangs holds the session's chain.
+    const hung = await sinkOf(app).enqueue({
+      projectId,
+      sessionId: session,
+      key: "go",
+      text: "go",
+    });
+    expect(hung.ok).toBe(true);
+    await asked.promise;
+    const key = "change:c:phase:plan:1";
+    const sent = await sinkOf(app).enqueue({
+      projectId,
+      sessionId: session,
+      key,
+      text: "entry",
+      trigger: { kind: "phase", id: key },
+    });
+    expect(sent.ok).toBe(true);
+  });
+});

@@ -254,8 +254,13 @@ describe("secrets in activity", () => {
     Object.assign(bed.repo, {
       insert: async (...a: Parameters<typeof insert>) => {
         const stored = await insert(...a);
+        const list = bed.repo.listBySubject.bind(bed.repo);
+        let reads = 0;
         Object.assign(bed.repo, {
-          listBySubject: () => {
+          listBySubject: (...q: Parameters<typeof list>) => {
+            reads += 1;
+            // The first read is the one `open` makes for the role of the new session.
+            if (reads === 1) return list(...q);
             reading.resolve();
             return read.promise;
           },

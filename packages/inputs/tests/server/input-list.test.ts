@@ -68,6 +68,26 @@ describe("list", () => {
     expect(s.tracer.spans.at(-1)?.attributes["project.id"]).toBe(P1);
   });
 
+  test("Several sessions in one query, position order", async () => {
+    const s = await setup();
+    const a = await enqueue(s, 1);
+    const b = await enqueue(s, 2, { sessionId: "s-2" });
+    await enqueue(s, 3, { sessionId: "s-3" });
+    const c = await enqueue(s, 4);
+    s.queries.reset();
+    const listed = await s.queue.list({ sessionIds: [idOf("session", "s-2"), S1] });
+    expect(listed.map((i) => i.id)).toEqual([a.id, b.id, c.id]);
+    expect(s.queries.count).toBe(1);
+  });
+
+  test("No sessions lists nothing", async () => {
+    const s = await setup();
+    await enqueue(s, 1);
+    s.queries.reset();
+    expect(await s.queue.list({ sessionIds: [] })).toEqual([]);
+    expect(s.queries.count).toBe(0);
+  });
+
   test("Empty state filter", async () => {
     const s = await setup();
     await enqueue(s, 1);

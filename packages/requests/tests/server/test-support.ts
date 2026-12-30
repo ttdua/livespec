@@ -21,6 +21,7 @@ import { decideAnswer } from "../../src/domain/answer.ts";
 import { decideWithdraw } from "../../src/domain/rounds.ts";
 import type { Request } from "../../src/domain/request.ts";
 import {
+  FakeAskerSessions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
@@ -115,6 +116,7 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     inputs: new RecordingRequestInputs(),
+    askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),
     drafts: new RecordingAnswerDrafts(),
     reviewedShapings: new FakeReviewedShapings(store.db, clock),

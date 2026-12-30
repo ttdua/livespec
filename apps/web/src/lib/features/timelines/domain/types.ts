@@ -224,6 +224,8 @@ export type SessionFacts = Readonly<{
   role: SessionRole;
   state: PoolSessionState;
   held: boolean;
+  /** Whether the session holds its role now. */
+  current: boolean;
   /** Kept by the session that replaces this one after a restart. Internal: never shown. */
   taskId: string;
   createdAt: Date;

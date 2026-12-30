@@ -24,6 +24,8 @@ import {
   type ReviewsUnitReviews,
 } from "./adapters.ts";
 import {
+  findingsForContext,
+  handOverIncoming,
   incomingFindings,
   listDeferredFindings,
   listFindings,
@@ -76,6 +78,10 @@ export type ReviewsService = {
   listFindings(changeId: ChangeId): Promise<readonly RoundView[]>;
   listDeferredFindings(projectId: ProjectId): Promise<readonly DeferredRow[]>;
   incomingFindings(changeId: ChangeId): Promise<readonly IncomingFinding[]>;
+  /** Those a new context Input of the change lists: without the ones handed off to its session. */
+  findingsForContext(changeId: ChangeId): Promise<readonly IncomingFinding[]>;
+  /** Enqueues the handoff of each incoming finding the main session, given its context, lacks. */
+  handOverIncoming(changeId: ChangeId): Promise<void>;
   readonly exitCheck: ReviewsExitCheck;
   readonly reviewFindings: ReviewsFindingsReport;
   readonly unitReviews: ReviewsUnitReviews;
@@ -95,6 +101,8 @@ export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
     listFindings: (changeId) => listFindings(deps, changeId),
     listDeferredFindings: (projectId) => listDeferredFindings(deps, projectId),
     incomingFindings: (changeId) => incomingFindings(deps, changeId),
+    findingsForContext: (changeId) => findingsForContext(deps, changeId),
+    handOverIncoming: (changeId) => handOverIncoming(deps, changeId),
     exitCheck: exitCheck(deps),
     reviewFindings: reviewFindings(deps),
     unitReviews: unitReviews(deps),

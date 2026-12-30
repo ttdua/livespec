@@ -1,16 +1,26 @@
 import type { SessionId } from "@livespec/contracts";
 import type { PoolCore } from "./context.ts";
 import { deliverNow, scheduleDelivery } from "./delivery.ts";
-import type { ServeOutcome } from "./scheduler.ts";
+import { gatherUnread } from "./gather.ts";
 import { endWait, wakingInputs } from "./queued.ts";
+import { hasLostRole } from "./role-holders.ts";
+import type { ServeOutcome } from "./scheduler.ts";
 
-/** Serves one waiting wake: needs a slot (`user-wake` for an instruction or an answer), then delivers. */
+/**
+ * Serves one waiting wake: needs a slot (`user-wake` for an instruction or an answer), then delivers.
+ * The Inputs of a session that lost its role go to the holder instead.
+ */
 export function serveWake(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
   return core.serial.run(s, async () => {
     const { deps } = core;
     if (core.flags.disposed) return "dropped";
     const rec = await deps.repo.find(s);
-    if (rec?.state !== "idle" || rec.model === null) return "dropped";
+    if (rec === undefined) return "dropped";
+    if (await hasLostRole(deps.repo, rec)) {
+      void gatherUnread(core, s);
+      return "dropped";
+    }
+    if (rec.state !== "idle" || rec.model === null) return "dropped";
     const waking = await wakingInputs(core, rec);
     if (waking.length === 0) return "dropped";
     await endWait(core, rec);

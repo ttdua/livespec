@@ -8,6 +8,7 @@ import {
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   scoutRequest,
   settled,
   stateOf,
@@ -192,10 +193,8 @@ describe("interrupt and stop", () => {
     bed = await createBed({ tier: "deep" });
     const brief = { kind: "change-main", name: "Billing" } as const;
     const old = await openIdle(bed, mainRequest({ brief }));
-    const next = await bed.pool.replace(old, 2);
-    expect(next.ok).toBe(true);
-    if (!next.ok) return;
-    expect((await bed.repo.find(next.value))?.brief).toEqual(brief);
+    const next = await replaceOk(bed, old);
+    expect((await bed.repo.find(next))?.brief).toEqual(brief);
     await until(() => bed.decider.requests.length === 2);
     expect(bed.decider.requests[1]).toMatchObject({ brief });
   });
@@ -206,16 +205,87 @@ describe("interrupt and stop", () => {
     await running(old);
     const token = tokenOf(bed, old);
     const queued = await enqueueOk(bed, old, "notice", "unread");
-    const next = await bed.pool.replace(old, 2);
-    expect(next.ok).toBe(true);
-    if (!next.ok) return;
+    const next = await replaceOk(bed, old);
     await until(async () => (await stateOf(bed, old)) === "closed");
     expect(bed.tokens.resolve(token)).toBeUndefined();
     const moved = await bed.queue.get(queued.id);
-    expect(moved.ok && moved.value.sessionId).toBe(next.value);
-    const inbox = await bed.queue.list({ sessionId: next.value });
-    expect(inbox.map((i) => i.idempotencyKey)).toContain(`session:${next.value}:handoff`);
-    // The handoff instruction wakes the replacement and reaches its agent.
-    await until(() => bed.port.delivered(next.value).some((d) => d.text.includes(old)));
+    expect(moved.ok && moved.value.sessionId).toBe(next);
+    const inbox = await bed.queue.list({ sessionId: next });
+    expect(inbox.map((i) => i.idempotencyKey)).toContain(`session:${next}:handoff`);
+    expect(inbox.find((i) => i.idempotencyKey.endsWith(":handoff"))?.class).toBe("signal");
+    // The handoff wakes the replacement and reaches its agent.
+    await until(() => bed.port.delivered(next).some((d) => d.text.includes(old)));
+  });
+});
+
+describe("stop bound", () => {
+  const STOP_BOUND_MS = 10_000;
+
+  /** A session with a running turn whose agent does not answer the next delivery. */
+  async function hung(request = scoutRequest()) {
+    bed = await createBed({ tier: "deep", totalSessions: 1 });
+    const id = await openIdle(bed, request);
+    await running(id);
+    const release = bed.port.holdDeliveries();
+    const log: string[] = [];
+    const deliver = bed.port.deliver.bind(bed.port);
+    bed.port.deliver = async (s, input) => {
+      log.push("delivery asked");
+      const sent = await deliver(s, input);
+      log.push("delivery ended");
+      return sent;
+    };
+    const close = bed.port.close.bind(bed.port);
+    bed.port.close = (s) => {
+      log.push("close");
+      return close(s);
+    };
+    const sending = enqueueOk(bed, id, "instruction", "more");
+    await until(() => log.length === 1);
+    return { id, release, log, sending };
+  }
+
+  /** Asks to stop `id` and resolves once the stop waits for the session's chain. */
+  async function askStop(id: SessionId) {
+    const before = bed.timers.pending();
+    const stopped = bed.pool.close(id);
+    await until(() => bed.timers.pending() > before);
+    return { stopped, before };
+  }
+
+  test("Stop of a hung agent", async () => {
+    const { id, sending } = await hung();
+    const { stopped, before } = await askStop(id);
+    bed.timers.tick(STOP_BOUND_MS);
+    expect((await stopped).ok).toBe(true);
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(endedReasons(bed, id)).toEqual(["closed"]);
+    expect(await bed.port.state(id)).toEqual({ ok: true, value: "closed" });
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+    expect(bed.timers.pending()).toBeLessThanOrEqual(before);
+    await sending;
+  });
+
+  test("Slow agent is not killed", async () => {
+    const { id, release, log, sending } = await hung();
+    const { stopped } = await askStop(id);
+    bed.timers.tick(STOP_BOUND_MS - 1000);
+    release();
+    await stopped;
+    await sending;
+    bed.timers.tick(STOP_BOUND_MS);
+    expect(log).toEqual(["delivery asked", "delivery ended", "close"]);
+    expect(await stateOf(bed, id)).toBe("closed");
+  });
+
+  test("Interrupt of a hung agent", async () => {
+    const { id, release, log, sending } = await hung(mainRequest());
+    expect((await bed.pool.interrupt(id)).ok).toBe(true);
+    bed.timers.tick(STOP_BOUND_MS);
+    await settled();
+    expect(log).toEqual(["delivery asked"]);
+    expect(endedReasons(bed, id)).toEqual([]);
+    release();
+    await sending;
   });
 });

@@ -7,6 +7,7 @@ import {
   type ChangeId,
   type DocId,
   type GitPort,
+  type SessionId,
 } from "@livespec/contracts";
 import type { DocItem, DurableDocs, ItemByKind } from "@livespec/durable-docs";
 import type {
@@ -20,6 +21,7 @@ import type {
 import type { RepoWorkspace } from "@livespec/repo-git";
 import type { Receipt, UnitsService, UnitView, VerifyResult } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 
 export type LoopUnitsDeps = {
   readonly refs: ChangeRefs;
@@ -29,7 +31,11 @@ export type LoopUnitsDeps = {
   readonly git: Pick<GitPort, "status">;
 };
 
-function loopChangeOf(change: Change, steps: readonly TimelineStep[]): LoopChange {
+function loopChangeOf(
+  change: Change,
+  steps: readonly TimelineStep[],
+  mainSession: SessionId | undefined,
+): LoopChange {
   const { id, projectId, name, state } = change;
   const base = { id, projectId, name, stage: state.stage, paused: false };
   if (state.stage !== "started") return base;
@@ -40,16 +46,24 @@ function loopChangeOf(change: Change, steps: readonly TimelineStep[]): LoopChang
     paused: state.paused,
     phase: { id: phaseId, kind, iteration },
     ...(interrupt ? { lastInterruptAt: interrupt.at } : {}),
-    ...(state.mainSession ? { mainSession: state.mainSession } : {}),
+    ...(mainSession === undefined ? {} : { mainSession }),
   };
 }
 
-/** Changes from their repository; the last interrupt from the change's timeline. */
-export function loopChangesOf(changes: Pick<ChangeRepository, "get" | "timeline">): LoopChanges {
+/**
+ * Changes from their repository; the last interrupt from the change's timeline, the main session
+ * from whoever holds that role now.
+ */
+export function loopChangesOf(
+  changes: Pick<ChangeRepository, "get" | "timeline">,
+  mains: MainSessionReader,
+): LoopChanges {
   return {
     get: async (id) => {
       const change = await changes.get(id);
-      return change && loopChangeOf(change, await changes.timeline(id));
+      if (change === undefined) return undefined;
+      const main = change.state.stage === "started" ? await mains.current(id) : undefined;
+      return loopChangeOf(change, await changes.timeline(id), main);
     },
   };
 }

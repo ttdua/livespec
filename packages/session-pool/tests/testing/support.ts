@@ -2,7 +2,7 @@ import { idOf, type SessionId } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import type { TriggerRef } from "../../src/domain/trigger-ref.ts";
 import type { OpenSessionRequest } from "../../src/server/deps.ts";
-import { createBed, PROJECT, type Bed } from "./index.ts";
+import { createBed, PROJECT, type Bed, type BedOptions } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");
 
@@ -22,7 +22,6 @@ export function mainRequest(over: Partial<OpenSessionRequest> = {}): OpenSession
   return scoutRequest({
     role: "main",
     work: { kind: "main", phase: "build", areas: [], ui: false },
-    generation: 1,
     taskId: "change:change-1",
     ...over,
   });
@@ -35,7 +34,6 @@ export function shapingRequest(over: Partial<OpenSessionRequest> = {}): OpenSess
     subject: { kind: "shaping", id: SHAPING },
     role: "shaping",
     work: { kind: "shaping" },
-    generation: 1,
     taskId: "shaping:shaping-1",
     brief: {
       kind: "shaping",
@@ -61,12 +59,16 @@ export const endedReasons = (bed: Bed, id: SessionId): readonly string[] =>
   );
 
 /** A restart: a second pool over the same store with a new agent port, before its recovery. */
-export async function restartBed(first: Bed): Promise<Bed> {
+export async function restartBed(
+  first: Bed,
+  options: Pick<BedOptions, "openWork" | "totalSessions"> = {},
+): Promise<Bed> {
   await first.pool.dispose();
   for (const s of await first.repo.listLive()) await first.port.close(s.id);
   return createBed({
     continueFrom: { ...first.shared, port: new ScriptedAgentSession() },
     originSet: false,
+    ...options,
   });
 }
 
@@ -90,6 +92,17 @@ export async function openOk(bed: Bed, r: OpenSessionRequest): Promise<SessionId
   const opened = await bed.pool.open(r);
   if (!opened.ok) throw new Error(`open failed: ${opened.error.code}`);
   return opened.value;
+}
+
+/** Replaces `s` and answers its successor. */
+export async function replaceOk(
+  bed: Bed,
+  s: SessionId,
+  o?: { readonly inheritWait?: boolean },
+): Promise<SessionId> {
+  const replaced = await bed.pool.replace(s, o);
+  if (!replaced.ok) throw new Error(`replace failed: ${replaced.error.code}`);
+  return replaced.value.session;
 }
 
 /** Opens a session and waits until it is idle on the scripted agent. */

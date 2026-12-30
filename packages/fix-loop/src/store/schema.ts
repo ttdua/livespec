@@ -25,7 +25,7 @@ export interface FixLoopAttemptTable {
   report: string | null;
 }
 
-/** Row of `fixloop_review`. `work` and `state` are JSON text; `round_id` repeats the one in `work`. */
+/** Row of `fixloop_review`. `work` and `state` are JSON text. */
 export interface FixLoopReviewTable {
   session_id: string;
   task_id: string;
@@ -36,7 +36,6 @@ export interface FixLoopReviewTable {
   opened_at: number;
   blocked: string | null;
   work: string;
-  round_id: string | null;
   state_kind: string;
   state: string;
 }

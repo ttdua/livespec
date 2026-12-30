@@ -10,7 +10,7 @@ import { isEscalated } from "../domain/choose-session.ts";
 import type { LoopFinding, LoopUnit } from "../domain/facts.ts";
 import { isBuiltForContract, latestFailure } from "../domain/finish-result.ts";
 import type { ReviewRange } from "../domain/review-range.ts";
-import { findingText, oneLine } from "./data-text.ts";
+import { findingDetail, findingHead, findingText, oneLine } from "./data-text.ts";
 
 type Fact = TaskPacketRequest["facts"][number];
 
@@ -119,30 +119,69 @@ function implementerFacts(i: ImplementerTask, conflicted: boolean): Fact[] {
   return facts;
 }
 
-/** The task packet of one round of a unit. */
-export function implementerTask(i: ImplementerTask): string {
+/** The parts of an implementer's task packet, as they can be cut to bound its length. */
+export type TaskContent = {
+  readonly phase?: PhaseContext;
+  readonly facts: readonly Fact[];
+  readonly requirements?: string | undefined;
+  readonly files?: string | undefined;
+  readonly verify?: string | undefined;
+  readonly failure?: string | undefined;
+  /** `head` names the finding; `detail` is empty once nothing of its text is left. */
+  readonly findings: readonly { readonly head: string; readonly detail: string }[];
+  /** Oldest first. */
+  readonly attempts: readonly { readonly round: number; readonly text: string }[];
+  /** What was cut, stated in the `Left out` fact. */
+  readonly leftOut: readonly string[];
+};
+
+/** The uncut content of one round of a unit. */
+export function taskContent(i: ImplementerTask): TaskContent {
   const { unit, history = [] } = i;
   const failure = i.round >= 2 ? latestFailure(unit) : undefined;
-  const data = [
-    block("requirements", requirementsText(unit)),
-    ...(unit.files.length === 0 ? [] : [block("files", unit.files.join("\n"))]),
-    block("verify-command", unit.verify),
+  return {
+    ...(i.phase ? { phase: i.phase } : {}),
+    facts: implementerFacts(i, failure?.kind === "conflict"),
+    requirements: requirementsText(unit),
+    ...(unit.files.length === 0 ? {} : { files: unit.files.join("\n") }),
+    verify: unit.verify,
     ...(failure === undefined
-      ? []
-      : [
-          block(
-            "latest-failure",
+      ? {}
+      : {
+          failure:
             failure.kind === "output"
               ? failure.text
               : `Conflicting paths:\n${failure.paths.join("\n")}`,
-          ),
-        ]),
-    ...i.findings.map((f) => block("open-finding", findingText(f))),
-    ...history.map((a) => block("earlier-attempt", attemptText(a, outcomeOf(a, unit, history)))),
+        }),
+    findings: i.findings.map((f) => ({ head: findingHead(f), detail: findingDetail(f) })),
+    attempts: history.map((a) => ({
+      round: a.round,
+      text: attemptText(a, outcomeOf(a, unit, history)),
+    })),
+    leftOut: [],
+  };
+}
+
+const optionalBlock = (source: string, content: string | undefined): DataBlock[] =>
+  content === undefined ? [] : [block(source, content)];
+
+/** The task packet holding `content`. */
+export function renderImplementerTask(content: TaskContent): string {
+  const data = [
+    ...optionalBlock("requirements", content.requirements),
+    ...optionalBlock("files", content.files),
+    ...optionalBlock("verify-command", content.verify),
+    ...optionalBlock("latest-failure", content.failure),
+    ...content.findings.map((f) =>
+      block("open-finding", f.detail === "" ? f.head : `${f.head}\n${f.detail}`),
+    ),
+    ...content.attempts.map((a) => block("earlier-attempt", a.text)),
   ];
-  return packet(i.phase, {
+  const leftOut =
+    content.leftOut.length === 0 ? [] : [fact("Left out", content.leftOut.join("; "))];
+  return packet(content.phase, {
     goal: "Build the unit in this worktree until its Verify command passes.",
-    facts: implementerFacts(i, failure?.kind === "conflict"),
+    facts: [...content.facts, ...leftOut],
     doneWhen:
       "Verify passes, every commit carries the commit trailer, the worktree is clean and submit_unit_report was accepted.",
     data,

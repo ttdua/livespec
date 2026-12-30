@@ -9,7 +9,13 @@ import type {
   SurveySubject,
 } from "@livespec/scouts";
 import type { SessionRepository, SessionSubject } from "@livespec/session-pool";
-import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import {
+  createRoleHolders,
+  sqliteSessionRepository,
+  type RoleHolders,
+  type SessionPoolDeps,
+} from "@livespec/session-pool/server";
+import { openWorkOf } from "./open-work.ts";
 import { InputQueueToken, ScoutsToken, SessionPoolToken, StoreToken } from "./tokens.ts";
 
 /** The pool's subject of a survey subject. */
@@ -33,22 +39,17 @@ export function scoutSessionsOf(
   };
 }
 
-/** The dispatcher's role sessions on the subject, latest generation first (see `ParentSessions`). */
-export function parentSessionsOf(repo: () => SessionRepository): ParentSessions {
+/** The holder of the dispatcher's role; none when the pool does not know it or its work has closed. */
+export function parentSessionsOf(
+  holders: () => Pick<RoleHolders, "of">,
+  openWork: SessionPoolDeps["openWork"],
+): ParentSessions {
   return {
-    latestOfRole: async (dispatcher, subject) => {
-      const rows = await repo().listBySubject(poolSubjectOf(subject));
-      const role = rows.find((s) => s.id === dispatcher)?.role;
-      if (role === undefined) return undefined;
-      const latest = rows
-        .filter((s) => s.role === role)
-        .toSorted(
-          (a, b) =>
-            (b.generation ?? 0) - (a.generation ?? 0) ||
-            b.createdAt.getTime() - a.createdAt.getTime() ||
-            (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
-        )[0];
-      return latest === undefined ? undefined : { id: latest.id, state: latest.state };
+    holderOf: async (dispatcher, subject) => {
+      const holder = await holders().of(dispatcher);
+      if (holder === undefined) return undefined;
+      const work = { subject: poolSubjectOf(subject), taskId: holder.taskId };
+      return (await openWork(work)) ? holder.id : undefined;
     },
   };
 }
@@ -75,7 +76,10 @@ export function scoutPortsOf(r: Resolver): {
     sessions: scoutSessionsOf(repo, async (id) => {
       await r.resolve(SessionPoolToken).close(id);
     }),
-    parents: parentSessionsOf(repo),
+    parents: parentSessionsOf(
+      () => createRoleHolders(repo()),
+      (work) => openWorkOf(r.resolve(StoreToken))(work),
+    ),
     inputs: resultInputsOf(r),
   };
 }

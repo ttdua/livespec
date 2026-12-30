@@ -228,14 +228,22 @@ Request changes SHALL take non-empty notes (`invalid-answer` otherwise), optiona
 - **THEN** the result is `invalid-answer`
 
 ### Requirement: Revising a request
-The asking session or the application SHALL be able to revise an open request's content; a revision from another session MUST be refused with `not-the-asker`; the new content MUST pass the same required context, evidence and gate findings checks as opening. A revision of a round that is still open SHALL replace its content and raise the revision; revising an answered or withdrawn request MUST be refused with `request-closed`. Every revision SHALL publish `request.revised` with the request id, round and revision.
+The asking session SHALL be the session that holds, when the call is decided, the role of the session that asked (see `session-pool` "Role holder"); the request keeps the id of the session that asked. The asking session or the application SHALL be able to revise an open request's content; a revision from another session, one that was replaced included, MUST be refused with `not-the-asker`; the new content MUST pass the same required context, evidence and gate findings checks as opening. A revision of a round that is still open SHALL replace its content and raise the revision; revising an answered or withdrawn request MUST be refused with `request-closed`. Every revision SHALL publish `request.revised` with the request id, round and revision.
 
 #### Scenario: Revision of an open round
 - **WHEN** the asker revises the ask of an open question in round 1
 - **THEN** it is still round 1 with revision 2 and the new ask
 
+#### Scenario: Successor revises
+- **WHEN** session `s-1` asked a question, was replaced by `s-2`, and `s-2` revises it
+- **THEN** the request holds the new content with revision 2
+
+#### Scenario: Unrelated session is refused
+- **WHEN** another session of the same change, or the replaced `s-1`, revises the question
+- **THEN** each result is `not-the-asker` and nothing changes
+
 ### Requirement: Discussion does not answer
-The user SHALL be able to send a discussion message on an open request; it SHALL be stored in the request's thread together with the outbox effect of one `instruction` Input for the asker (see "Inputs reach the asker"). The asking session SHALL be able to reply, stored in the thread; a reply from another session MUST be refused with `not-the-asker`. Every stored message SHALL publish `request.message-posted` with the request id and its author (`user` or `agent`) after commit; a refused one MUST publish nothing. Discussion MUST NOT change the request's state, round or revision, and discussing an answered or withdrawn request MUST be refused with `request-closed`.
+The user SHALL be able to send a discussion message on an open request; it SHALL be stored in the request's thread together with the outbox effect of one `instruction` Input for the asker (see "Inputs reach the asker"). The asking session (see "Revising a request") SHALL be able to reply, stored in the thread; a reply from another session MUST be refused with `not-the-asker`. Every stored message SHALL publish `request.message-posted` with the request id and its author (`user` or `agent`) after commit; a refused one MUST publish nothing. Discussion MUST NOT change the request's state, round or revision, and discussing an answered or withdrawn request MUST be refused with `request-closed`.
 
 #### Scenario: Discuss keeps the request open
 - **WHEN** the discussion message "why not use the socket address?" is sent on an open question and the asker replies
@@ -245,8 +253,12 @@ The user SHALL be able to send a discussion message on an open request; it SHALL
 - **WHEN** a discussion message and a reply are sent on an answered question
 - **THEN** each result is `request-closed`, and no `request.message-posted` is published
 
+#### Scenario: Successor replies
+- **WHEN** the asker `s-1` was replaced by `s-2`, and `s-2` and then `s-1` reply
+- **THEN** the thread holds the reply of `s-2`, and the reply of `s-1` is refused with `not-the-asker`
+
 ### Requirement: Inputs reach the asker
-Every Input a command creates SHALL be stored with the command, in the same transaction, as one outbox effect `requests.input`, so that a stop at any moment after the commit still enqueues it. The effect SHALL enqueue the Input for the request's asking session with an idempotency key per request and round or message, and with its effort trigger when it has one, through the `RequestInputs` port; running it again MUST NOT add a second Input. A request without an asking session SHALL send its Inputs to the main session its change has when the effect runs, read through the `MainSessionOf` port; a request about a Shaping without an asking session SHALL send them to the newest session of that Shaping when the effect runs, read through the same port. When the request is gone, there is no session, or the port answers `session-not-found`, the Input SHALL be skipped, a warning logged with ids and a code only, and the effect SHALL be done. Any other failure SHALL fail the effect, so the dispatcher retries it and reports it when the retries run out; its error MUST carry a code only, never the ask, notes or message text. The outcome of the effect MUST NOT change the command's result. A scenario of this capability that observes an Input describes the state after the effects ran.
+Every Input a command creates SHALL be stored with the command, in the same transaction, as one outbox effect `requests.input`, so that a stop at any moment after the commit still enqueues it. The effect SHALL enqueue the Input for the asking session the request has when the effect runs (see "Revising a request") with an idempotency key per request and round or message, and with its effort trigger when it has one, through the `RequestInputs` port; running it again MUST NOT add a second Input. A request without an asking session SHALL send its Inputs to the main session its change has when the effect runs, read through the `MainSessionOf` port; a request about a Shaping without an asking session SHALL send them to the newest session of that Shaping when the effect runs, read through the same port, also when that session has ended. For a request without an asking session, a closed change or Shaping has no session. When the request is gone, there is no session, or the port answers `session-not-found`, the Input SHALL be skipped, a warning logged with ids and a code only, and the effect SHALL be done. Any other failure SHALL fail the effect, so the dispatcher retries it and reports it when the retries run out; its error MUST carry a code only, never the ask, notes or message text. The outcome of the effect MUST NOT change the command's result. A scenario of this capability that observes an Input describes the state after the effects ran.
 
 #### Scenario: Application-raised request reaches the main session
 - **WHEN** a Stuck request raised by the application is answered, the change's main session is `s-9`, and the effects run
@@ -283,6 +295,14 @@ Every Input a command creates SHALL be stored with the command, in the same tran
 #### Scenario: Refused command stores no effect
 - **WHEN** an answer is refused as `stale`
 - **THEN** no effect is stored
+
+#### Scenario: Answer reaches the successor
+- **WHEN** session `s-1` asked a question, was replaced by `s-2`, the user answers and the effects run
+- **THEN** `s-2` received one `answer` Input and `s-1` none
+
+#### Scenario: Asker replaced while the answer is on its way
+- **WHEN** the user answers, the asker `s-1` is replaced by `s-2` before the effect runs, and the effect runs twice
+- **THEN** `s-2` received the `answer` Input once, with its effort trigger
 
 ### Requirement: Withdrawal
 The package SHALL subscribe to `change.abandoned` and `change.merged` and withdraw every open request of that change, recording the reason and publishing `request.withdrawn`. Withdrawal MUST NOT be an answer, and a withdrawn request MUST refuse answers with `request-closed`.

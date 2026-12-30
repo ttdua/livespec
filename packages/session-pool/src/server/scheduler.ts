@@ -12,6 +12,7 @@ export type ScheduleServers = {
 
 export type Scheduler = {
   requestWake(s: SessionId, warmUntil: Date | null): void;
+  /** A session that already waits for its launch keeps its place. */
   requestLaunch(s: SessionId): void;
   cancel(s: SessionId): void;
   /** Serves what can be served, wakes first; calls arriving meanwhile coalesce into one more pass. */
@@ -132,7 +133,9 @@ export function createScheduler(
       });
     },
     requestLaunch(s) {
-      waiting.set(`launch:${s}`, { kind: "launch", sessionId: s, requestedAt: clock.now() });
+      const known = waiting.get(`launch:${s}`);
+      const requestedAt = known?.requestedAt ?? clock.now();
+      waiting.set(`launch:${s}`, { kind: "launch", sessionId: s, requestedAt });
     },
     cancel(s) {
       waiting.delete(`wake:${s}`);

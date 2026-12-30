@@ -51,6 +51,25 @@ Status: **approved design reference** (2026-12-06); superseded rules are kept fo
 - The session dialog, opened from the change dialog, shows a session's live
   progress (messages, tool calls, subagent dispatches).
 
+### Roles and sessions
+
+- Work is addressed to a **role**, not to a session: the main session of a
+  change, the Shaping session of a Shaping, or for a subagent its task or the
+  role of the session it was opened to follow (a replacement implementer of the
+  same dispatch). The **holder** of a role is its session stored last, in
+  whatever state. Answers, findings, scout results and unread Inputs follow the
+  holder.
+- **At app start** sessions are resumed first; a main or Shaping session that
+  was still starting fails. The application then continues each started change
+  and active Shaping: an ended holder gets one successor at once, which takes
+  over the unread Inputs. For a Shaping this is past its failure cap, delay and
+  budget; those limits decide about the session after that one. A main
+  successor is briefed again and inherits a wait after an interrupt.
+- **Agent start limit, 120 seconds:** an agent that has not answered the
+  creation or resume of its session is ended and the session fails.
+- **Stop limit, 10 seconds:** when an agent does not let a stop go on, its
+  process is ended and the session is closed. An interrupt alone ends no agent.
+
 ### Isolation note (to settle in worker-pool)
 
 The main agent has bash. Workers get no forge token, but the machine may still

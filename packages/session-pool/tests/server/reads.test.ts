@@ -71,6 +71,7 @@ describe("reads", () => {
       endReason: null,
       activityVersion: 0,
       held: false,
+      current: true,
     });
     expect(await bed.pool.session(idOf("session", "unknown"))).toBeUndefined();
     expect(await bed.pool.listSessions({ changeId: CHANGE })).toStrictEqual([view!]);

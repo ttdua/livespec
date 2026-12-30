@@ -15,7 +15,7 @@ export const BED = {
   ],
 };
 
-type Read = { id: ShapingId; generation: number };
+type Read = { id: ShapingId };
 
 type Answer = NonNullable<Awaited<ReturnType<ShapingSessionsDeps["source"]["read"]>>>;
 
@@ -47,8 +47,8 @@ export function setup(bed: Bed, over: Partial<ShapingSessionsDeps> = {}, gate?: 
     clock: bed.clock,
     timers,
     source: {
-      async read(id, generation) {
-        reads.push({ id, generation });
+      async read(id) {
+        reads.push({ id });
         if (gate !== undefined) await gate;
         if (answers.none) return undefined;
         const { covers, sources } = answers;
@@ -56,7 +56,6 @@ export function setup(bed: Bed, over: Partial<ShapingSessionsDeps> = {}, gate?: 
           request: shapingRequest({
             subject: { kind: "shaping", id },
             taskId: `shaping:${id}`,
-            generation,
           }),
           context: "ctx",
           covers,

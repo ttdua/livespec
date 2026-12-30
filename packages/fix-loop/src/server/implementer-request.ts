@@ -22,7 +22,7 @@ export type ImplementerRequest = {
   readonly findings: readonly LoopFinding[];
 };
 
-type Used = { readonly round: number; readonly sessions: readonly LoopSession[] };
+type Used = Pick<Attempt, "round" | "openedAt"> & { readonly sessions: readonly LoopSession[] };
 
 /** The sessions of the current budget's earlier attempts, oldest first. */
 async function usedSessions(deps: FixLoopServiceDeps, r: ImplementerRequest): Promise<Used[]> {
@@ -30,6 +30,7 @@ async function usedSessions(deps: FixLoopServiceDeps, r: ImplementerRequest): Pr
   return Promise.all(
     current.map(async (a) => ({
       round: a.round,
+      openedAt: a.openedAt,
       sessions: await deps.sessions.ofTask(r.build.changeId, a.taskId),
     })),
   );
@@ -46,6 +47,13 @@ const previousTier = (used: readonly Used[]): ModelTier | undefined =>
     .filter((u) => !isEscalated(u.round))
     .flatMap((u) => u.sessions)
     .findLast((s) => s.tier !== undefined)?.tier;
+
+/** The latest session the current dispatch used; one of an earlier dispatch is not followed. */
+const followedSession = (used: readonly Used[], build: Build): LoopSession | undefined =>
+  used
+    .filter((u) => u.openedAt >= build.dispatchedAt)
+    .flatMap((u) => u.sessions)
+    .at(-1);
 
 function failureText(r: ImplementerRequest): string | undefined {
   if (r.round < 2) return undefined;
@@ -77,6 +85,7 @@ export async function implementerRequest(
   const roundFour = r.choice.roundFour ? firstRoundOf("fresh-implementer", r.round) : undefined;
   const fixRound = roundFour ?? r.round;
   const tier = isEscalated(fixRound) ? previousTier(used) : undefined;
+  const follows = followedSession(used, r.build)?.id;
   const pack = await deps.pack.pin(r.build.changeId);
   return {
     id: r.sessionId,
@@ -85,6 +94,7 @@ export async function implementerRequest(
     changeId: r.build.changeId,
     role: "implementer",
     cwd: r.cwd,
+    ...(follows ? { follows } : {}),
     work: {
       kind: "implementer",
       difficulty: r.unit.difficulty,

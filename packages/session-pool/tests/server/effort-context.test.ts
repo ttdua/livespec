@@ -13,7 +13,11 @@ import {
 } from "../testing/support.ts";
 import { PROJECT } from "../testing/index.ts";
 import type { StoredTrigger } from "../../src/store/index.ts";
-import { effortContextOf, WORK_CONTEXT_TIMEOUT_MS } from "../../src/server/effort-context.ts";
+import {
+  effortContextOf,
+  isContextInputKey,
+  WORK_CONTEXT_TIMEOUT_MS,
+} from "../../src/server/effort-context.ts";
 import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import { shapingContextKey, shapingSourceKey } from "../../src/server/shaping-sessions.ts";
 
@@ -79,6 +83,15 @@ const attempts = (n: number): TimelineEvents => ({
     outcome: "red" as const,
   })),
   truncated: false,
+});
+
+describe("isContextInputKey", () => {
+  test("A suffixed context is a context Input", async () => {
+    bed = await createBed();
+    expect(isContextInputKey("change:c-1:context:s-2")).toBe(true);
+    expect(isContextInputKey("change:c-1:context")).toBe(true);
+    expect(isContextInputKey("change:c-1:context:s-2:x")).toBe(false);
+  });
 });
 
 describe("effortContextOf", () => {

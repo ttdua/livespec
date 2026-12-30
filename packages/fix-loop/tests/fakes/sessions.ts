@@ -122,10 +122,13 @@ export class FakeLoopSessions implements LoopSessions {
     this.#turnEnds.emit(id);
   }
 
-  /** Moves the Inputs no ended turn has read to a successor, as the pool's recovery does. */
+  /** Moves the Inputs no ended turn has read to a successor, but not its own task to another one. */
   transfer(from: SessionId, to: SessionId): void {
     const source = this.#of(from);
-    const moved = [...source.taken, ...source.waiting];
+    const otherTask = source.taskId !== this.#of(to).taskId;
+    const moved = [...source.taken, ...source.waiting].filter(
+      (i) => !otherTask || !`${i.key}:`.includes(`:${source.taskId}:`),
+    );
     source.inputs = source.inputs.filter((i) => !moved.includes(i));
     source.taken = [];
     source.waiting = [];
@@ -162,7 +165,9 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#chained("open", () => {
       const refused = this.faults.refusal("open");
       if (refused) return refused;
-      if (!this.#entries.has(r.id)) this.#add(r);
+      if (this.#entries.has(r.id)) return ok(r.id);
+      this.#add(r);
+      if (r.follows !== undefined) this.transfer(r.follows, r.id);
       return ok(r.id);
     });
   }
@@ -216,7 +221,9 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#chained("setFixRoundEffort", () => {
       const refused = this.faults.refusal("setFixRoundEffort");
       if (refused) return refused;
-      if (!this.#entries.has(s)) return this.#missing();
+      const entry = this.#entries.get(s);
+      if (entry === undefined) return this.#missing();
+      if (isBusy(entry.session)) return err(domainError("session-busy", "the session is not idle"));
       this.efforts.push({ sessionId: s, fixRound });
       this.set(s, { effort: this.highest });
       return ok(undefined);

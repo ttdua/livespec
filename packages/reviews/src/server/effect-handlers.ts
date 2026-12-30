@@ -1,6 +1,5 @@
 import { ok, parseId, type FindingId } from "@livespec/contracts";
 import type { EffectHandler, EffectToRun } from "@livespec/store";
-import type { ChangeFact } from "../domain/change-fact.ts";
 import {
   awaitingFollowUp,
   decisionReason,
@@ -12,7 +11,13 @@ import type { Round } from "../domain/round.ts";
 import { FOLLOW_UP_EFFECT, RESUME_EFFECT, resumeDecisions } from "./answers.ts";
 import { findingRef } from "./decisions.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
-import { findingText, handOff } from "./handoff.ts";
+import {
+  findingText,
+  HANDOFF_EFFECT,
+  handoffEffects,
+  handOverFindings,
+  targetChangeId,
+} from "./handoff.ts";
 import { nowIso, runWrite } from "./run-command.ts";
 
 type Answered = FindingDecision & { state: { answered: "new-change" | "shaping"; notes?: string } };
@@ -72,44 +77,32 @@ async function openShaping(
 
 const isAnswered = (d: FindingDecision | undefined): d is Answered => typeof d?.state === "object";
 
-/** Records the disposition in its own unit; `undefined` when the finding closed meanwhile. */
+/** Records the disposition and its handoff effect in one unit, unless the finding closed meanwhile. */
 async function record(
   deps: ReviewsServiceDeps,
   finding: Finding,
   round: Round,
   target: FollowUpTarget,
-): Promise<Finding | undefined> {
-  const done = await runWrite<Finding | undefined, never>(
-    deps,
-    `finding ${finding.id}`,
-    async () => {
-      const at = nowIso(deps);
-      return ok(async (repo) => {
-        const current = await repo.getFinding(finding.id);
-        const closed = current && recordFollowUp(current, target, at);
-        if (closed === undefined) return ok({ value: undefined, touched: [] });
-        await repo.updateFinding(closed);
-        return ok({
-          value: closed,
-          touched: [{ changeId: round.changeId, projectId: round.projectId }],
-        });
+): Promise<void> {
+  await runWrite<undefined, never>(deps, `finding ${finding.id}`, async () => {
+    const at = nowIso(deps);
+    return ok(async (repo) => {
+      const current = await repo.getFinding(finding.id);
+      const closed = current && recordFollowUp(current, target, at);
+      if (closed === undefined) return ok({ value: undefined, touched: [] });
+      await repo.updateFinding(closed);
+      return ok({
+        value: undefined,
+        touched: [{ changeId: round.changeId, projectId: round.projectId }],
+        effects: handoffEffects([closed]),
       });
-    },
-  );
-  return done.ok ? done.value : undefined;
-}
-
-async function targetChange(
-  deps: ReviewsServiceDeps,
-  target: FollowUpTarget,
-): Promise<ChangeFact | undefined> {
-  return target.kind === "new-change" ? deps.changes.get(target.changeId) : undefined;
+    });
+  });
 }
 
 /**
- * Creates the change or Shaping of an answered decision, records the disposition, then hands
- * the finding to a new change whose context Input is already enqueued. A closed finding
- * creates nothing. A failed creation throws, so the dispatcher retries; the creators are
+ * Creates the change or Shaping of an answered decision and records the disposition. A closed
+ * finding creates nothing. A failed creation throws, so the dispatcher retries; the creators are
  * idempotent by key.
  */
 async function runFollowUp(deps: ReviewsServiceDeps, effect: EffectToRun): Promise<void> {
@@ -122,14 +115,24 @@ async function runFollowUp(deps: ReviewsServiceDeps, effect: EffectToRun): Promi
     decision.state.answered === "new-change"
       ? await createChange(deps, finding, round, decision)
       : await openShaping(deps, finding, round, decision);
-  const recorded = await record(deps, finding, round, target);
-  if (recorded !== undefined) await handOff(deps, recorded, await targetChange(deps, target));
+  await record(deps, finding, round, target);
+}
+
+/** A failing port throws, so the dispatcher retries; the handoff Input is idempotent by key. */
+async function runHandoff(deps: ReviewsServiceDeps, effect: EffectToRun): Promise<void> {
+  const finding = await readRepo(deps).getFinding(findingIdOf(effect));
+  const changeId = finding === undefined ? undefined : targetChangeId(finding);
+  if (finding === undefined || changeId === undefined) return;
+  await handOverFindings(deps, changeId, [finding]);
 }
 
 export function reviewEffectHandlers(
   deps: ReviewsServiceDeps,
-): Readonly<Record<typeof FOLLOW_UP_EFFECT | typeof RESUME_EFFECT, EffectHandler>> {
+): Readonly<
+  Record<typeof FOLLOW_UP_EFFECT | typeof RESUME_EFFECT | typeof HANDOFF_EFFECT, EffectHandler>
+> {
   return {
+    [HANDOFF_EFFECT]: (effect) => runHandoff(deps, effect),
     [FOLLOW_UP_EFFECT]: (effect) => runFollowUp(deps, effect),
     // A failing read throws, so the dispatcher retries it.
     [RESUME_EFFECT]: async () => {

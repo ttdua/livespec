@@ -40,22 +40,21 @@ describe("FakeMainSessions", () => {
   test("failNext fails once with unavailable", async () => {
     const s = new FakeMainSessions();
     s.failNext();
-    const first = await s.open({ projectId: project, changeId: a, generation: 1 });
+    const first = await s.open({ projectId: project, changeId: a });
     expect(!first.ok && first.error.code).toBe("unavailable");
-    expect((await s.open({ projectId: project, changeId: a, generation: 1 })).ok).toBe(true);
+    expect((await s.open({ projectId: project, changeId: a })).ok).toBe(true);
   });
 
-  test("open is idempotent per change and generation", async () => {
+  test("open answers the session of the change until it has ended", async () => {
     const s = new FakeMainSessions();
-    const one = await s.open({ projectId: project, changeId: a, generation: 1 });
-    const two = await s.open({ projectId: project, changeId: a, generation: 1 });
-    const next = await s.open({ projectId: project, changeId: a, generation: 2 });
-    expect(one.ok && two.ok && next.ok).toBe(true);
-    if (one.ok && two.ok && next.ok) {
-      expect(two.value).toBe(one.value);
-      expect(next.value).not.toBe(one.value);
-    }
-    expect(s.opened).toHaveLength(2);
+    const one = await s.open({ projectId: project, changeId: a });
+    const two = await s.open({ projectId: project, changeId: a });
+    const other = await s.open({ projectId: project, changeId: b });
+    expect(two).toEqual(one);
+    expect(other).not.toEqual(one);
+    s.end(a);
+    expect(await s.open({ projectId: project, changeId: a })).not.toEqual(one);
+    expect(s.opened).toHaveLength(3);
   });
 });
 

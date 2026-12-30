@@ -45,17 +45,17 @@ export class FakeScoutTaskSessions implements ScoutTaskSessions {
   }
 }
 
-/** In-memory parent sessions: one settable latest session per dispatcher. */
+/** In-memory parent sessions: one settable holder per dispatcher; none stands for a closed subject. */
 export class FakeParentSessions implements ParentSessions {
-  readonly #latest = new Map<SessionId, Entry>();
+  readonly #holders = new Map<SessionId, SessionId>();
 
-  set(dispatcher: SessionId, latest: Entry | undefined): void {
-    if (latest === undefined) this.#latest.delete(dispatcher);
-    else this.#latest.set(dispatcher, latest);
+  set(dispatcher: SessionId, holder: SessionId | undefined): void {
+    if (holder === undefined) this.#holders.delete(dispatcher);
+    else this.#holders.set(dispatcher, holder);
   }
 
-  latestOfRole(dispatcher: SessionId): Promise<Entry | undefined> {
-    return Promise.resolve(this.#latest.get(dispatcher));
+  holderOf(dispatcher: SessionId): Promise<SessionId | undefined> {
+    return Promise.resolve(this.#holders.get(dispatcher));
   }
 }
 

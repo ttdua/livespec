@@ -62,6 +62,16 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .execute();
       return hydrate(rows);
     },
+    async started() {
+      const rows = await db
+        .selectFrom("change")
+        .selectAll()
+        .where(sql<boolean>`json_extract(change.state, '$.stage') = 'started'`)
+        .orderBy("created_at", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return hydrate(rows);
+    },
     async closedSince(projectId: ProjectId, since: Date) {
       const rows = await db
         .selectFrom("change")

@@ -1,5 +1,6 @@
 import { errorCode, errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
+import { isNumberedRole } from "../domain/role.ts";
 import { isLive, isOver } from "../domain/session.ts";
 import type { PoolSessionState } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
@@ -8,6 +9,8 @@ import type { PoolCore } from "./context.ts";
 import { continueCutTurn } from "./cut-turn.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
+import { gatherUnread } from "./gather.ts";
+import { isWorkOpen } from "./open-work.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   appendPlaceWarnings,
@@ -20,6 +23,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
+import { hasLostRole } from "./role-holders.ts";
 import { moveTo, resumed } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
@@ -87,7 +91,7 @@ export async function resumeOne(
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
   const cwd = await workingDirectoryOf(core, rec.id, request.cwd);
-  const handle = await openAgent(core, rec.id, () =>
+  const handle = await openAgent(core, rec.id, agentId, () =>
     deps.port.resume({ ...request, agentSessionId }),
   );
   if (handle === "called-off") return handle;
@@ -138,11 +142,12 @@ export async function failBroken(
 }
 
 /**
- * A session that was `starting` is failed and replaced by a pending successor. The successor is
- * stored first so `session.ended` listeners already see it; a failed `reopen` (it logs) still ends the session.
+ * Fails a session that was `starting`. A main or Shaping session is left for the app start to
+ * replace; any other gets a pending successor, stored first so `session.ended` listeners already
+ * see it. A failed `reopen` (it logs) still ends the session.
  */
-async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> {
-  await reopen(core, rec, rec.generation === null ? null : rec.generation + 1);
+async function failStarting(core: PoolCore, rec: SessionRecord): Promise<void> {
+  if (!isNumberedRole(rec.role)) await reopen(core, rec);
   await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
@@ -150,22 +155,26 @@ function isBroughtUp(core: PoolCore, s: SessionId): boolean {
   return core.launched.has(s) || core.live.get(s) !== undefined;
 }
 
-/** Whether recovery leaves the session alone: over, resting, or already brought up by this pool. */
-function isSettled(core: PoolCore, rec: SessionRecord): boolean {
-  return isOver(rec.state) || rec.state === "resting" || isBroughtUp(core, rec.id);
-}
-
-/** Brings back one session as it is stored now, unless recovery leaves it alone. */
+/**
+ * Brings back one session as it is stored now. One that is over or already brought up by this pool
+ * is left alone, one of closed work or whose role another session holds is closed, and a holder
+ * first gets the Inputs a stop of the app left with its predecessors. Call only under the session's
+ * serial chain.
+ */
 async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise<void> {
   const rec = await core.deps.repo.find(s);
-  if (rec === undefined || isSettled(core, rec)) return;
-  if (rec.state === "pending") {
-    core.scheduler.requestLaunch(s);
-  } else if (rec.state === "starting") {
-    await failAndReopen(core, rec);
-  } else {
-    await resumeOne(core, rec, origin);
+  if (rec === undefined || isOver(rec.state) || isBroughtUp(core, s)) return;
+  if (!(await isWorkOpen(core, s, rec)) || (await hasLostRole(core.deps.repo, rec))) {
+    await endSession(core, rec, { event: "stop", reason: "closed" });
+    return;
   }
+  if (rec.state === "starting") {
+    await failStarting(core, rec);
+    return;
+  }
+  await gatherUnread(core, s);
+  if (rec.state === "pending") core.scheduler.requestLaunch(s);
+  else if (rec.state !== "resting") await resumeOne(core, rec, origin);
 }
 
 /**
@@ -203,7 +212,13 @@ export async function recoverSessions(core: PoolCore, origin: string): Promise<v
   deps.origin.set(origin);
   core.removals.track(deps.scratch.sweep((s) => keepsScratch(core, s)));
   await tracedCommand(deps.tracer, "resume", {}, async (span) => {
-    const stored = await deps.repo.listByStates(["pending", "starting", "idle", "running"]);
+    const stored = await deps.repo.listByStates([
+      "pending",
+      "starting",
+      "idle",
+      "running",
+      "resting",
+    ]);
     span.setAttribute("sessions.count", stored.length);
     await Promise.all(stored.map(({ id }) => recoverLogged(core, id, origin)));
     core.kick();

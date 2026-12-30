@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { PhaseContext } from "@livespec/prompts";
-import { implementerTask, reviewerTask, verifierTask } from "../../src/server/task-text.ts";
+import { fitTask } from "../../src/server/fit-task.ts";
+import { reviewerTask, verifierTask } from "../../src/server/task-text.ts";
 import { attemptOf, loopFinding, loopReceipt, loopRound, loopUnit } from "../testing/builders.ts";
 
 const blocks = (text: string, source: string): string[] =>
@@ -9,8 +10,8 @@ const blocks = (text: string, source: string): string[] =>
     (m) => m[1]!,
   );
 const outsideData = (text: string) => text.replace(/<data [\s\S]*?<\/data>/g, "");
-const task = (patch: Partial<Parameters<typeof implementerTask>[0]> = {}) =>
-  implementerTask({
+const task = (patch: Partial<Parameters<typeof fitTask>[0]> = {}) =>
+  fitTask({
     changeName: "login",
     unit: loopUnit(),
     round: 1,
@@ -27,7 +28,7 @@ const green = loopReceipt({
   merge: { sha: "m" },
 });
 const NOTHING_LEFT = "Nothing left to fix";
-const merged = (patch: Partial<Parameters<typeof implementerTask>[0]> = {}) =>
+const merged = (patch: Partial<Parameters<typeof fitTask>[0]> = {}) =>
   task({ round: 2, unit: loopUnit({ receipts: [green] }), ...patch });
 
 describe("implementer task", () => {

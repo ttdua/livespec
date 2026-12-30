@@ -130,6 +130,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     modules: [changesMigrations, ...(options.modules ?? [])],
   });
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+  const sessions = new FakeMainSessions();
   const fakes = {
     flows: new FakePackFlows(),
     projects: new FakeProjectRules(),
@@ -137,8 +138,8 @@ export async function setupChanges(options: SetupOptions = {}) {
     gates: new FakeGateStatus(),
     exitCheck: new FakeExitCheck(),
     signals: new FakeStatusSignals(),
-    sessions: new FakeMainSessions(),
-    inputs: new FakeInputSink(),
+    sessions,
+    inputs: new FakeInputSink(sessions),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
     stuck: new FakeStuckRequests(),

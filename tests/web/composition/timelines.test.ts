@@ -16,6 +16,7 @@ import {
   DialogItemSourcesToken,
   EventBusToken,
   InputQueueToken,
+  MainSessionsToken,
   McpOriginToken,
   RequestsToken,
   ScoutsToken,
@@ -223,6 +224,64 @@ describe("timelines composition", () => {
     must(await actions.run(ref, "new-session"));
     expect(await mainSessionOf(app, id)).not.toBe(main);
     expect((await pool.session(main))?.state).toBe("closed");
+  });
+
+  async function newSessionBriefsOnce(readFirst: boolean): Promise<void> {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    app = wireSessions(world, { agentSessions: port });
+    const { projectId } = await seedProject(world, app);
+    // Without an origin nothing is launched, so the briefing stays queued and unread.
+    if (readFirst) app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const id = await startChange(app, projectId);
+    const main = await mainSessionOf(app, id);
+    if (main === undefined) throw new Error("no main session stored");
+    const queue = app.resolve(InputQueueToken);
+    const unread = () => queue.list({ sessionId: main }, { states: ["queued", "delivered"] });
+    const pool = app.resolve(SessionPoolToken);
+    if (readFirst) {
+      await until(async () => {
+        if ((await port.state(main)).ok) port.finishTurn(main);
+        return (await unread()).length === 0 && (await pool.session(main))?.state === "idle";
+      }, "briefing read");
+    }
+    expect(await unread()).toHaveLength(readFirst ? 0 : 2);
+    must(await app.resolve(TimelineActionsToken).run({ kind: "change", id }, "new-session"));
+    const successor = await mainSessionOf(app, id);
+    if (successor === undefined || successor === main) throw new Error("not replaced");
+    const keys = (await queue.list({ sessionId: successor })).map((i) => i.idempotencyKey);
+    const suffix = readFirst ? `:${successor}` : "";
+    expect(keys.filter((k) => !k.startsWith("session:")).toSorted()).toEqual([
+      `change:${id}:context${suffix}`,
+      `change:${id}:phase:define:1${suffix}`,
+    ]);
+  }
+
+  test("New session briefs the successor once when the old session had read its briefing", () =>
+    newSessionBriefsOnce(true));
+
+  test("New session briefs the successor once when the old session had not read its briefing", () =>
+    newSessionBriefsOnce(false));
+
+  test("Dialog follows the successor", async () => {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    app = wireSessions(world, { agentSessions: port });
+    const { projectId } = await seedProject(world, app);
+    app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const id = await startChange(app, projectId);
+    const main = await mainSessionOf(app, id);
+    if (main === undefined) throw new Error("no main session stored");
+    const pool = app.resolve(SessionPoolToken);
+    await until(async () => (await pool.session(main))?.state === "running", "running turn");
+    must(await pool.close(main));
+    const { session } = must(await app.resolve(MainSessionsToken).replaceEnded(id));
+    await until(async () => (await pool.session(session))?.state === "running", "successor turn");
+    const ref = { kind: "change", id } as const;
+    const item = await app.resolve(TimelinesToken).item(ref);
+    expect(item?.body).toMatchObject({ actions: ["pause", "interrupt", "new-session"] });
+    must(await app.resolve(TimelineActionsToken).run(ref, "interrupt"));
+    await until(async () => (await pool.session(session))?.state === "idle", "idle successor");
   });
 
   test("the development seams replace the agent sessions and wrap the service", async () => {

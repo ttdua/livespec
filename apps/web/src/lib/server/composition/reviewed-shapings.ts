@@ -1,6 +1,6 @@
 import { ok, type Clock } from "@livespec/contracts";
 import type { MainSessionOf, ReviewedShaping, ReviewedShapings } from "@livespec/requests";
-import type { SessionRepository } from "@livespec/session-pool/server";
+import type { RoleHolders, SessionPoolDeps } from "@livespec/session-pool/server";
 import type { ShapingsServiceDeps } from "@livespec/shapings";
 import {
   approveInUnit,
@@ -48,15 +48,15 @@ export function reviewedShapingsOf(deps: {
   };
 }
 
-/** The newest session of role `shaping`, also a failed one; none when it is closed. */
+/** The holder of the role `shaping`, in whatever state it is; none unless the Shaping is active. */
 export function shapingSessionOf(
-  sessions: Pick<SessionRepository, "listBySubject">,
+  holders: Pick<RoleHolders, "ofSubject">,
+  openWork: SessionPoolDeps["openWork"],
 ): Pick<MainSessionOf, "ofShaping"> {
   return {
     ofShaping: async (shapingId) => {
-      const stored = await sessions.listBySubject({ kind: "shaping", id: shapingId });
-      const newest = stored.findLast((s) => s.role === "shaping");
-      return newest?.state === "closed" ? undefined : newest?.id;
+      const holder = await holders.ofSubject({ kind: "shaping", id: shapingId });
+      return holder !== undefined && (await openWork(holder)) ? holder.id : undefined;
     },
   };
 }

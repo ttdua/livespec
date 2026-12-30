@@ -291,9 +291,13 @@ describe("change", () => {
 
   test("Interrupt is offered while the main session runs", async () => {
     const t = await setup();
-    const { id, state } = await started(t.ch, "per-ip-cap");
-    if (state.stage !== "started" || state.mainSession === undefined) throw new Error("no main");
-    t.data.sessions = [changeSession(id, state.mainSession, { state: "running" })];
+    const { id } = await started(t.ch, "per-ip-cap");
+    const main = await t.ch.service.mainSession(id);
+    if (main === undefined) throw new Error("no main");
+    t.data.sessions = [
+      changeSession(id, "earlier", { state: "closed", createdAt: at(0), current: false }),
+      changeSession(id, main, { state: "running" }),
+    ];
     expect((await itemOf(t, "change", id)).body.actions).toEqual([
       "pause",
       "interrupt",

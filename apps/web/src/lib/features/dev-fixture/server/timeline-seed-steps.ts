@@ -35,8 +35,7 @@ async function phaseOf(ctx: TimelineContext, id: ChangeId) {
 }
 
 export async function mainSessionOf(ctx: TimelineContext, id: ChangeId): Promise<SessionId> {
-  const { state } = unwrap(await ctx.ports.changes.get(id));
-  const main = state.stage === "started" ? state.mainSession : undefined;
+  const main = await ctx.ports.changes.mainSession(id);
   if (main === undefined) throw new Error(`seed: change ${id} has no main session`);
   return main;
 }

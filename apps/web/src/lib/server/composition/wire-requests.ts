@@ -9,8 +9,10 @@ import {
   type RequestsServiceDeps,
 } from "@livespec/requests";
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
-import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { createRoleHolders, sqliteSessionRepository } from "@livespec/session-pool/server";
 import { changeUnitsOf } from "./change-units.ts";
+import { mainSessionReaderOf } from "./main-sessions-reader.ts";
+import { openWorkOf } from "./open-work.ts";
 import {
   answerDraftsOf,
   evidenceResolverOf,
@@ -48,12 +50,13 @@ const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
 
 /**
  * Deps of the requests service. Change facts come from the changes repository on the store, never
- * from the changes service, and the session of a Shaping from the session repository: changes and
- * Shapings depend on requests, never the other way, so there is no cycle.
+ * from the changes service, and the sessions of askers and Shapings from the session repository:
+ * changes and Shapings depend on requests, never the other way, so there is no cycle.
  */
 function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): RequestsServiceDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
+  const holders = createRoleHolders(sqliteSessionRepository(store));
   return {
     ...requestUnitDepsOf(r),
     db: store,
@@ -64,9 +67,10 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
     ),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
+    askers: { holderOf: async (asker) => (await holders.of(asker))?.id ?? asker },
     mainSessions: {
-      ...mainSessionOf(changes),
-      ...shapingSessionOf(sqliteSessionRepository(store)),
+      ...mainSessionOf(changes, mainSessionReaderOf(r)),
+      ...shapingSessionOf(holders, openWorkOf(store)),
     },
     drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),
     bus: r.resolve(EventBusToken),

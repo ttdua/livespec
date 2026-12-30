@@ -38,6 +38,8 @@ export type ChangeRepository = {
   byProject(projectId: ProjectId): Promise<readonly Change[]>;
   /** The project's changes that are not closed, in the order of `byProject`. */
   openByProject(projectId: ProjectId): Promise<readonly Change[]>;
+  /** Every started, open change of every project, oldest first, ties by id. */
+  started(): Promise<readonly Change[]>;
   /** The project's changes closed at or after `since`, last closed first, ties by id. */
   closedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   byIds(ids: readonly ChangeId[]): Promise<readonly Change[]>;
@@ -96,19 +98,22 @@ export type StatusSignalSource = {
   signals(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, readonly StatusReason[]>>;
 };
 
+/** `replaced` is true only when a new session took over from another. */
+export type Replaced = Readonly<{ session: SessionId; replaced: boolean }>;
+
+/** The main sessions of changes; every operation names the change, never a session. */
 export type MainSessions = {
-  open(req: {
-    projectId: ProjectId;
-    changeId: ChangeId;
-    generation: number;
-  }): Async<SessionId, "unavailable">;
-  replace(req: {
-    changeId: ChangeId;
-    from: SessionId;
-    generation: number;
-  }): Async<SessionId, "unavailable">;
-  interrupt(session: SessionId): Async<void, "unavailable">;
-  close(session: SessionId): Promise<void>;
+  /** The change's main session, opened when it has none and replaced when it has ended. */
+  open(req: { projectId: ProjectId; changeId: ChangeId }): Async<SessionId, "unavailable">;
+  /** The session that holds the change's main role now, ended or not. */
+  current(id: ChangeId): Promise<SessionId | undefined>;
+  /** A new session in place of the current one, asked for by the user. */
+  replace(id: ChangeId): Async<Replaced, "unavailable">;
+  /** `replace` only when the current session has ended; otherwise answers it. */
+  replaceEnded(id: ChangeId): Async<Replaced, "unavailable">;
+  interrupt(id: ChangeId): Async<void, "unavailable">;
+  /** Stops every main session of the change that has not ended. */
+  close(id: ChangeId): Promise<void>;
 };
 
 /** Marks an Input as an effort milestone: the pool re-decides effort when it is stored. */
@@ -120,8 +125,16 @@ export type InputSink = {
     sessionId: SessionId;
     key: string;
     text: string;
+    /** Defaults to `instruction`. */
+    class?: "instruction" | "signal";
     trigger?: PhaseTrigger;
   }): Async<void, "invalid-input" | "session-not-found">;
+  /**
+   * Which main sessions of the change were given `key`, or `key` followed by a session id.
+   * `held`: the current one has it in any state, or an earlier one has it unread; `earlier`:
+   * only earlier ones have it, read; `none`: no session has it.
+   */
+  given(q: { changeId: ChangeId; key: string }): Promise<"held" | "earlier" | "none">;
 };
 
 /** Renders the phase entry text of a change that entered (or returned to) a phase. */
@@ -208,5 +221,8 @@ export type IncomingFinding = Readonly<{
 }>;
 
 export type IncomingFindings = {
+  /** The findings a new context of the change lists. */
   of(changeId: ChangeId): Promise<readonly IncomingFinding[]>;
+  /** Gives the change's main session the incoming findings it does not hold yet. */
+  handOver(changeId: ChangeId): Promise<void>;
 };

@@ -19,20 +19,24 @@ import type { PackRepository } from "@livespec/packs";
 import { parseReference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
 import { changeBranch, changePath, type RepoWorkspace } from "@livespec/repo-git";
-import type {
-  ChangeFact,
-  ChangeFacts,
-  ChangeHeads,
-  FixEvidence,
-  FollowUpWork,
-  HandoffInputs,
-  ReviewLimits,
-  ShapingFacts,
-  UnitFiles,
+import {
+  findingOfHandoffKey,
+  type ChangeFact,
+  type ChangeFacts,
+  type ChangeHeads,
+  type FixEvidence,
+  type FollowUpWork,
+  type HandoffInputs,
+  type ReviewLimits,
+  type ShapingFacts,
+  type UnitFiles,
 } from "@livespec/reviews";
+import type { SessionView } from "@livespec/session-pool/server";
 import type { ShapingsService } from "@livespec/shapings";
 import type { Receipt, UnitRepository } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
+import { isUnread } from "./unread-input.ts";
 
 const DEFAULT_REVIEW_ROUNDS = 3;
 
@@ -62,10 +66,11 @@ async function phaseOf(
 async function factOf(
   change: StoredChange,
   status: string,
-  flows: Pick<PackFlows, "flow">,
+  { flows, mains }: { flows: Pick<PackFlows, "flow">; mains: MainSessionReader },
 ): Promise<ChangeFact> {
   const state = change.state;
   const phase = await phaseOf(change, flows);
+  const mainSession = state.stage === "started" ? await mains.current(change.id) : undefined;
   return {
     id: change.id,
     projectId: change.projectId,
@@ -75,29 +80,30 @@ async function factOf(
     ...(phase === undefined ? {} : { phase }),
     status,
     priority: change.priority,
-    ...(state.stage === "started" && state.mainSession !== undefined
-      ? { mainSession: state.mainSession }
-      : {}),
+    ...(mainSession === undefined ? {} : { mainSession }),
   };
 }
 
 /**
- * One change from the repository on the store; a project's changes with their board status
+ * One change from the repository on the store, unknown once its project is removed; a project's changes with their board status
  * from the changes service, resolved on first use (the service depends on the reviews check).
  */
 export function changeFactsOf(deps: {
   changes: Pick<ChangeRepository, "get">;
   listing: () => Pick<ChangesService, "listChanges">;
   flows: Pick<PackFlows, "flow">;
+  mains: MainSessionReader;
+  projects: { get(id: ProjectId): Promise<{ ok: boolean }> };
 }): ChangeFacts {
   return {
     get: async (id) => {
       const change = await deps.changes.get(id);
-      return change === undefined ? undefined : factOf(change, plainStatus(change), deps.flows);
+      if (change === undefined || !(await deps.projects.get(change.projectId)).ok) return undefined;
+      return factOf(change, plainStatus(change), deps);
     },
     ofProject: async (projectId) => {
       const rows = await deps.listing().listChanges(projectId);
-      return Promise.all(rows.map((row) => factOf(row, row.status.status, deps.flows)));
+      return Promise.all(rows.map((row) => factOf(row, row.status.status, deps)));
     },
   };
 }
@@ -281,17 +287,45 @@ export function followUpWorkOf(deps: {
   };
 }
 
-const contextKey = (changeId: ChangeId) => `change:${changeId}:context`;
+/** The pool's listing, as far as it names a change's main sessions. */
+type MainSessionList = {
+  listSessions(filter: {
+    changeId: ChangeId;
+  }): Promise<readonly Pick<SessionView, "id" | "role">[]>;
+};
 
-/** Handoff Inputs through the Input queue; the context Input is found by its key. */
-export function handoffInputsOf(queue: Pick<InputQueue, "enqueue" | "byKey">): HandoffInputs {
+/**
+ * Handoff Inputs through the Input queue. The main session holds its own Inputs and the unread ones
+ * of the change's earlier main sessions, which are on their way to it; both are one read of the
+ * Inputs. A context Input is one with the change's context key, or that key followed by a session id.
+ */
+export function handoffInputsOf(
+  queue: Pick<InputQueue, "enqueue" | "list">,
+  mains: MainSessionReader,
+  pool: () => MainSessionList,
+): HandoffInputs {
   return {
-    contextDelivered: async (changeId) => (await queue.byKey(contextKey(changeId))) !== undefined,
+    held: async (changeId) => {
+      const session = await mains.current(changeId);
+      if (session === undefined) return undefined;
+      const sessions = await pool().listSessions({ changeId });
+      const earlier = sessions.filter((s) => s.role === "main" && s.id !== session);
+      const stored = await queue.list({ sessionIds: [session, ...earlier.map((s) => s.id)] });
+      const inputs = stored.filter((i) => i.sessionId === session || isUnread(i));
+      const key = `change:${changeId}:context`;
+      const contexts = inputs.filter((i) => `${i.idempotencyKey}:`.startsWith(`${key}:`));
+      const handoffs = inputs.flatMap((i) => findingOfHandoffKey(i.idempotencyKey) ?? []);
+      return {
+        session,
+        ...(contexts.length === 0 ? {} : { context: contexts.map((i) => i.text).join("\n\n") }),
+        handoffs: new Set(handoffs),
+      };
+    },
     enqueue: async ({ projectId, sessionId, key, text }) => {
       const queued = await queue.enqueue({
         projectId,
         sessionId,
-        class: "instruction",
+        class: "signal",
         text,
         idempotencyKey: key,
       });

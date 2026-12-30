@@ -4,6 +4,7 @@ import type { ActivityRow } from "../domain/values.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import type { SessionView } from "./deps.ts";
+import { holderIds } from "./role-holders.ts";
 
 export async function listSessions(
   repo: SessionRepository,
@@ -12,7 +13,8 @@ export async function listSessions(
   const rows = await repo.listBySubject(
     "changeId" in q ? { kind: "change", id: q.changeId } : { kind: "shaping", id: q.shapingId },
   );
-  return rows.map(viewOf);
+  const holders = holderIds(rows);
+  return rows.map((r) => viewOf(r, holders.has(r.id)));
 }
 
 export async function readSession(
@@ -20,10 +22,12 @@ export async function readSession(
   s: SessionId,
 ): Promise<SessionView | undefined> {
   const record = await repo.find(s);
-  return record === undefined ? undefined : viewOf(record);
+  if (record === undefined) return undefined;
+  const holders = holderIds(await repo.listBySubject(record.subject));
+  return viewOf(record, holders.has(s));
 }
 
-function viewOf(r: SessionRecord): SessionView {
+function viewOf(r: SessionRecord, current: boolean): SessionView {
   return {
     id: r.id,
     projectId: r.projectId,
@@ -40,6 +44,7 @@ function viewOf(r: SessionRecord): SessionView {
     endReason: r.endReason,
     activityVersion: r.activityVersion,
     held: isLive(r.state) && r.holdAfter !== null,
+    current,
   };
 }
 

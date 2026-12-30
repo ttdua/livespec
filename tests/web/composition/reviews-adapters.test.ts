@@ -10,6 +10,7 @@ import {
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
 import { createInputQueue, inputsMigrations, sqliteInputsRepositories } from "@livespec/inputs";
+import { contextKey } from "../../../packages/changes/src/server/brief-main-session.ts";
 import type { PackVersion } from "@livespec/packs";
 import type { Resolution } from "@livespec/references/server";
 import { createTestStore } from "@livespec/store/testing";
@@ -40,8 +41,7 @@ const started = (over: { mainSession?: SessionId; versionId?: string } = {}): Ch
     pin: { packId: "pk", versionId: over.versionId ?? "v-1", number: 1 },
     phase: { phaseId: "review", kind: "review", iteration: 2 },
     paused: false,
-    ...(over.mainSession === undefined ? {} : { mainSession: over.mainSession }),
-    sessionGeneration: 1,
+    mainSessionOpened: over.mainSession !== undefined,
     startedAt: new Date(0),
     changeIterations: 0,
     leftPlan: true,
@@ -56,6 +56,8 @@ describe("changeFactsOf", () => {
   test("a started change reports its phase checks from the pinned flow", async () => {
     const facts = changeFactsOf({
       changes: changesOf(started({ mainSession: MAIN })),
+      mains: { current: async () => MAIN },
+      projects: { get: async () => ok({}) },
       listing: () => {
         throw new Error("get must not list");
       },
@@ -120,6 +122,21 @@ function evidence(git: InMemoryGit, receipts: readonly Receipt[], resolution?: R
     },
   });
 }
+
+describe("changeFactsOf of a removed project", () => {
+  test("Closed or removed target: a change of a removed project is gone", async () => {
+    const facts = changeFactsOf({
+      changes: changesOf(started()),
+      mains: { current: async () => MAIN },
+      projects: { get: async () => err(domainError("project-not-found", "gone")) },
+      listing: () => {
+        throw new Error("get must not list");
+      },
+      flows: { flow: async () => undefined },
+    });
+    expect(await facts.get(C)).toBeUndefined();
+  });
+});
 
 describe("fixEvidenceOf.commitVerified", () => {
   test("a commit covered by a green merged unit head after the reviewed sha is verified", async () => {
@@ -202,6 +219,11 @@ describe("reviewLimitsOf", () => {
   });
 });
 
+/** The pool's listing of the change's main sessions. */
+const sessionsOf =
+  (...ids: SessionId[]) =>
+  () => ({ listSessions: async () => ids.map((id) => ({ id, role: "main" as const })) });
+
 describe("handoffInputsOf", () => {
   const handoffSetup = async () => {
     const store = await createTestStore({ modules: [inputsMigrations] });
@@ -222,10 +244,10 @@ describe("handoffInputsOf", () => {
       logger: noopLogger,
       tracer: noopTracer,
     });
-    const enqueue = async (key: string) => {
+    const enqueue = async (key: string, sessionId: SessionId = MAIN) => {
       const r = await queue.enqueue({
         projectId: P,
-        sessionId: MAIN,
+        sessionId,
         class: "instruction",
         text: "t",
         idempotencyKey: key,
@@ -236,6 +258,14 @@ describe("handoffInputsOf", () => {
       store,
       queue,
       enqueue,
+      /** The session got the Input of the key, and has read it when `read`. */
+      deliver: async (key: string, read: boolean) => {
+        const input = await queue.byKey(key);
+        if (input === undefined) throw new Error(`no input ${key}`);
+        const inputs = sqliteInputsRepositories(store.db).inputs;
+        await inputs.markDelivered(input.id, input.sessionId, "started", new Date(0));
+        if (read) await inputs.markRead([input.id], input.sessionId, new Date(0));
+      },
       queries: () => queries,
       reset: () => {
         queries = 0;
@@ -246,15 +276,96 @@ describe("handoffInputsOf", () => {
   test("Context Input is found in one query", async () => {
     const s = await handoffSetup();
     try {
-      for (let n = 1; n <= 20; n++) await s.enqueue(`k-${n}`);
+      for (let n = 1; n <= 20; n++) await s.enqueue(`k-${n}`, idOf("session", `other-${n}`));
+      const inputs = handoffInputsOf(s.queue, { current: async () => MAIN }, sessionsOf(MAIN));
       s.reset();
-      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(false);
+      expect(await inputs.held(C)).toEqual({ session: MAIN, handoffs: new Set() });
       expect(s.queries()).toBe(1);
 
       await s.enqueue(`change:${C}:context`);
+      await s.enqueue("finding:f-1:handoff");
+      await s.enqueue("finding:f-2:handoff", idOf("session", "earlier"));
       s.reset();
-      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(true);
+      expect(await inputs.held(C)).toEqual({
+        session: MAIN,
+        context: "t",
+        handoffs: new Set([idOf("finding", "f-1")]),
+      });
       expect(s.queries()).toBe(1);
+    } finally {
+      await s.store.dispose();
+    }
+  });
+
+  test("a successor's own context is found, and no main session holds nothing", async () => {
+    const s = await handoffSetup();
+    try {
+      await s.enqueue(`change:${C}:context:${MAIN}`);
+      const held = await handoffInputsOf(
+        s.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
+      expect(held?.context).toBe("t");
+      const none = handoffInputsOf(s.queue, { current: async () => undefined }, sessionsOf());
+      expect(await none.held(C)).toBeUndefined();
+    } finally {
+      await s.store.dispose();
+    }
+  });
+  test("the context key the handoff writes is the one held finds, with and without a session suffix", async () => {
+    const suffixed = await handoffSetup();
+    try {
+      await suffixed.enqueue(`${contextKey(C)}:${MAIN}`);
+      const held = await handoffInputsOf(
+        suffixed.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
+      expect(held?.context).toBe("t");
+    } finally {
+      await suffixed.store.dispose();
+    }
+
+    const plain = await handoffSetup();
+    try {
+      await plain.enqueue(contextKey(C));
+      const held = await handoffInputsOf(
+        plain.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
+      expect(held?.context).toBe("t");
+    } finally {
+      await plain.store.dispose();
+    }
+  });
+
+  test("unread Inputs of earlier main sessions are on their way to the holder", async () => {
+    const s = await handoffSetup();
+    try {
+      const earlier = idOf("session", "earlier");
+      await s.enqueue(`change:${C}:context`, earlier);
+      await s.enqueue("finding:f-1:handoff", earlier);
+      await s.enqueue("finding:f-2:handoff", earlier);
+      await s.enqueue("finding:f-3:handoff", earlier);
+      await s.deliver("finding:f-2:handoff", false);
+      await s.deliver("finding:f-3:handoff", true);
+      const inputs = handoffInputsOf(
+        s.queue,
+        { current: async () => MAIN },
+        sessionsOf(earlier, MAIN),
+      );
+      s.reset();
+      expect(await inputs.held(C)).toEqual({
+        session: MAIN,
+        context: "t",
+        handoffs: new Set([idOf("finding", "f-1"), idOf("finding", "f-2")]),
+      });
+      expect(s.queries()).toBe(1);
+
+      await s.deliver(`change:${C}:context`, true);
+      expect((await inputs.held(C))?.context).toBeUndefined();
     } finally {
       await s.store.dispose();
     }

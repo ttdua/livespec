@@ -11,7 +11,7 @@ import { noopTracer, systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { fakeSentryBunModule } from "@livespec/telemetry/testing";
 import { defined } from "../support/helpers.ts";
-import { ScriptedAcpSessions } from "../support/sessions.ts";
+import { ScriptedAcpSessions, seedChange, until } from "../support/sessions.ts";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import {
   createKnownTokens,
@@ -27,6 +27,7 @@ import { forgeMigrations } from "@livespec/forge";
 import { forgeItemsMigrations } from "@livespec/forge-items";
 import { inputsMigrations } from "@livespec/inputs";
 import { changesMigrations } from "@livespec/changes";
+import { FakeMainSessions } from "@livespec/changes/fakes";
 import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
@@ -121,6 +122,7 @@ import {
   FixLoopToken,
   VerifyRunnerToken,
   type Store,
+  type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir: string;
@@ -663,7 +665,15 @@ describe("composeApp", () => {
             calls.push("open");
             return { ok: true as const, value: idOf("session", "ui-session") };
           },
-          replace: async () => ({ ok: true as const, value: idOf("session", "ui-session") }),
+          current: async () => idOf("session", "ui-session"),
+          replace: async () => ({
+            ok: true as const,
+            value: { session: idOf("session", "ui-session"), replaced: true },
+          }),
+          replaceEnded: async () => ({
+            ok: true as const,
+            value: { session: idOf("session", "ui-session"), replaced: false },
+          }),
           interrupt: async () => ({ ok: true as const, value: undefined }),
           close: async () => {},
         },
@@ -1005,11 +1015,26 @@ describe("composeApp", () => {
     ),
   };
 
-  // Only the detail migration is missing: a filter by date could drop one that already shipped.
+  // Before the role key migration (202701090000), which is newer than the orchestrator tables.
+  const releasedSessions = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701090000"),
+    ),
+  };
+  // The review round migration (202701090001) is newer than the role key migration.
+  const releasedFixLoop = {
+    ...fixLoopMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(fixLoopMigrations.migrations).filter(([name]) => name < "202701090000"),
+    ),
+  };
+  // The detail migration is missing, and so is what `releasedSessions` leaves out: the role key
+  // migration and every later one. The detail one is named, as a date could drop a shipped one.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(
-      Object.entries(sessionsMigrations.migrations).filter(
+      Object.entries(releasedSessions.migrations).filter(
         ([name]) => name !== "202701040002_sessions_detail_and_hold",
       ),
     ),
@@ -1041,7 +1066,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      fixLoopMigrations,
+      releasedFixLoop,
       orchestratorBeforeClarifications,
     ]);
     const at = "2026-12-24T00:00:00.000Z";
@@ -1310,6 +1335,19 @@ describe("composeApp", () => {
     expect(seen).toMatchObject({ kind: "starting", stop: "change-closed" });
   });
 
+  test("The app start continues the main sessions once the origin is set", async () => {
+    await (await compose(config())).dispose();
+    const store = openStore<AppDatabase>(join(dir, "livespec.db"));
+    const changeId = await seedChange(store, idOf("project", "p"), "c-1");
+    await store.destroy();
+    const mains = new FakeMainSessions();
+    app = await compose(config(), { ui: { mainSessions: mains } });
+    expect(mains.opened).toEqual([]);
+    app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    await until(() => mains.opened.length > 0, "main session opened");
+    expect(mains.opened.map((o) => o.changeId)).toEqual([changeId]);
+  });
+
   test("The fix loop is disposed before everything its steps use", async () => {
     const scope = await compose(config());
     app = scope;
@@ -1360,13 +1398,13 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      releasedSessions,
       shapingsMigrations,
       requestsMigrations,
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      fixLoopMigrations,
+      releasedFixLoop,
       orchestratorBeforeClarifications,
     ]);
     await store.destroy();

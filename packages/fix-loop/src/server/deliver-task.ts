@@ -7,9 +7,9 @@ import { inputKeys } from "../domain/input-keys.ts";
 import { latestSession } from "./build-facts.ts";
 import { readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
+import { fitTask } from "./fit-task.ts";
 import { implementerRequest } from "./implementer-request.ts";
 import { newSession } from "./round-session.ts";
-import { implementerTask } from "./task-text.ts";
 import { openFindings, unitFindings } from "./unit-findings.ts";
 
 export type Delivery = {
@@ -24,10 +24,17 @@ export type Delivered =
   | { readonly kind: "delivered"; readonly session: LoopSession }
   /** The session of the round cannot be reattached. */
   | { readonly kind: "lost" }
+  /** The session runs a turn or waits for its launch; the effort is set once that is over. */
+  | { readonly kind: "busy" }
+  /** The change has closed. */
+  | { readonly kind: "work-closed" }
   | { readonly kind: "workspace-failed" };
 
 /** Opens the reserved session, closing the one it follows. */
-async function openSession(rt: LoopRuntime, d: Delivery): Promise<"opened" | "workspace-failed"> {
+async function openSession(
+  rt: LoopRuntime,
+  d: Delivery,
+): Promise<"opened" | "workspace-failed" | "work-closed"> {
   const { build, state, unit } = d;
   const worktree = await rt.units.worktree(build.changeId, unit.name);
   if (!worktree.ok) return "workspace-failed";
@@ -48,8 +55,9 @@ async function openSession(rt: LoopRuntime, d: Delivery): Promise<"opened" | "wo
   });
   if (choice.close !== undefined) await rt.sessions.close(choice.close);
   const opened = await rt.sessions.open(request);
-  if (!opened.ok) throw new Error(`implementer session refused: ${opened.error.code}`);
-  return "opened";
+  if (opened.ok) return "opened";
+  if (opened.error.code === "work-closed") return "work-closed";
+  throw new Error(`implementer session refused: ${opened.error.code}`);
 }
 
 /** Whether the task's session was opened for this round, not resumed from an earlier one. */
@@ -68,7 +76,7 @@ async function taskText(
   const history = fresh && later ? attempts.filter((a) => a.taskId !== state.taskId) : [];
   const phase = await rt.pack.context(build.changeId, "implementer");
   const { toFix, keepsOpen } = await unitFindings(rt, build);
-  return implementerTask({
+  return fitTask({
     ...(phase ? { phase } : {}),
     changeName: d.change.name,
     unit: d.unit,
@@ -79,17 +87,24 @@ async function taskText(
   });
 }
 
-async function raiseEffort(rt: LoopRuntime, d: Delivery, session: LoopSession): Promise<void> {
+/** Sets the effort the round asks for; `done` also when the agent refused it, which is logged. */
+async function raiseEffort(
+  rt: LoopRuntime,
+  d: Delivery,
+  session: LoopSession,
+): Promise<"done" | "busy"> {
   const highestFrom = firstRoundOf("resume-round-four", d.state.round);
-  if (highestFrom === undefined) return;
+  if (highestFrom === undefined) return "done";
   const set = await rt.sessions.setFixRoundEffort(session.id, highestFrom);
-  if (set.ok) return;
+  if (set.ok) return "done";
+  if (set.error.code === "session-busy") return "busy";
   rt.logger.warn("fix round effort not set", {
     changeId: d.build.changeId,
     unitId: d.build.unitId,
     sessionId: session.id,
     code: set.error.code,
   });
+  return "done";
 }
 
 /**
@@ -100,7 +115,8 @@ export async function deliverTask(rt: LoopRuntime, d: Delivery): Promise<Deliver
   const { build, state } = d;
   let session = await latestSession(rt, build, state.taskId);
   if (session === undefined) {
-    if ((await openSession(rt, d)) === "workspace-failed") return { kind: "workspace-failed" };
+    const opened = await openSession(rt, d);
+    if (opened !== "opened") return { kind: opened };
     session = await latestSession(rt, build, state.taskId);
     if (session === undefined) throw new Error("the opened implementer session is not stored");
   }
@@ -112,7 +128,9 @@ export async function deliverTask(rt: LoopRuntime, d: Delivery): Promise<Deliver
   const memo = `${key}:${session.id}`;
   if (rt.delivered.has(memo)) return { kind: "delivered", session };
   const attempts = await readRepo(rt).attemptsOfUnit(build.unitId);
-  if (!isFresh(d, attempts)) await raiseEffort(rt, d, session);
+  if (!isFresh(d, attempts) && (await raiseEffort(rt, d, session)) === "busy") {
+    return { kind: "busy" };
+  }
   const sent = await rt.sessions.enqueue(session.id, {
     projectId: build.projectId,
     class: "instruction",
