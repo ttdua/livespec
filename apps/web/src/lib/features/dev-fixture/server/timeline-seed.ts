@@ -304,10 +304,31 @@ async function seedUnits(ctx: TimelineContext): Promise<Ids> {
   };
 }
 
-async function seedIdle(ctx: TimelineContext): Promise<Ids> {
+/** The change in `define` whose main session is idle. */
+async function idleChange(ctx: TimelineContext) {
   const change = await createChange(ctx, CHANGE);
   await walkTo(ctx, change, "define");
-  return { [CHANGE]: change, main: await runMainSession(ctx, change) };
+  return { change, main: await runMainSession(ctx, change) };
+}
+
+async function seedIdle(ctx: TimelineContext): Promise<Ids> {
+  const { change, main } = await idleChange(ctx);
+  return { [CHANGE]: change, main };
+}
+
+/** The idle change in `define`, whose agent reported twice. */
+async function seedProgress(ctx: TimelineContext): Promise<Ids> {
+  const { ports } = ctx;
+  const { change, main } = await idleChange(ctx);
+  const reports = [
+    { text: "spec drafted", mark: "progress" },
+    { text: "waiting for the approval", mark: "ready" },
+  ] as const;
+  for (const report of reports) {
+    await ports.tick();
+    unwrap(await ports.changes.recordProgress(change, report, "agent"));
+  }
+  return { [CHANGE]: change, main };
 }
 
 async function seedPaused(ctx: TimelineContext): Promise<Ids> {
@@ -514,6 +535,7 @@ const SEEDS: Record<TimelineScenario, Seed> = {
   units: seedUnits,
   paused: seedPaused,
   idle: seedIdle,
+  progress: seedProgress,
   activity: seedActivity,
   shaping: seedShaping,
   "shaping-spec-source": seedShapingSpecSource,

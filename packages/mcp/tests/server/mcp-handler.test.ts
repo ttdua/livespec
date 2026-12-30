@@ -1,8 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf, isRecord, ok } from "@livespec/contracts";
 import { ManualClock } from "@livespec/contracts/fakes";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as v from "valibot";
 import type { SessionBinding } from "../../src/domain/binding.ts";
 import { defineTool } from "../../src/domain/tool.ts";
@@ -11,6 +9,7 @@ import { createSessionTokens } from "../../src/services/session-tokens.ts";
 import { createToolCalls } from "../../src/services/tool-calls.ts";
 import { RecordingAuditLog } from "../testing/recording-audit-log.ts";
 import { recordingLogger, recordingTracer } from "../testing/recording.ts";
+import { connectMcpClient } from "../testing/http-client.ts";
 import { createMcpHandler } from "../../src/server/mcp-handler.ts";
 
 const binding = (role: SessionBinding["role"]): SessionBinding => ({
@@ -19,6 +18,11 @@ const binding = (role: SessionBinding["role"]): SessionBinding => ({
   subject: { kind: "change", id: idOf("change", "c1") },
   role,
   taskId: "t1",
+});
+
+const clients: Awaited<ReturnType<typeof connectMcpClient>>[] = [];
+afterEach(async () => {
+  for (const client of clients.splice(0)) await client.close();
 });
 
 function setup() {
@@ -76,13 +80,8 @@ function setup() {
     return r.value;
   };
   const connect = async (token: string) => {
-    const client = new Client({ name: "test", version: "1" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL("http://127.0.0.1/mcp"), {
-        fetch: (url, init) => handler(new Request(url, init)),
-        requestInit: { headers: { authorization: `Bearer ${token}` } },
-      }),
-    );
+    const client = await connectMcpClient(handler, token);
+    clients.push(client);
     return client;
   };
   const post = (headers: Record<string, string> = {}, body: string = LIST) =>

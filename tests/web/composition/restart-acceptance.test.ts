@@ -18,23 +18,9 @@ import {
   StoreToken,
   UserAnswersToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import { startEffects } from "../../../apps/web/src/lib/server/composition/wire.ts";
-import {
-  ScriptedAcpSessions,
-  seedProject,
-  sessionStartOf,
-  startChange,
-  until,
-} from "../support/sessions.ts";
+import { ScriptedAcpSessions, seedProject, startChange, until } from "../support/sessions.ts";
 import { requirementSource } from "./support/requirement-source.ts";
-import {
-  holderOf,
-  ORIGIN,
-  restartHarness,
-  sessionsOf,
-  stateOf,
-  unresumable,
-} from "./support/restarts.ts";
+import { holderOf, ORIGIN, restartHarness, sessionsOf, stateOf } from "./support/restarts.ts";
 
 const harness = restartHarness();
 const { wire, stop } = harness;
@@ -51,16 +37,6 @@ const CONTEXT = "# Change context\n\nCap per IP";
 const CONTINUE = "The app restarted while you were working. Continue your task.";
 const handoffText = (from: SessionId) =>
   `You continue the work of session ${from}, which was replaced. Its unread Inputs were moved to you.`;
-
-/** The app after the restart, once its effects have run and its start step has ended. */
-async function restart(resumes: boolean) {
-  const port = resumes ? new ScriptedAcpSessions() : unresumable();
-  const app = wire(port, EXTRA);
-  await startEffects(app);
-  app.resolve(McpOriginToken).set(ORIGIN);
-  await sessionStartOf(app);
-  return { app, port };
-}
 
 const inputsOf = (app: Scope, sessionId: SessionId) =>
   app.resolve(InputQueueToken).list({ sessionId });
@@ -129,7 +105,7 @@ describe.each(AGENTS)("a restart right after the Start commit, $agent", ({ resum
     expect(await sessionsOf(first, changeId)).toEqual([]);
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const s1 = await onlyMainSession(app, changeId);
     expect(await received(app, port, changeId, s1)).toEqual([
@@ -153,7 +129,7 @@ describe.each(AGENTS)("a restart while the main session starts, $agent", ({ resu
     const entry = await textOf(first, s1, ":phase:");
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const s2 = await onlyMainSession(app, changeId);
     expect(s2).not.toBe(s1);
@@ -177,7 +153,7 @@ describe.each(AGENTS)("a restart with an unread Input, $agent", ({ resumes }) =>
     expect(await stateOfInput(first, s1, "still queued")).toBe("queued");
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const current = await onlyMainSession(app, changeId);
     expect(current === s1).toBe(resumes);
@@ -195,7 +171,7 @@ describe.each(AGENTS)("a restart during a turn, $agent", ({ resumes }) => {
     await runningTurn(first, projectId, changeId, s1);
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const current = await onlyMainSession(app, changeId);
     expect(current === s1).toBe(resumes);
@@ -273,7 +249,7 @@ describe.each(AGENTS)("a restart with a request that waits, $agent", ({ resumes 
     const { app: first, changeId, s1, entry, requestId } = await asked(request.kind);
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const current = await onlyMainSession(app, changeId);
     expect(current === s1).toBe(resumes);
@@ -307,7 +283,7 @@ describe.each(AGENTS)("a restart after the answer and before its effect, $agent"
     expect(await stateOf(first, changeId, s1)).toBe("idle");
     await stop(first);
 
-    const { app, port } = await restart(resumes);
+    const { app, port } = await harness.restart(resumes, EXTRA);
 
     const current = await onlyMainSession(app, changeId);
     expect(current === s1).toBe(resumes);

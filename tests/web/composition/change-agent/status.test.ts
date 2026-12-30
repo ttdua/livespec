@@ -174,7 +174,7 @@ describe("Status of a change", () => {
     expect(await mainStatus(w)).toEqual({
       subject: { kind: "change", id: w.changeId, title: "per-ip-cap" },
       phase: "define",
-      status: expect.any(String),
+      status: "running",
       openRequests: [],
       units: [],
       allowedActions: MAIN_TOOLS,
@@ -185,6 +185,13 @@ describe("Status of a change", () => {
         drafts: [],
       },
     });
+  });
+
+  test("a change whose Define gate waits for the user is waiting for you", async () => {
+    const w = await harness.started();
+    await writeDrafts(w);
+    await requestedGate(w);
+    expect((await mainStatus(w)).status).toBe("waiting-for-you");
   });
 
   test("Status after the approval", async () => {
