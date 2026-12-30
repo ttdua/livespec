@@ -9,17 +9,19 @@ import {
   ChangesToken,
   DurableDocsToken,
   InputQueueToken,
-  McpOriginToken,
   RequestsToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { startEffects } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 import { requestScope } from "../../support/helpers.ts";
-import { bearerOf, ScriptedAcpSessions, sessionStartOf, until } from "../../support/sessions.ts";
-import { holderOf, ORIGIN, stateOf, unresumable } from "../support/restarts.ts";
+import { bearerOf, until } from "../../support/sessions.ts";
+import { holderOf, stateOf } from "../support/restarts.ts";
 import { agentHarness, userAnswers, type AgentWorld } from "./support.ts";
 
 const harness = agentHarness();
-afterEach(() => harness.cleanUp());
+const clients: Awaited<ReturnType<typeof connectMcpClient>>[] = [];
+afterEach(async () => {
+  for (const client of clients.splice(0)) await client.close();
+  await harness.cleanUp();
+});
 
 /** The app, the change and the agent of one main session. */
 type Running = Pick<AgentWorld, "app" | "port" | "projectId" | "changeId">;
@@ -35,6 +37,7 @@ async function agentOf({ app, port }: Running, sessionId: SessionId) {
       }),
     bearerOf(port.requestOf(sessionId)),
   );
+  clients.push(client);
   const answerOf = async (name: string, args: Record<string, unknown>) => {
     const result = await client.callTool({ name, arguments: args });
     const first: unknown = Array.isArray(result.content) ? result.content[0] : undefined;
@@ -114,16 +117,6 @@ async function settled({ app, port }: Running, changeId: ChangeId, sessionId: Se
   }, "every Input read");
 }
 
-/** The app after a restart, with its effects run and its start step ended. */
-async function restarted(w: AgentWorld, resumes: boolean): Promise<Running> {
-  const port = resumes ? new ScriptedAcpSessions() : unresumable();
-  const app = harness.wire(port);
-  await startEffects(app);
-  app.resolve(McpOriginToken).set(ORIGIN);
-  await sessionStartOf(app);
-  return { app, port, projectId: w.projectId, changeId: w.changeId };
-}
-
 describe("Main agent tools in the app", () => {
   test("From Start to an approved Define gate", async () => {
     const w = await harness.started();
@@ -167,7 +160,11 @@ describe("Main agent tools in the app", () => {
       expect(drafts.delta?.ops).toHaveLength(2);
       await harness.stop(w.app);
 
-      const after = await restarted(w, resumes);
+      const after = {
+        ...(await harness.restart(resumes)),
+        projectId: w.projectId,
+        changeId: w.changeId,
+      };
       const current = await holderOf(after.app, w.changeId);
       expect(current === w.s1).toBe(resumes);
       await settled(after, w.changeId, current);
@@ -176,9 +173,10 @@ describe("Main agent tools in the app", () => {
       const agent = await agentOf(after, current);
       if (!resumes) {
         // Nothing the successor was told holds the notes: its status is where it reads them.
-        expect(after.port.delivered(current).map((d) => d.text)).not.toContainEqual(
-          expect.stringContaining(NOTES),
-        );
+        const delivered = after.port.delivered(current).map((d) => d.text);
+        expect(delivered).not.toEqual([]);
+        const told = [...delivered, ...after.port.receivedPreambles(current)];
+        expect(told).not.toContainEqual(expect.stringContaining(NOTES));
       }
       expect((await agent.ok("get_status")).openRequests).toMatchObject([
         { id: asked.requestId, awaitingRevision: true, requestedChanges: { notes: NOTES } },
