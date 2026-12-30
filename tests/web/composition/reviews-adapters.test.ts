@@ -10,6 +10,7 @@ import {
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
 import { createInputQueue, inputsMigrations, sqliteInputsRepositories } from "@livespec/inputs";
+import { contextKey } from "../../../packages/changes/src/server/brief-main-session.ts";
 import type { PackVersion } from "@livespec/packs";
 import type { Resolution } from "@livespec/references/server";
 import { createTestStore } from "@livespec/store/testing";
@@ -312,6 +313,34 @@ describe("handoffInputsOf", () => {
       await s.store.dispose();
     }
   });
+  test("the context key the handoff writes is the one held finds, with and without a session suffix", async () => {
+    const suffixed = await handoffSetup();
+    try {
+      await suffixed.enqueue(`${contextKey(C)}:${MAIN}`);
+      const held = await handoffInputsOf(
+        suffixed.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
+      expect(held?.context).toBe("t");
+    } finally {
+      await suffixed.store.dispose();
+    }
+
+    const plain = await handoffSetup();
+    try {
+      await plain.enqueue(contextKey(C));
+      const held = await handoffInputsOf(
+        plain.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
+      expect(held?.context).toBe("t");
+    } finally {
+      await plain.store.dispose();
+    }
+  });
+
   test("unread Inputs of earlier main sessions are on their way to the holder", async () => {
     const s = await handoffSetup();
     try {
