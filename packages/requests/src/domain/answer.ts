@@ -1,5 +1,6 @@
 import { err, ok } from "@livespec/contracts";
 import {
+  DISCUSSION_KEY_PREFIX,
   advance,
   makeEvent,
   refuse,
@@ -63,7 +64,7 @@ function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[]
   return [
     {
       class: "answer",
-      key: `request:${r.id}:answer`,
+      key: `${DISCUSSION_KEY_PREFIX}${r.id}:answer`,
       text: `${choiceText(r, answer.optionId, answer.ownAnswer)}${notes}`,
       ...triggerOf(requestTrigger(r, r.round, "answered")),
     },

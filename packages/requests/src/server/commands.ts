@@ -10,6 +10,7 @@ import { validateNewRequest } from "../validate/validate-request.ts";
 import { admit } from "./admission.ts";
 import { factsOf, readRepo, type RequestUnit, type RequestsServiceDeps } from "./deps.ts";
 import { existingOrBlocked, insertInUnit } from "./insert.ts";
+import { recipientOf } from "./recipient.ts";
 import { noFacts, runCommand, type RequestResult } from "./run-command.ts";
 
 async function insertNew(
@@ -23,7 +24,10 @@ async function insertNew(
   return value;
 }
 
-/** Validates, checks key and open gate, runs the port checks outside the unit, then inserts. */
+/**
+ * Validates, checks the key and the gates of the origin, runs the port checks outside the unit,
+ * then inserts.
+ */
 export async function open(
   deps: RequestsServiceDeps,
   span: Span,
@@ -95,8 +99,9 @@ export async function reply(
   text: string,
 ): Promise<RequestResult<ThreadMessage>> {
   const ran = await runCommand(deps, span, id, {
-    gather: async (read) => ok(await askerHolderOf(deps, read)),
-    decide: (request, holder, f) => decideReply(request, sessionId, text, holder, f),
+    gather: async (read) =>
+      ok(read.state.stage === "open" ? await recipientOf(deps, read) : undefined),
+    decide: (request, recipient, f) => decideReply(request, sessionId, text, recipient, f),
   });
   if (!ran.ok) return ran;
   const { message } = ran.value;
