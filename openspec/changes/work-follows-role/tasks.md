@@ -70,9 +70,9 @@ Blocked by: 6
 
 Blocked by: 6
 
-- [ ] 9.1 The `reviews.handoff` effect, stored with the disposition
-- [ ] 9.2 The check after a briefing
-- [ ] 9.3 Findings already handed over are left out of a new context
+- [x] 9.1 The `reviews.handoff` effect, stored with the disposition
+- [x] 9.2 The check after a briefing
+- [x] 9.3 Findings already handed over are left out of a new context
 
 ## 10. Fix loop: successors, busy sessions and late reviewers
 
