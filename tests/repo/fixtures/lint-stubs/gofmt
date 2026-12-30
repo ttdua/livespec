@@ -1,0 +1,9 @@
+#!/bin/sh
+line="${0##*/} $*"
+echo "$line" >>"$STUB_LOG"
+if [ -n "${STUB_KILL:-}" ]; then
+  case "$line" in "$STUB_KILL"*) kill -9 "$PPID" ;; esac
+fi
+if [ -n "${STUB_FAIL:-}" ]; then
+  case "$line" in "$STUB_FAIL"*) exit 1 ;; esac
+fi

@@ -1,6 +1,8 @@
+import { Glob } from "bun";
 import { expect, test } from "bun:test";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
+import { withoutGitEnv } from "../../packages/repo-git/tests/support/temp";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 
 type Command = string | { cmd?: string; task?: string; if?: string; vars?: object };
@@ -16,6 +18,8 @@ type Task = {
   preconditions?: unknown[];
   sources?: unknown[];
   generates?: string[];
+  dir?: string;
+  use_gitignore?: boolean;
   vars?: Record<string, unknown>;
 };
 type Taskfile = { version: string; set?: string[]; tasks: Record<string, Task> };
@@ -41,6 +45,47 @@ const cmdText = (task: Task): string =>
   (task.cmds ?? []).map((c) => (typeof c === "string" ? c : (c.cmd ?? ""))).join("\n");
 const depNames = (task: Task): string[] =>
   (task.deps ?? []).map((d) => (typeof d === "string" ? d : isRecord(d) ? String(d.task) : ""));
+
+/** Whether `pattern` names the dot of each hidden segment of `path`; go-task's wildcards skip those. */
+const namesHidden = (pattern: string, path: string): boolean => {
+  const dotted = pattern
+    .replaceAll("{.,}", ".")
+    .split("/")
+    .filter((part) => part.startsWith("."));
+  return path
+    .split("/")
+    .every((part) => !part.startsWith(".") || dotted.some((name) => new Glob(name).match(part)));
+};
+
+/** Whether `path`, relative to the repository root, is in the `sources` of task `name`. */
+function covers(name: string, path: string): boolean {
+  const { sources = [], dir = "." } = taskOf(name);
+  const matches = (pattern: string): boolean => {
+    const fromRoot = pattern.startsWith("{{.ROOT_DIR}}/")
+      ? pattern.slice("{{.ROOT_DIR}}/".length)
+      : join(dir, pattern);
+    return new Glob(fromRoot).match(path);
+  };
+  return (
+    sources.some(
+      (source) => typeof source === "string" && matches(source) && namesHidden(source, path),
+    ) && !sources.some((source) => isRecord(source) && matches(String(source.exclude)))
+  );
+}
+
+/** Asserts that task `name` has the skippable-check shape and returns the commands it guards. */
+function checkCommands(name: string): string[] {
+  const task = taskOf(name);
+  const commands = cmdText(task).split("\n");
+  const marker = '"{{.PASSED}}/{{.TASK}}"';
+  expect({ name, generates: task.generates, first: commands[0], last: commands.at(-1) }).toEqual({
+    name,
+    generates: ["{{.PASSED}}/{{.TASK}}"],
+    first: `rm -f ${marker}`,
+    last: `mkdir -p "{{.PASSED}}" && touch ${marker}`,
+  });
+  return commands.slice(1, -1);
+}
 
 const CONTRACT = [
   "fmt",
@@ -204,16 +249,23 @@ test("warnings fail lint and web typecheck", async () => {
 });
 
 test("lint and format run on Bun's own tools", () => {
-  expect(cmdText(taskOf("lint:ts"))).toBe("bun lint --no-script --type-aware --deny-warnings");
+  expect(checkCommands("lint:ts")).toEqual(["bun lint --no-script --type-aware --deny-warnings"]);
   expect(cmdText(taskOf("lint:format"))).toBe("bun fmt --no-script --check");
   expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
 });
 
 test("lint:rust runs the production rules", () => {
-  expect(cmdText(taskOf("lint:rust")).split("\n")).toEqual([
+  expect(checkCommands("lint:rust")).toEqual([
     "cargo fmt --all -- --check",
     "cargo clippy --workspace --all-targets -- -D warnings",
     "cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes",
+  ]);
+});
+
+test("lint:go runs gofmt and go vet", () => {
+  expect(checkCommands("lint:go")).toEqual([
+    'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }',
+    "go vet ./...",
   ]);
 });
 
@@ -240,11 +292,9 @@ test("type check leaves use bun check, the web leaf uses svelte-check", () => {
     ["design", "scripts/design"],
     ["pi-acp", "crates/pi-acp"],
   ] as const) {
-    expect(cmdText(taskOf(`lint:types:${leaf}`)).trim()).toBe(
-      `bun check --no-script -p ${project}`,
-    );
+    expect(checkCommands(`lint:types:${leaf}`)).toEqual([`bun check --no-script -p ${project}`]);
   }
-  expect(cmdText(taskOf("lint:types:web")).trim()).toBe("bun run --cwd apps/web typecheck");
+  expect(checkCommands("lint:types:web")).toEqual(["bun run --cwd apps/web typecheck"]);
 });
 
 test("the web typecheck runs svelte-check on TypeScript 7.1", async () => {
@@ -341,6 +391,54 @@ test("skippable leaves declare complete sources", () => {
     });
   }
   expect(taskOf("build:web").generates).toEqual(["apps/web/build/server"]);
+});
+
+const trackedFiles = async (): Promise<string[]> =>
+  (await Bun.$`git ls-files -z`.cwd(ROOT).env(withoutGitEnv(process.env)).text())
+    .split("\0")
+    .filter(Boolean);
+
+test("language lint sources cover every tracked file", async () => {
+  const tracked = await trackedFiles();
+  const scripts = /\.(?:[cm]?tsx?|[cm]?js|jsx|svelte|json)$/;
+  const candidates: Record<string, string[]> = {
+    "lint:ts": tracked.filter(
+      (path) => scripts.test(path) && !/^(?:\.e2e\/|(?:docs|openspec)\/.*\.json$)/.test(path),
+    ),
+    "lint:rust": tracked.filter(
+      (path) =>
+        path.startsWith("crates/") || ["Cargo.toml", "Cargo.lock", "clippy.toml"].includes(path),
+    ),
+    "lint:go": tracked.filter((path) => path.startsWith("crates/pi-acp/pig-bridge/")),
+  };
+  const configuration: Record<string, string[]> = {
+    "lint:ts": [".oxlintrc.json", "bunfig.toml", "bun.lock", "Taskfile.yml"],
+    "lint:rust": ["Taskfile.yml"],
+    "lint:go": ["Taskfile.yml"],
+  };
+  for (const [name, files] of Object.entries(candidates)) {
+    expect({ name, empty: files.length === 0 }).toEqual({ name, empty: false });
+    const uncovered = [...files, ...(configuration[name] ?? [])].filter(
+      (path) => !covers(name, path),
+    );
+    expect({ name, uncovered }).toEqual({ name, uncovered: [] });
+    expect({ name, gitignore: taskOf(name).use_gitignore }).toEqual({ name, gitignore: true });
+  }
+});
+
+test("Rust embeds are covered", async () => {
+  const sources = (await trackedFiles()).filter(
+    (path) => path.startsWith("crates/") && path.endsWith(".rs"),
+  );
+  const embedded: string[] = [];
+  for (const file of sources) {
+    const text = await Bun.file(resolve(ROOT, file)).text();
+    for (const [, target = ""] of text.matchAll(/\binclude_(?:str|bytes)!\(\s*"([^"]+)"/g)) {
+      embedded.push(join(dirname(file), target));
+    }
+  }
+  expect(embedded).toContain("packages/telemetry/tests/scrub.vectors.json");
+  expect(embedded.filter((path) => !covers("lint:rust", path))).toEqual([]);
 });
 
 test("type error fails the fast check and names the file", async () => {

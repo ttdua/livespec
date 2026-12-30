@@ -150,3 +150,8 @@ test("names the lint and format configuration", () => {
   expect(agents).toContain("bunfig.toml");
   expect(agents).not.toContain(".oxfmtrc");
 });
+
+test("documents skipped lints", () => {
+  expect(agents).toContain("task --force lint:rust");
+  expect(agents).toContain("task --force lint:go");
+});
