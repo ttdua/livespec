@@ -67,6 +67,8 @@
 | `decideRevise`, `decideReply` | modified | gain `holder: SessionId \| undefined` before `f` | no |
 | `ParentSessions` (`@livespec/scouts`) | modified | `holderOf(dispatcher: SessionId, subject: SurveySubject): Promise<SessionId \| undefined>`, `undefined` for a closed subject; replaces `latestOfRole` | yes |
 | `HandoffInputs` (`@livespec/reviews`) | modified | `held(changeId: ChangeId): Promise<{ session: SessionId; context?: string; handoffs: ReadonlySet<FindingId> } \| undefined>` replaces `contextDelivered`; `enqueue` as today, class `signal` | yes |
+| `InputListScope` (`@livespec/inputs`) | modified | `+ { readonly sessionIds: readonly SessionId[] }`, in position order across the sessions. Added during apply: `held` has to see the unread Inputs of earlier main sessions in one query, and the only other scope reads the whole project. Approved by the user on 2026-12-30 | yes |
+| `HeldHandoffs`, `handoffKey`, `findingOfHandoffKey` (`@livespec/reviews`) | new | the answer of `HandoffInputs.held`; `(id: FindingId) => string`; `(key: string) => FindingId \| undefined`. Added during apply so that the key format is written once. Approved by the user on 2026-12-30 | yes |
 | Effect `reviews.handoff` | new | key `finding:<id>:handoff`; payload `{ findingId }` | stored |
 | `ReviewsService.findingsForContext`, `handOverIncoming` | new | `(changeId) => Promise<readonly IncomingFinding[]>`; `(changeId) => Promise<void>` | yes |
 | `LoopOpenRequest.follows` | new | `SessionId`, optional | yes |
