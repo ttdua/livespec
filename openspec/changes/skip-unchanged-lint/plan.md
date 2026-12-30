@@ -33,7 +33,7 @@
 | `vars.PASSED` in `Taskfile.yml` | new | `"{{.ROOT_DIR}}/.task/passed"` | no |
 | Success marker | new | empty file `.task/passed/<task name>`, for example `.task/passed/lint:ts` | no |
 | Skippable check | new | `generates: ["{{.PASSED}}/{{.TASK}}"]`; first command `rm -f "{{.PASSED}}/{{.TASK}}"`; last command `mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"` | no |
-| `lint:ts` sources | new | `use_gitignore: true`; `**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}`, `.oxlintrc.json`, `.gitignore`, `apps/web/static/**`, `bunfig.toml`, `bun.lock`, `Taskfile.yml`, `exclude: .e2e/**` | no |
+| `lint:ts` sources | new | `use_gitignore: true`; `**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}`, `**/.*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}` (go-task wildcards skip hidden files, so the dot is named; `covers` follows the same rule), `.oxlintrc.json`, `.gitignore`, `apps/web/static/**`, `bunfig.toml`, `bun.lock`, `Taskfile.yml`, `exclude: .e2e/**` | no |
 | `lint:rust` sources | new | `use_gitignore: true`; `crates/**`, `Cargo.toml`, `Cargo.lock`, `{.,}clippy.toml`, `{.,}rustfmt.toml`, `rust-toolchain*`, `.cargo/**`, `packages/telemetry/tests/scrub.vectors.json`, `Taskfile.yml` | no |
 | `lint:go` sources | new | `use_gitignore: true`; relative to its `dir`: `**`, and `{{.ROOT_DIR}}/Taskfile.yml` | no |
 | Stub commands | new | `tests/repo/fixtures/lint-stubs/{bun,bunx,cargo,go,gofmt}`: append `<name> <args>` as one line to `$STUB_LOG`; exit 1 when `<name> <args>` starts with a non-empty `$STUB_FAIL`; run `kill -9 $PPID` when it starts with a non-empty `$STUB_KILL` | no |

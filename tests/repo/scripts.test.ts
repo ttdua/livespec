@@ -46,6 +46,17 @@ const cmdText = (task: Task): string =>
 const depNames = (task: Task): string[] =>
   (task.deps ?? []).map((d) => (typeof d === "string" ? d : isRecord(d) ? String(d.task) : ""));
 
+/** Whether `pattern` names the dot of each hidden segment of `path`; go-task's wildcards skip those. */
+const namesHidden = (pattern: string, path: string): boolean => {
+  const dotted = pattern
+    .replaceAll("{.,}", ".")
+    .split("/")
+    .filter((part) => part.startsWith("."));
+  return path
+    .split("/")
+    .every((part) => !part.startsWith(".") || dotted.some((name) => new Glob(name).match(part)));
+};
+
 /** Whether `path`, relative to the repository root, is in the `sources` of task `name`. */
 function covers(name: string, path: string): boolean {
   const { sources = [], dir = "." } = taskOf(name);
@@ -56,8 +67,9 @@ function covers(name: string, path: string): boolean {
     return new Glob(fromRoot).match(path);
   };
   return (
-    sources.some((source) => typeof source === "string" && matches(source)) &&
-    !sources.some((source) => isRecord(source) && matches(String(source.exclude)))
+    sources.some(
+      (source) => typeof source === "string" && matches(source) && namesHidden(source, path),
+    ) && !sources.some((source) => isRecord(source) && matches(String(source.exclude)))
   );
 }
 

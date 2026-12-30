@@ -179,6 +179,7 @@ tasks:
     use_gitignore: true
     sources:
       - "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "**/.*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
       - .oxlintrc.json
       - .gitignore
       - apps/web/static/**
