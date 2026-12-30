@@ -116,6 +116,17 @@ function eventsFor(
   }));
 }
 
+/** Removes a change's delta and locks; the revision rises when the delta held an operation. */
+export async function clearDelta(
+  tx: DocsTx,
+  c: ChangeId,
+  ops: readonly DeltaOp[],
+  at: Date,
+): Promise<void> {
+  if (ops.length > 0) await tx.bumpRevision(c, at);
+  await tx.clearChange(c);
+}
+
 /** Applies a change's delta inside `tx`; a refusal returns before the first write. */
 export async function applyOnMerge(
   d: ApplyDeps,
@@ -137,7 +148,7 @@ export async function applyOnMerge(
   const createdAt = d.clock.now();
   const planned = plannedVersions(living, ops, result);
   for (const v of planned) await tx.insertVersion(p, { ...v, changeId: c, createdAt });
-  await tx.clearChange(c);
+  await clearDelta(tx, c, ops, createdAt);
   const versions = planned.map((v) => ({ itemId: v.itemId, version: v.version }));
   const events = eventsFor(d, p, versions, createdAt);
   for (const event of events) tx.recordEvent(event);

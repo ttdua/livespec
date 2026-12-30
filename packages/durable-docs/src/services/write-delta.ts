@@ -5,20 +5,18 @@ import {
   type ChangeId,
   type DocId,
   type DomainError,
-  type IdGenerator,
   type Result,
 } from "@livespec/contracts";
 import { lockHolder, locksFor, type WantedLock } from "../domain/locks.ts";
 import type { SpecConcurrency, SpecLock } from "../domain/records.ts";
 import type { DocsTx } from "../ports.ts";
+import type { ApplyDeps } from "./apply.ts";
 import { cascade, type Cascade } from "./cascade.ts";
 import { checkWrite, type WriteContext } from "./checks.ts";
 import type { DeltaWrite } from "./durable-docs.ts";
 import { mergeOp, type Merged } from "./merge-op.ts";
 
 export type WriteCode = "invalid-op" | "spec-locked";
-
-export type WriteDeps = { readonly ids: IdGenerator };
 
 /** Result of a write and the item it concerns (`null` for an add refused before it got an id). */
 export type WriteOutcome = {
@@ -78,7 +76,7 @@ function refuse(itemId: DocId | null, error: DomainError<WriteCode>): WriteOutco
  * first write, because a refusal is returned as a value and the transaction commits.
  */
 export async function writeDelta(
-  d: WriteDeps,
+  d: ApplyDeps,
   tx: DocsTx,
   w: DeltaWrite,
   mode: SpecConcurrency,
@@ -98,6 +96,7 @@ export async function writeDelta(
   if (locked !== undefined) return refuse(itemId, locked);
   const effects = cascade(merged, ctx);
   await store(tx, w, effects, locks);
+  await tx.bumpRevision(w.changeId, d.clock.now());
   const newLocks = hasNewLock(held, locks, w.changeId);
   return { result: ok({ itemId }), itemId, touched: touchedBy(effects), newLocks };
 }

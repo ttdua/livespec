@@ -16,6 +16,8 @@ import {
   createDurableDocs,
   discardDeltaInUnit,
   docsMigrations,
+  hasDeltaInUnit,
+  writeDeltaInUnit,
   type DocsTables,
 } from "../../src/index.ts";
 import { recordingLogger } from "../testing.ts";
@@ -35,9 +37,10 @@ async function setup() {
   const bus = new InMemoryEventBus();
   const { logger } = recordingLogger();
   let mode: SpecConcurrency = "lock";
+  const concurrency = { mode: async () => mode };
   const docs = createDurableDocs({
     repo: createDocsRepository(store.db, clock),
-    concurrency: { mode: async () => mode },
+    concurrency,
     clock,
     ids,
     logger,
@@ -50,6 +53,7 @@ async function setup() {
     ids,
     bus,
     logger,
+    concurrency,
     docs,
     setMode: (next: SpecConcurrency) => {
       mode = next;
@@ -202,5 +206,81 @@ describe("discardDeltaInUnit", () => {
     ]);
     expect(must(events[0]).occurredAt).toEqual(START);
     expect(publishedCount()).toBe(before);
+  });
+});
+
+const termWrite = (name: string, changeId = A) => ({
+  projectId: P,
+  changeId,
+  op: "add" as const,
+  kind: "glossary-term",
+  content: content.term(name),
+});
+
+describe("writeDeltaInUnit", () => {
+  test("Write rolls back with the caller", async () => {
+    const term = await livingTerm();
+    await h.addTerm("Kept");
+    const [draft, locks, published] = [
+      await h.docs.draft(P, A),
+      await h.docs.locks(P),
+      publishedCount(),
+    ];
+
+    const run = h.inUnit(async (unit) => {
+      const write = {
+        projectId: P,
+        changeId: A,
+        op: "change" as const,
+        itemId: term,
+        content: content.term("Unit", "Rolled back."),
+      };
+      unwrap(await writeDeltaInUnit(h, unit, write));
+      throw new Error("boom");
+    });
+
+    await expect(run).rejects.toThrow("boom");
+    expect(await h.docs.draft(P, A)).toEqual(draft);
+    expect(await h.docs.locks(P)).toEqual(locks);
+    expect(publishedCount()).toBe(published);
+  });
+
+  test("Refused write in a unit", async () => {
+    const term = await livingTerm();
+    unwrap(await h.changeTerm(term, B));
+
+    const { value, events } = await h.inUnit(async (unit) => {
+      const refused = await writeDeltaInUnit(h, unit, {
+        projectId: P,
+        changeId: A,
+        op: "change",
+        itemId: term,
+        content: content.term("Unit", "by a"),
+      });
+      const accepted = await writeDeltaInUnit(h, unit, termWrite("Other"));
+      return { refused, accepted };
+    });
+
+    expect(value.refused.ok ? "written" : value.refused.error.code).toBe("spec-locked");
+    const { itemId } = unwrap(value.accepted);
+    expect((await h.docs.delta(A)).map((o) => o.itemId)).toEqual([itemId]);
+    expect(events.map((e) => e.type)).toEqual(["doc.delta-changed", "doc.locks-changed"]);
+    expect(events.map((e) => e.payload)).toEqual([
+      { changeId: A, itemIds: [itemId] },
+      { changeId: A },
+    ]);
+    expect((await h.docs.draft(P, A))?.revision).toBe(1);
+  });
+});
+
+describe("hasDeltaInUnit", () => {
+  test("a write of the same unit is seen", async () => {
+    const { value } = await h.inUnit(async (unit) => {
+      const before = await hasDeltaInUnit(unit, A);
+      unwrap(await writeDeltaInUnit(h, unit, termWrite("Unit")));
+      return [before, await hasDeltaInUnit(unit, A), await hasDeltaInUnit(unit, B)];
+    });
+
+    expect(value).toEqual([false, true, false]);
   });
 });

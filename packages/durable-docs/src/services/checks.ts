@@ -60,6 +60,9 @@ function targetOf(w: DeltaWrite, ctx: WriteContext): Checked<Target> {
     return ok({ kind: w.kind, living: undefined, own: undefined });
   }
   const target = resolveTarget(w.itemId, ctx);
+  if (target.ok && w.op === "change" && w.kind !== undefined && w.kind !== target.value.kind) {
+    return invalid(`item ${w.itemId} is a ${target.value.kind}, not of the given kind`);
+  }
   if (target.ok && w.op === "remove" && NOT_REMOVABLE.has(target.value.kind)) {
     return invalid(`a ${target.value.kind} cannot be removed`);
   }

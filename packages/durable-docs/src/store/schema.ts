@@ -41,11 +41,19 @@ export interface DocsLocksTable {
   change_id: string;
 }
 
+export interface DocsDeltaRevisionsTable {
+  change_id: string;
+  revision: number;
+  /** Milliseconds since epoch. */
+  updated_at: number;
+}
+
 export interface DocsTables {
   docs_items: DocsItemsTable;
   docs_versions: DocsVersionsTable;
   docs_delta_ops: DocsDeltaOpsTable;
   docs_locks: DocsLocksTable;
+  docs_delta_revisions: DocsDeltaRevisionsTable;
 }
 
 /** Tables of the database the docs repository runs on. */
@@ -100,6 +108,21 @@ export const docsMigrations: ModuleMigrations = {
             change_id text not null,
             primary key (project_id, lock_key, scope)
           )
+        `.execute(trx);
+      },
+    },
+    "202701100000_docs_delta_revisions": {
+      up: async (trx) => {
+        await sql`
+          create table docs_delta_revisions (
+            change_id text primary key,
+            revision integer not null check (revision >= 1),
+            updated_at integer not null
+          )
+        `.execute(trx);
+        await sql`
+          insert into docs_delta_revisions (change_id, revision, updated_at)
+          select distinct change_id, 1, ${Date.now()} from docs_delta_ops
         `.execute(trx);
       },
     },

@@ -21,20 +21,30 @@ import { render, type RenderedFile } from "../domain/render.ts";
 import { validate, type ValidationIssue } from "../domain/validate.ts";
 import type { DocsRepository, DocsTx, SpecConcurrencySource } from "../ports.ts";
 import { currentVersions, type ApplyResult } from "./apply.ts";
-import { applyAndRelease, discardChange, domainEvent, locksEvents } from "./change-lifecycle.ts";
+import { applyAndRelease, deltaEvents, discardChange } from "./change-lifecycle.ts";
 import { groupOpenDeltas, type OpenDelta } from "./open-deltas.ts";
-import { writeDelta, type WriteOutcome } from "./write-delta.ts";
+import { writeDelta } from "./write-delta.ts";
 
 export type { ApplyResult } from "./apply.ts";
 export type { OpenDelta } from "./open-deltas.ts";
 
 export type DeltaWrite = { projectId: ProjectId; changeId: ChangeId } & (
   | { op: "add"; kind: string; content: unknown }
-  | { op: "change"; itemId: DocId; content: unknown }
+  /** `kind`, when given, must be the item's own kind, or the write is `invalid-op`. */
+  | { op: "change"; itemId: DocId; kind?: string; content: unknown }
   | { op: "remove"; itemId: DocId }
 );
 
+/** A change's draft delta: its operations with its revision and the time of the last write. */
+export type SpecDraft = {
+  readonly revision: number;
+  readonly updatedAt: Date;
+  readonly ops: readonly DeltaOp[];
+};
+
 export interface DurableDocs {
+  /** The change's draft in the project; nothing when it has no operation there. */
+  draft(p: ProjectId, c: ChangeId): Promise<SpecDraft | undefined>;
   living(p: ProjectId): Promise<readonly DocItem[]>;
   preview(p: ProjectId, c: ChangeId): Promise<readonly DocItem[]>;
   history(p: ProjectId, itemId: DocId): Async<readonly ItemVersion[], "not-found">;
@@ -72,17 +82,12 @@ async function docsOf(tx: DocsTx, p: ProjectId, c?: ChangeId): Promise<readonly 
   return applyDelta(living, ops);
 }
 
-/** Events of an accepted write: its touched items and, when it took a lock, the lock change. */
-function deltaEvents(
-  d: DurableDocsDeps,
-  p: ProjectId,
-  changeId: ChangeId,
-  outcome: WriteOutcome,
-): readonly DomainEvent[] {
-  return [
-    domainEvent(d, p, "doc.delta-changed", { changeId, itemIds: outcome.touched }),
-    ...locksEvents(d, p, changeId, outcome.newLocks),
-  ];
+async function draftOf(tx: DocsTx, p: ProjectId, c: ChangeId): Promise<SpecDraft | undefined> {
+  const ops = (await tx.ops(c)).filter((o) => o.projectId === p);
+  if (ops.length === 0) return undefined;
+  const revision = await tx.revision(c);
+  if (revision === undefined) throw new Error(`corrupt delta of change ${c}: no revision`);
+  return { ...revision, ops };
 }
 
 export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
@@ -94,6 +99,7 @@ export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
   const publish = (events: readonly DomainEvent[]) => publishAfterCommit(d.bus, events, d.logger);
 
   return {
+    draft: (p, c) => read("draft", (tx) => draftOf(tx, p, c)),
     living: (p) => read("living", (tx) => tx.living(p)),
     preview: (p, c) => read("preview", (tx) => docsOf(tx, p, c)),
     history: (p, itemId) =>

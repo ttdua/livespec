@@ -205,6 +205,26 @@ forEachRepository((setup) => {
     await expectInvalidOp(add());
   });
 
+  test("Wrong kind for an item", async () => {
+    await using h = await setup();
+    const [constraints] = await h.seed([{ kind: "constraints", content: content.text() }]);
+    const write = (kind: string) =>
+      h.docs.writeDelta({
+        projectId: P,
+        changeId: A,
+        op: "change",
+        itemId: must(constraints),
+        kind,
+        content: content.text("New."),
+      });
+    unwrap(await write("constraints"));
+    const delta = await h.docs.delta(A);
+
+    await expectInvalidOp(write("product"));
+
+    expect(await h.docs.delta(A)).toEqual(delta);
+  });
+
   test("Invalid draft is accepted", async () => {
     await using h = await setup();
     const [cap] = await h.seed([{ kind: "capability", content: content.capability() }]);

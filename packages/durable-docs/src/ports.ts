@@ -21,8 +21,12 @@ export interface DocsTx {
   addLock(l: SpecLock): Promise<void>;
   /** Creates the item row at version 1. */
   insertVersion(p: ProjectId, v: ItemVersion): Promise<void>;
-  /** Removes the ops and locks of a change. */
+  /** Removes the ops and locks of a change; its revision stays. */
   clearChange(c: ChangeId): Promise<void>;
+  /** Raises the delta revision of a change by 1, from 0, and sets the time of its last write. */
+  bumpRevision(c: ChangeId, at: Date): Promise<void>;
+  /** Delta revision of a change and the time it last rose; nothing before the first write. */
+  revision(c: ChangeId): Promise<{ revision: number; updatedAt: Date } | undefined>;
   /** Records a domain event of this transaction; projectors see it before the commit. */
   recordEvent(event: DomainEvent): void;
 }

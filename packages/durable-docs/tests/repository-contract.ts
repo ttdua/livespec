@@ -243,6 +243,37 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     expect((await m.repo.transaction((tx) => tx.locks(P1))).map((l) => l.key)).toEqual(["b"]);
   });
 
+  test("a revision counts from the first bump and outlives clearChange", async () => {
+    await using m = await make();
+    expect(await m.repo.transaction((tx) => tx.revision(C1))).toBeUndefined();
+    await m.repo.transaction(async (tx) => {
+      await tx.bumpRevision(C1, new Date(1_000));
+      await tx.bumpRevision(C1, new Date(2_000));
+      await tx.bumpRevision(C2, new Date(3_000));
+      await tx.clearChange(C1);
+    });
+    const [c1, c2] = await m.repo.transaction(
+      async (tx) => [await tx.revision(C1), await tx.revision(C2)] as const,
+    );
+    expect(c1).toEqual({ revision: 2, updatedAt: new Date(2_000) });
+    expect(c2).toEqual({ revision: 1, updatedAt: new Date(3_000) });
+  });
+
+  test("a rejected transaction leaves the revision", async () => {
+    await using m = await make();
+    await m.repo.transaction((tx) => tx.bumpRevision(C1, new Date(1_000)));
+    await expect(
+      m.repo.transaction(async (tx) => {
+        await tx.bumpRevision(C1, new Date(2_000));
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(await m.repo.transaction((tx) => tx.revision(C1))).toEqual({
+      revision: 1,
+      updatedAt: new Date(1_000),
+    });
+  });
+
   test("openOps returns a project's ops by change id then seq", async () => {
     await using m = await make();
     const C3: ChangeId = idOf("change", "c3");
