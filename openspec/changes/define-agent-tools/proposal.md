@@ -43,7 +43,7 @@ A started change cannot reach its Define gate: the main agent has only the four 
 ### Modified Capabilities
 - `mcp-server`: tool names per role; the content of the status; the entries of the package
 - `mcp-tools-shaping`: adds `reply_to_request`; the allowed actions follow the refusals
-- `requests`: who may reply and what the discussion Input names; no second Define gate for an approved iteration; reads the state of a gate
+- `requests`: an approval of a Define gate checks its content again; who may reply and what the discussion Input names; no second Define gate for an approved iteration; reads the state of a gate
 - `change-lifecycle`: the change document, agent progress, the authoring rule, the Define gate's conditions, the gate read; new timeline rows; `nextPhase` reads the delta in its transaction
 - `durable-docs`: a revision per draft delta, its read, and writes inside a caller's transaction; one more table
 - `inputs`: acknowledging can be limited to messages of the user

@@ -35,7 +35,7 @@ The package SHALL own one rule for writing a change's document and spec delta: i
 - **THEN** the result is `change-closed`
 
 ### Requirement: Define gate conditions
-The package SHALL decide whether the Define gate of a change can be requested. It SHALL refuse, checked in this order, with the refusals of "Authoring a spec"; `no-gate` when the phase's gate is `self`; `no-spec-delta` when the change has no spec delta; `document-incomplete` naming each of problem and scope that is not written; and `invalid-docs` with every validation issue of the docs with the change's delta applied.
+The package SHALL decide whether the Define gate of a change can be requested. It SHALL refuse, checked in this order, with the refusals of "Authoring a spec"; `no-gate` when the phase's gate is `self`; `no-spec-delta` when the change has no spec delta; `document-incomplete` naming each of problem and scope that is not written; and `invalid-docs` with every validation issue of the docs with the change's delta applied. The last three concern the content of the gate; the package SHALL export them as a rule of their own, which holds whether the change is paused or not, so that an approval can check them again.
 
 #### Scenario: No spec delta
 - **WHEN** the conditions are checked for a change with a complete document and no spec delta
@@ -48,6 +48,10 @@ The package SHALL decide whether the Define gate of a change can be requested. I
 #### Scenario: Invalid docs
 - **WHEN** the docs with the delta applied have two validation issues
 - **THEN** the refusal is `invalid-docs` with both issues
+
+#### Scenario: Content of a paused change
+- **WHEN** the content conditions are checked for a paused change with a complete document and a valid delta
+- **THEN** there is no refusal
 
 #### Scenario: Gate can be requested
 - **WHEN** a running change in `define` has problem, scope and a valid delta, and its gate is not approved

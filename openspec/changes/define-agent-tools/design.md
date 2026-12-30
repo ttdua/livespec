@@ -46,6 +46,8 @@ Table `docs_delta_revisions(change_id, revision, updated_at)`. Every accepted wr
 ### D7. The Define gate's conditions are a rule of `changes`
 `defineGateRefusal(change, facts)` is pure. The adapter gathers the facts, asks the requests service for the gate's state, then opens or revises. It revises as the calling session, so a replaced session is refused by the existing rule. An approval between these steps is caught by the requests package, which refuses a second Define gate for an approved iteration in the transaction that stores it. This holds for the Define gate only: a Ship gate may be asked again in one iteration.
 
+The content part of the rule (delta, document, valid docs) is a function of its own, `defineGateContentRefusal`. An approval asks it again through the port `DefineGateConditions` of `requests`, because the agent may edit while the gate waits. The user's decision on 2026-12-30; the alternative, leaving it to #456, would let a broken spec be frozen until #457. A pause does not stop the user from approving, so the authoring part is not asked. Like the review findings, it is read before the answer's transaction; the moment in between is the case of #456. The adapter reads the changes repository and the durable docs, not the changes service, so no cycle forms.
+
 Only `DurableDocs.validate` is asked, not `conflicts`: the app fixes `specConcurrency` to `lock`, in which no conflict can arise. When `detect` becomes selectable, the gate has to ask for conflicts too.
 
 ### D8. The recipient of a discussion may reply

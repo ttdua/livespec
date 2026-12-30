@@ -1,3 +1,12 @@
+## ADDED Requirements
+
+### Requirement: Define gate that cannot be approved
+When the approval of a Define gate is refused with `gate-conditions-unmet`, the dialog SHALL say that the spec cannot be approved as it is and that changes can be requested, keep the input, and leave the gate open. It MUST NOT show item ids.
+
+#### Scenario: Approval of an incomplete spec
+- **WHEN** the refusal `gate-conditions-unmet` of an approval is shown
+- **THEN** the message is `The spec cannot be approved as it is. Request changes to have it fixed.`
+
 ## MODIFIED Requirements
 
 ### Requirement: Changed content blocks the answer

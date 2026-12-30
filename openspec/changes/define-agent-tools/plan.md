@@ -64,6 +64,9 @@
 | `writeDeltaInUnit`, `hasDeltaInUnit` | new | `(deps: DocsInUnitDeps & Pick<DurableDocsDeps, "concurrency">, unit: DocsUnit, w: DeltaWrite) => Async<{ itemId: DocId }, "invalid-op" \| "spec-locked">`; `(unit: DocsUnit, c: ChangeId) => Promise<boolean>` | yes |
 | Migration `202701100000_docs_delta_revisions` | new | `docs_delta_revisions(change_id text primary key, revision integer not null check (revision >= 1), updated_at integer not null)`; one row at revision 1 per change in `docs_delta_ops`, `updated_at` the migration's time | stored |
 | `RequestErrorCode` | modified | `+ "gate-approved"` | yes |
+| `RequestErrorCode` | modified | `+ "gate-conditions-unmet"`, details `{ code: string; details?: Record<string, unknown> }`. Added during apply after the final review; decided by the user on 2026-12-30 | yes |
+| `DefineGateConditions` | new | `{ refusal(q: { projectId: ProjectId; changeId: ChangeId }): Promise<DomainError<string> \| undefined> }`; `RequestsServiceDeps.conditions`; `AnswerContext.conditions: DomainError<string> \| undefined`. Same decision | yes (`@livespec/requests`) |
+| `defineGateContentRefusal` | new | `(f: Pick<DefineGateFacts, "hasDelta" \| "document" \| "docIssues">) => DomainError<ChangeErrorCode> \| undefined`. Same decision | yes (`@livespec/changes`) |
 | `GateState`, `RequestsService.gateState` | new | `{ state: "none" } \| { state: "waiting" \| "awaiting-revision" \| "approved"; requestId: RequestId }`; `(changeId, phaseId, iteration) => Promise<GateState>` | yes |
 | `gateApprovedInUnit` | new | `(deps: Pick<InUnitDeps, "repos">, unit: RequestUnit, changeId, phaseId, iteration) => Promise<boolean>` | yes |
 | `DISCUSSION_KEY_PREFIX` | new | `"request:"` | yes (`@livespec/requests`) |
@@ -84,6 +87,7 @@
 | `ChangesService` | modified | `+ writeDocument(id, fields, actor): Async<ChangeDocument, ChangeErrorCode>`; `+ document(id): Promise<ChangeDocument \| undefined>`; `+ recordProgress(id, { text; mark }, actor): Async<void, ChangeErrorCode>`; `+ row(id): Async<ChangeRow, "change-not-found">`; `+ phaseGate(id): Async<{ phase: PhasePosition; gate: FlowPhase["gate"]; required: boolean }, ChangeErrorCode>` | yes |
 | `ChangeRepository` | modified | `+ document(id): Promise<ChangeDocument \| undefined>`; `+ saveDocument(d: ChangeDocument): Promise<void>` | yes |
 | Migration `202701100001_changes_document` | new | `change_document(change_id text primary key references change (id), problem text, scope text, out_of_scope text, design text, version integer not null, updated_at integer not null)` | stored |
+| Supporting exports | new | `@livespec/changes`: `PhaseGate`, `ProgressReport`, `DefineGateFacts`, `PROGRESS_MARKS`, `DOCUMENT_FIELDS`, `DocumentField`, `decideProgress`. `@livespec/mcp`: `OpenRequestStatus`, `ChangeStatusDetail`, `ShapingStatusDetail`, `DeltaOutcome`, `PROGRESS_MARKS`. `@livespec/mcp/testing`: `refuseOperation`, `ChangePortName`, `InMemoryMainAgentPorts`. Missing from the plan, found by the final review; kept by the user on 2026-12-30 | yes |
 | `PROMPT_SET_VERSION` | modified | `6` | yes |
 | `withDraftReferences` | new | `(search: ReferenceSearch, sources: DraftSources) => ReferenceSearch` in `composition/change-agent/draft-references.ts`; reference ids `change-document:<change>` and `spec-delta:<change>` | no |
 
@@ -323,6 +327,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - No spec delta → `packages/changes/tests/domain/define-gate.test.ts`
 - Incomplete document → `packages/changes/tests/domain/define-gate.test.ts`
 - Invalid docs → `packages/changes/tests/domain/define-gate.test.ts`
+- Content of a paused change → `packages/changes/tests/domain/define-gate.test.ts`
 - Gate can be requested → `packages/changes/tests/domain/define-gate.test.ts`
 - Progress is recorded → `packages/changes/tests/server/progress.test.ts`
 - Progress on a closed change → `packages/changes/tests/server/progress.test.ts`
@@ -388,6 +393,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - Gate cites the drafts → `tests/web/composition/change-agent/gate.test.ts`
 - Next round after Request changes → `tests/web/composition/change-agent/gate.test.ts`
 - Approved while the gate is requested → `tests/web/composition/change-agent/gate.test.ts`
+- Spec broken after the request → `tests/web/composition/change-agent/gate.test.ts`
 - Gate revised before an answer → `tests/web/composition/change-agent/gate.test.ts`
 - Successor revises the gate → `tests/web/composition/change-agent/gate.test.ts`
 - Invalid spec → `tests/web/composition/change-agent/gate.test.ts`
@@ -429,6 +435,8 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - One gate per phase iteration → `packages/requests/tests/server/commands.test.ts`
 - Define gate after its approval → `packages/requests/tests/server/commands.test.ts`
 - Second Ship gate → `packages/requests/tests/server/commands.test.ts`
+- Define gate whose spec became invalid → `packages/requests/tests/user/answers.test.ts`
+- Conditions of other requests → `packages/requests/tests/user/answers.test.ts`
 - Discussion Input names its request → `packages/requests/tests/domain/thread.test.ts`
 - Reply on a Shaping review → `packages/requests/tests/server/commands.test.ts`
 
@@ -439,6 +447,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 
 **ui-request-frame**
 
+- Approval of an incomplete spec → `tests/web/requests/refusal.test.ts`
 - Draft of a gate changes → `tests/web/requests/request-item-source.test.ts`
 
 **ui-timelines**
@@ -454,6 +463,6 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - **inputs**: Instruction acknowledged after delivery; Answer cannot be acknowledged; Queued instruction cannot be acknowledged; Unknown input cannot be acknowledged; Next instruction acknowledged with a line; Nothing left to acknowledge; Line survives a restart; Invalid acknowledgement line; Acknowledging by id stores no line
 - **mcp-server**: Entries resolve; Invalid name or roles are refused; Loose argument schemas are refused; Unknown key is invalid; Status of the bound subject; Status port error; Status of a project subject
 - **mcp-tools-shaping**: Another role cannot call them; Root entry stays free of workflow packages; Session bound to a change; Findings refused during review; Progress allowed during review; State changed after the check; Tool calls are audited without their arguments; Findings and brief through the app; Pending question shows waiting for you
-- **requests**: Open publishes the event; Same key returns the same request; Discuss keeps the request open; Refused message publishes nothing; Successor replies
+- **requests**: Open publishes the event; Same key returns the same request; Answer moves the request; Recommended option is never preselected; A closed request cannot be answered again; Refused answer keeps the draft; Own answer only for questions; Option requiring notes needs notes; Discuss keeps the request open; Refused message publishes nothing; Successor replies
 - **role-prompts**: A text change without a version bump fails; Verifier skill does not refute what it could not check; Core skills pass the skill format; Every role has a core skill; Working and routing skills cover the phase moves and decisions; Routing skill routes issues by content; Working skill treats issue text as unverified; Routing skill covers unclear messages
 - **ui-request-frame**: Evidence changes while open; Answered in another tab; New finding of a gate; Own answer raises no banner

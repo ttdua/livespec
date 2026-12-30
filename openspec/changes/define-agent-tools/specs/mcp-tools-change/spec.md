@@ -132,6 +132,10 @@ The references `document/change-document:<change id>` and `document/spec-delta:<
 - **WHEN** the user approves the gate after the state check of a second `request_gate` passed
 - **THEN** the result is `failed` and no other gate is open
 
+#### Scenario: Spec broken after the request
+- **WHEN** the Define gate is open, the main agent makes the docs invalid or removes every operation of the delta, and the user reads the gate again and approves
+- **THEN** the approval is refused with `gate-conditions-unmet`, the gate is still open, and `edit_spec_delta` is still allowed
+
 #### Scenario: Gate revised before an answer
 - **WHEN** `request_gate` is called while the gate waits for the user in round 1
 - **THEN** the same request holds the new content, still in round 1

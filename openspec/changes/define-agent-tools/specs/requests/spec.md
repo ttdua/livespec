@@ -40,6 +40,41 @@ The idempotency key SHALL be checked first. A gate request MUST be refused with 
 - **WHEN** the Ship gate of `ship` iteration 1 is approved and another one is opened for iteration 1
 - **THEN** it is open
 
+### Requirement: Answering a request
+Answering SHALL take an option id, optional notes and inline comments, and the content version. It MUST be refused, checked in this order, with `invalid-answer` when the option id is missing, an own answer has empty text, or the chosen option requires notes and the notes are empty, `request-closed` when the request is answered or withdrawn, `awaiting-revision` after Request changes until the asker revises it, `unknown-option` for an option id the request does not have, `stale` as above, `open-findings` for a gate as above, `gate-conditions-unmet` when a Define gate is approved while the `DefineGateConditions` port reports that its content can no longer be asked for (with the port's code, message and reasons as details; the gate MUST stay open and the user SHALL still be able to request changes), and `shaping-refused` for a Shaping review (see "Shaping review decides its Shaping"). A recommended option MUST NOT be applied without the user's choice: there is no default answer. A question that allows an own answer SHALL accept the option id `own` with its non-empty text. "Answer later" is not an answer: it records nothing. The answer SHALL record the actor `user`. A successful answer SHALL close the round as answered, store the answer, publish `request.answered` with the request id and option id, store with the answer the outbox effect of one `answer` Input with the choice and notes for the asker (see "Inputs reach the asker"), except for a Shaping review, whose approval ends the Shaping and its session and MUST store no Input, and clear the request's draft after commit; a refused answer MUST keep the draft.
+
+#### Scenario: Answer moves the request
+- **WHEN** the user answers option `a` of an open question with notes
+- **THEN** it is answered with `a`, the notes and the actor `user`, `request.answered` with option `a` is published, the asker received one `answer` Input, and the draft of the request is cleared
+
+#### Scenario: Recommended option is never preselected
+- **WHEN** a question whose option `a` is recommended is answered without an option id
+- **THEN** the result is `invalid-answer` and the request is still open
+
+#### Scenario: A closed request cannot be answered again
+- **WHEN** an answered question is answered again
+- **THEN** the result is `request-closed`
+
+#### Scenario: Refused answer keeps the draft
+- **WHEN** an answer is refused as `stale`
+- **THEN** the draft of the request is not cleared
+
+#### Scenario: Own answer only for questions
+- **WHEN** the user answers a question that allows an own answer with `own` and text "Use the socket address", and answers a Stuck request with `own`
+- **THEN** the question is answered with that text, and the Stuck answer is `unknown-option`
+
+#### Scenario: Option requiring notes needs notes
+- **WHEN** the user answers option `skip`, marked `requiresNotes`, without notes, and then with notes "accepted risk"
+- **THEN** the first answer is `invalid-answer` and the request stays open, and the second answers it with those notes
+
+#### Scenario: Define gate whose spec became invalid
+- **WHEN** an open Define gate is approved with the current content version while the conditions port reports `invalid-docs` with one issue
+- **THEN** the result is `gate-conditions-unmet` naming `invalid-docs` and the issue, the gate is still open, no Input is stored, and a Request changes succeeds
+
+#### Scenario: Conditions of other requests
+- **WHEN** a question, a Plan gate and a Ship gate are answered with a recording conditions port
+- **THEN** each is answered and the port received no call
+
 ### Requirement: Discussion does not answer
 The user SHALL be able to send a discussion message on an open request; it SHALL be stored in the request's thread together with the outbox effect of one `instruction` Input (see "Inputs reach the asker") whose text holds the message first and then names the request's id and ask, so that its reader knows which request is meant; the thread SHALL hold the message alone. The session that this Input reaches when the reply is decided SHALL be able to reply, stored in the thread: the asking session (see "Revising a request"), or for a request without one the session of its change or Shaping. A reply from another session MUST be refused with `not-the-asker`. Every stored message SHALL publish `request.message-posted` with the request id and its author (`user` or `agent`) after commit; a refused one MUST publish nothing. Discussion MUST NOT change the request's state, round or revision, and discussing an answered or withdrawn request MUST be refused with `request-closed`.
 
