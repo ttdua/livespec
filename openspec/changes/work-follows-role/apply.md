@@ -61,7 +61,7 @@
 - `handoffKey`, `findingOfHandoffKey`, `HeldHandoffs` (`@livespec/reviews`): new exports, so that the key format is written once.
 - `ChangesService.continueMainSessions` keeps its signature: no stop signal.
 
-**Public, missing from the plan and found by the final review; not yet confirmed by the user**
+**Public, missing from the plan and found by the final review; confirmed by the user (2026-12-30)**
 - `decideSessionOpened` (`@livespec/changes`) lost its `session` parameter, because the change keeps no id.
 - `InputRepository` (`@livespec/inputs`): new `listBySessions`, and an optional `keep` of `transfer`.
 - `decideRevise` and `decideReply` (`@livespec/requests`) are exported; the plan listed them as not public.
