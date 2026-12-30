@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type RequestId } from "@livespec/contracts";
+import { createUserAnswers } from "../../src/user/answers.ts";
 import {
   C1,
   C2,
@@ -13,7 +14,6 @@ import {
   withdrawStored,
   type Harness,
 } from "./test-support.ts";
-import { createUserAnswers } from "../../src/user/answers.ts";
 
 let h: Harness;
 beforeEach(async () => {

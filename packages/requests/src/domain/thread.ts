@@ -1,5 +1,6 @@
 import { ok, type SessionId } from "@livespec/contracts";
 import {
+  DISCUSSION_KEY_PREFIX,
   makeEvent,
   refuse,
   requireOpen,
@@ -9,16 +10,14 @@ import {
 } from "./decision.ts";
 import type { Request } from "./request.ts";
 
-/** How the key of every Input of a request starts. */
-export const DISCUSSION_KEY_PREFIX = "request:";
-
 const messagePosted = (r: Request, author: "user" | "agent", f: Facts) =>
   makeEvent(f, r, "request.message-posted", { requestId: r.id, author });
 
 /**
  * The user's message: stored in the thread and sent as one `instruction` Input, whose text is the
  * message followed by the request it discusses and how to reply. The Input key is
- * `request:<id>:msg`; the service appends `:<seq>` once it has the stored message. Request state, round and revision stay unchanged.
+ * `request:<id>:msg`; the service appends `:<seq>` once it has the stored message. Request state,
+ * round and revision stay unchanged.
  */
 export function decideDiscuss(r: Request, text: string, f: Facts): Decision {
   if (text.trim() === "") return refuse("invalid-answer", "a message needs text");

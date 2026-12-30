@@ -4,7 +4,7 @@ import { triggerOf, type PlannedInput } from "../domain/decision.ts";
 import type { Request } from "../domain/request.ts";
 import { parseInputEffect } from "../validate/parse-input-effect.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
-import { coded, failure, recipientOf } from "./recipient.ts";
+import { recipientOf } from "./recipient.ts";
 
 export const INPUT_EFFECT = "requests.input";
 
@@ -15,6 +15,16 @@ export function inputEffect(request: Request, input: PlannedInput): NewEffect {
     idempotencyKey: input.key,
     payload: { requestId: request.id, input },
   };
+}
+
+/** The outbox stores the message and shows it to the user, so it carries a code only. */
+const failure = (code: string): Error => new Error(`${INPUT_EFFECT} failed: ${code}`);
+
+/** `run`, with anything it throws replaced by an error naming `code` only. */
+async function coded<T>(code: string, run: () => Promise<T>): Promise<T> {
+  return run().catch(() => {
+    throw failure(code);
+  });
 }
 
 function parsed(payload: unknown) {

@@ -20,6 +20,7 @@ import {
   must,
   present,
   question,
+  raiseStuckStored,
   setupRequests,
   shapingReview,
   withdrawStored,
@@ -413,6 +414,31 @@ test("Reply on a Shaping review", async () => {
   const other = await h.service.reply(r.id, idOf("session", "sh-9"), "not mine");
   expect(codeOf(other)).toBe("not-the-asker");
   expect(await h.repo().thread(r.id)).toEqual([reply]);
+});
+
+test("a change request without an asker takes the reply of the change's main session", async () => {
+  h.mainSessions.set(C1, idOf("session", "s-9"));
+  const id = await raiseStuckStored(h, {
+    projectId: P1,
+    changeId: C1,
+    changeVersion: 1,
+    origin: { phaseId: "build", phaseKind: "build", iteration: 4 },
+    iterations: 4,
+    reason: "Tests keep failing",
+  });
+  const reply = must(await h.service.reply(id, idOf("session", "s-9"), "because"));
+  expect(codeOf(await h.service.reply(id, S1, "not mine"))).toBe("not-the-asker");
+  expect(await h.repo().thread(id)).toEqual([reply]);
+});
+
+test("a failed recipient lookup of a reply names the lookup and its code only", async () => {
+  const r = must(await h.service.open(question()));
+  h.askers.holderOf = async () => {
+    throw new Error("boom secret");
+  };
+  await expect(h.service.reply(r.id, S1, "because")).rejects.toThrow(
+    /^request recipient lookup failed: holder-failed$/,
+  );
 });
 
 test("the service has no answering command", () => {

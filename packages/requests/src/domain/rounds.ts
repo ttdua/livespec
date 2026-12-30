@@ -1,5 +1,6 @@
 import { ok, type SessionId } from "@livespec/contracts";
 import {
+  DISCUSSION_KEY_PREFIX,
   advance,
   makeEvent,
   refuse,
@@ -67,7 +68,7 @@ export function decideRequestChanges(
     inputs: [
       {
         class: "answer",
-        key: `request:${r.id}:round:${r.round}`,
+        key: `${DISCUSSION_KEY_PREFIX}${r.id}:round:${r.round}`,
         text: [`Changes requested: ${input.notes}`, ...lines].join("\n"),
         ...triggerOf(requestTrigger(r, r.round, "changes-requested")),
       },

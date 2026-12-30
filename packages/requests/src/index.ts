@@ -17,7 +17,8 @@ export {
   type ChangesInput,
   type Reviser,
 } from "./domain/rounds.ts";
-export { DISCUSSION_KEY_PREFIX, decideDiscuss, decideReply } from "./domain/thread.ts";
+export { DISCUSSION_KEY_PREFIX } from "./domain/decision.ts";
+export { decideDiscuss, decideReply } from "./domain/thread.ts";
 export { gateFindingsRefusal } from "./domain/findings.ts";
 export {
   requestsMigrations,
