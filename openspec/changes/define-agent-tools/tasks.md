@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 The registry keeps tools per role and the dispatcher looks them up with the caller's role
-- [ ] 1.2 One table per agent answers both a refusal and the allowed tools; the Shaping check uses its table
+- [x] 1.1 The registry keeps tools per role and the dispatcher looks them up with the caller's role
+- [x] 1.2 One table per agent answers both a refusal and the allowed tools; the Shaping check uses its table
 
 ## 2. Durable docs: a versioned draft written inside a caller's transaction
 
@@ -17,15 +17,15 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 The recipient of a discussion may reply; the discussion Input names its request
-- [ ] 3.2 Gate state read, approval read inside a unit, no second Define gate for an approved iteration
+- [x] 3.1 The recipient of a discussion may reply; the discussion Input names its request
+- [x] 3.2 Gate state read, approval read inside a unit, no second Define gate for an approved iteration
 
 ## 4. Inputs and orchestrator: messages of the user
 
 Blocked by: none
 
-- [ ] 4.1 Acknowledging limited to key prefixes
-- [ ] 4.2 Hand-back from a named change, and the message id of an Input key
+- [x] 4.1 Acknowledging limited to key prefixes
+- [x] 4.2 Hand-back from a named change, and the message id of an Input key
 
 ## 5. Changes: document, authoring rule, progress and gate conditions
 
@@ -49,8 +49,8 @@ Blocked by: 1, 2
 
 Blocked by: none
 
-- [ ] 7.1 Working and Shaping skills, prompt set version 6
-- [ ] 7.2 `30-platform.md` tool tables
+- [x] 7.1 Working and Shaping skills, prompt set version 6
+- [x] 7.2 `30-platform.md` tool tables
 
 ## 8. App: main agent tools on the services
 
