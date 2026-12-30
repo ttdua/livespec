@@ -190,6 +190,34 @@ describe("oldestUnacknowledged", () => {
   });
 });
 
+describe("oldestUnacknowledged limited to key prefixes", () => {
+  const delivered = async (idempotencyKey: string) => {
+    const input = await put({ idempotencyKey });
+    await repo.markDelivered(input.id, S1, "started", at(10));
+    return input.id;
+  };
+  const oldest = async (prefixes: readonly string[]) =>
+    (await repo.oldestUnacknowledged(S1, prefixes))?.id;
+
+  test.each(["a%", "a_"])("matches the prefix %j literally", async (prefix) => {
+    await delivered("abc:1");
+    const literal = await delivered(`${prefix}:2`);
+    expect(await oldest([prefix])).toBe(literal);
+  });
+
+  test("takes the lowest position among several prefixes", async () => {
+    await delivered("change:c1:context");
+    const first = await delivered("request:r1:msg:1");
+    await delivered("chat:p1:m1:1:c1");
+    expect(await oldest(["chat:", "request:"])).toBe(first);
+  });
+
+  test("matches nothing with an empty list", async () => {
+    await delivered("chat:p1:m1:1:c1");
+    expect(await oldest([])).toBeUndefined();
+  });
+});
+
 describe("acknowledge guard", () => {
   test("a repeat or a queued Input appends no transition", async () => {
     const a = await put();

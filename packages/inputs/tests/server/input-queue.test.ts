@@ -223,6 +223,18 @@ describe("acknowledgeNext", () => {
     expect(r.ok === false && r.error.code).toBe("nothing-to-acknowledge");
   });
 
+  test("Limited to key prefixes", async () => {
+    const s = await setup();
+    const context = await deliverAs(s, "instruction", "change:c1:context");
+    const chat = await deliverAs(s, "instruction", "chat:p1:m1:1:c1");
+    await sqliteInputsRepositories(s.db).inputs.markRead([context, chat], S1, s.clock.now());
+    const only = { keyPrefixes: ["chat:"] };
+    expect(must(await s.queue.acknowledgeNext(S1, "on it", only)).id).toBe(chat);
+    expect(must(await s.queue.get(context)).state).toBe("read");
+    const again = await s.queue.acknowledgeNext(S1, "checking", only);
+    expect(again.ok === false && again.error.code).toBe("nothing-to-acknowledge");
+  });
+
   test.each(["  ", "x".repeat(201), "a\nb", "a\rb"])(
     "Invalid acknowledgement line %j",
     async (line) => {
