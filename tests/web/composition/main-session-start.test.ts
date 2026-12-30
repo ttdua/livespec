@@ -1,14 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  domainError,
-  err,
-  idOf,
-  ok,
-  type ChangeId,
-  type LogFields,
-  type Logger,
-  type SessionId,
-} from "@livespec/contracts";
+import { idOf, ok, type ChangeId, type LogFields, type Logger } from "@livespec/contracts";
 import { sqliteChangeRepositories } from "@livespec/changes";
 import { noopLogger } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
@@ -24,67 +15,35 @@ import {
   VerifyRunnerToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import {
-  createWorld,
-  mainSessionOf,
   ScriptedAcpSessions,
   seedChange,
   seedProject,
   sessionStartOf,
   startChange,
   until,
-  wireSessions,
-  type SessionWorld,
 } from "../support/sessions.ts";
+import {
+  holderOf,
+  isIdle,
+  ORIGIN,
+  restartHarness,
+  sessionsOf,
+  stateOf,
+  unresumable,
+} from "./support/restarts.ts";
 import {
   findingOf as findingIn,
   roundOf,
 } from "../../../packages/reviews/tests/testing/builders.ts";
 
-const ORIGIN = "http://127.0.0.1:4321";
-
-let world: SessionWorld | undefined;
-const apps: Scope[] = [];
-const releases: (() => void)[] = [];
-afterEach(async () => {
-  for (const release of releases.splice(0)) release();
-  for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
-  await world?.dispose();
-  world = undefined;
-});
-
-function wire(port: ScriptedAcpSessions, extra: Partial<AppAdapters> = {}): Scope {
-  if (world === undefined) throw new Error("no world");
-  const app = wireSessions(world, { agentSessions: port, extra });
-  apps.push(app);
-  return app;
-}
-
-async function stop(app: Scope): Promise<void> {
-  apps.splice(apps.indexOf(app), 1);
-  await app.dispose();
-}
-
-const sessionsOf = (app: Scope, changeId: ChangeId) =>
-  app.resolve(SessionPoolToken).listSessions({ changeId });
-
-const stateOf = async (app: Scope, changeId: ChangeId, id: SessionId) =>
-  (await sessionsOf(app, changeId)).find((s) => s.id === id)?.state;
-
-async function holderOf(app: Scope, changeId: ChangeId): Promise<SessionId> {
-  const id = await mainSessionOf(app, changeId);
-  if (id === undefined) throw new Error("no main session");
-  return id;
-}
-
-const isIdle = (app: Scope, changeId: ChangeId, id: SessionId) => async () =>
-  (await stateOf(app, changeId, id)) === "idle";
-
+const harness = restartHarness();
+const { releases, wire, stop, briefed } = harness;
+afterEach(() => harness.cleanUp());
 describe("a restart during the agent start (#388)", () => {
   /** The app was stopped while the agent of the first main session was starting. */
   async function restarted() {
-    world = await createWorld();
+    const world = await harness.create();
     const held = new ScriptedAcpSessions();
     held.holdStarts();
     const first = wire(held);
@@ -133,33 +92,9 @@ describe("a restart during the agent start (#388)", () => {
   });
 });
 
-/** The first app, whose main session has read its briefing and is idle. */
-async function briefed() {
-  world = await createWorld();
-  const port = new ScriptedAcpSessions();
-  const app = wire(port);
-  const { projectId } = await seedProject(world, app);
-  app.resolve(McpOriginToken).set(ORIGIN);
-  const changeId = await startChange(app, projectId);
-  const s1 = await holderOf(app, changeId);
-  for (const count of [1, 2]) {
-    await until(() => port.delivered(s1).length >= count, `Input ${count}`);
-    port.finishTurn(s1);
-  }
-  await until(isIdle(app, changeId, s1), "briefed");
-  return { app, port, projectId, changeId, s1 };
-}
-
-/** An adapter that can start sessions but resume none. */
-function unresumable(): ScriptedAcpSessions {
-  const port = new ScriptedAcpSessions();
-  port.resume = async () => err(domainError("unavailable", "scripted: gone"));
-  return port;
-}
-
 /** A started change in the store whose main session was never opened. */
 async function unopenedChange() {
-  world = await createWorld();
+  const world = await harness.create();
   const seeding = wire(new ScriptedAcpSessions());
   const { projectId } = await seedProject(world, seeding);
   const changeId = await seedChange(seeding.resolve(StoreToken), projectId, "per-ip-cap");
