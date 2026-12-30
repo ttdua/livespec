@@ -10,6 +10,9 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
   1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `bun lint --type-aware --deny-warnings`; `task lint:format`: `bun fmt --check`; `task lint:rust`; `task lint:go`; `task lint:exceptions`: the exception check, `bun scripts/lint/check-exceptions.ts`)
   2. `task test` (runs `task test:unit`: `bun test --parallel` on half the cores, `LIVESPEC_TEST_WORKERS=<n>` overrides; `task test:rust`; `task test:go`)
   3. `task build:web`: web app build
+
+  `task lint` skips a type check or language lint whose input is the same as at its last successful run; `lint:format` and `lint:exceptions` always run. After a Rust or Go upgrade, run `task --force lint:rust` or `task --force lint:go`. A file that Rust embeds from outside `crates/` goes into the `sources` of `lint:rust`.
+
 - `task fmt`: write formatting (`bun fmt`, `cargo fmt`, `gofmt`)
 - `task dev:web`: start the web app dev server
 - `task e2e`: replay both browser test groups, technical checks first. e2e Army is the only browser test runner

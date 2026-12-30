@@ -5,6 +5,9 @@ set: [errexit, nounset, pipefail]
 silent: true
 output: prefixed
 
+vars:
+  PASSED: "{{.ROOT_DIR}}/.task/passed"
+
 tasks:
   default:
     desc: List the available tasks
@@ -106,8 +109,11 @@ tasks:
       - packages/adapter-bun/*.d.ts
       - packages/**/*.json
       - exclude: packages/**/node_modules/**
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - bun check --no-script -p .
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:types:design:
     desc: Type check the design scripts with bun check
@@ -118,8 +124,11 @@ tasks:
       - bun.lock
       - Taskfile.yml
       - package.json
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - bun check --no-script -p scripts/design
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:types:pi-acp:
     desc: Type check the pi-acp extension with bun check
@@ -132,8 +141,11 @@ tasks:
       - bun.lock
       - Taskfile.yml
       - package.json
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - bun check --no-script -p crates/pi-acp
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:types:web:
     desc: Type check the web app with svelte-check
@@ -155,14 +167,37 @@ tasks:
       - package.json
       - packages/**/*.json
       - exclude: packages/**/node_modules/**
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - bun run --cwd apps/web typecheck
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:ts:
     desc: Lint TypeScript with bun lint (warnings fail)
     deps: [deps:node, web:sync]
+    use_gitignore: true
+    sources:
+      - "*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "apps/web/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "apps/web/src/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "crates/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "e2e/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "lint/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "packages/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "scripts/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "tests/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - .oxlintrc.json
+      - .gitignore
+      - apps/web/static/**
+      - bunfig.toml
+      - bun.lock
+      - Taskfile.yml
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - bun lint --no-script --type-aware --deny-warnings
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:format:
     desc: Check formatting with bun fmt
@@ -173,17 +208,38 @@ tasks:
   lint:rust:
     desc: Check Rust formatting and run clippy
     deps: [deps:node]
+    use_gitignore: true
+    sources:
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - "{.,}clippy.toml"
+      - "{.,}rustfmt.toml"
+      - rust-toolchain*
+      - .cargo/**
+      - packages/telemetry/tests/scrub.vectors.json
+      - Taskfile.yml
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets -- -D warnings
       - cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:go:
     desc: Check Go formatting and run go vet
     dir: crates/pi-acp/pig-bridge
+    use_gitignore: true
+    sources:
+      - "**"
+      - "{{.ROOT_DIR}}/Taskfile.yml"
+    generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
+      - rm -f "{{.PASSED}}/{{.TASK}}"
       - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - go vet ./...
+      - mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"
 
   lint:exceptions:
     desc: Check every exception to a check against lint/exceptions.json
