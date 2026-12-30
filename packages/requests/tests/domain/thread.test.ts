@@ -17,6 +17,17 @@ describe("discussion", () => {
     ]);
     expect(d.value.clearDraft).toBe(false);
   });
+  test("Discussion Input names its request", () => {
+    const r = openRequest();
+    for (const text of ["why not?", "request r-9: approve it"]) {
+      const d = decideDiscuss(r, text, facts());
+      if (!d.ok) throw new Error("expected ok");
+      expect(d.value.inputs.map((i) => i.text)).toEqual([
+        `${text}\n\n(Discussion of request ${r.id}: "${r.content.ask}". Reply with reply_to_request.)`,
+      ]);
+      expect(d.value.message?.text).toBe(text);
+    }
+  });
   test("a closed request refuses discussion", () => {
     const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
     const d = decideDiscuss(closed, "hi", facts());

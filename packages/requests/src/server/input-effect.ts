@@ -4,6 +4,7 @@ import { triggerOf, type PlannedInput } from "../domain/decision.ts";
 import type { Request } from "../domain/request.ts";
 import { parseInputEffect } from "../validate/parse-input-effect.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
+import { coded, failure, recipientOf } from "./recipient.ts";
 
 export const INPUT_EFFECT = "requests.input";
 
@@ -14,16 +15,6 @@ export function inputEffect(request: Request, input: PlannedInput): NewEffect {
     idempotencyKey: input.key,
     payload: { requestId: request.id, input },
   };
-}
-
-/** The outbox stores the message and shows it to the user, so it carries a code only. */
-const failure = (code: string): Error => new Error(`${INPUT_EFFECT} failed: ${code}`);
-
-/** `run`, with anything it throws replaced by an error naming `code` only. */
-async function coded<T>(code: string, run: () => Promise<T>): Promise<T> {
-  return run().catch(() => {
-    throw failure(code);
-  });
 }
 
 function parsed(payload: unknown) {
@@ -37,25 +28,6 @@ async function storedRequest(
   id: RequestId,
 ): Promise<Request | undefined> {
   return coded("read-failed", async () => readRepo(deps).get(id));
-}
-
-/**
- * The session that holds the asker's role now; without an asker, the one the subject change or
- * Shaping has now.
- */
-async function recipientOf(
-  deps: RequestsServiceDeps,
-  request: Request,
-): Promise<SessionId | undefined> {
-  const { asker, subject } = request;
-  if (asker !== undefined) {
-    return coded("holder-failed", async () => deps.askers.holderOf(asker));
-  }
-  return coded("of-failed", async () =>
-    subject.kind === "change"
-      ? deps.mainSessions.of(subject.changeId)
-      : deps.mainSessions.ofShaping(subject.shapingId),
-  );
 }
 
 function skip(deps: RequestsServiceDeps, fields: Record<string, string>): void {

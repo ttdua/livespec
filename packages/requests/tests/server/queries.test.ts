@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type RequestId } from "@livespec/contracts";
 import {
   C1,
   C2,
@@ -13,6 +13,7 @@ import {
   withdrawStored,
   type Harness,
 } from "./test-support.ts";
+import { createUserAnswers } from "../../src/user/answers.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -30,16 +31,40 @@ describe("gateApproved", () => {
   });
 
   test("scans every gate of the iteration", async () => {
-    const g = must(await h.service.open(gate("define-gate")));
+    const g = must(await h.service.open(gate("ship-gate")));
     await answerStored(h, g.id, "approve");
     h.clock.advance(1000);
-    must(await h.service.open(gate("define-gate")));
-    expect(await h.service.gateApproved(C1, "define", 1)).toBe(true);
+    must(await h.service.open(gate("ship-gate")));
+    expect(await h.service.gateApproved(C1, "ship", 1)).toBe(true);
   });
 
   test("an open gate is not approved", async () => {
     must(await h.service.open(gate("define-gate")));
     expect(await h.service.gateApproved(C1, "define", 1)).toBe(false);
+  });
+});
+
+describe("gateState", () => {
+  const read = () => h.service.gateState(C1, "define", 1);
+
+  test("State through a gate's life", async () => {
+    const user = createUserAnswers(h.deps);
+    const versionOf = async (id: RequestId) => must(await h.service.get(id)).contentVersion;
+    expect(await read()).toEqual({ state: "none" });
+    const { id, content } = must(await h.service.open(gate("define-gate")));
+    expect(await read()).toEqual({ state: "waiting", requestId: id });
+    must(await user.requestChanges(id, { notes: "more", contentVersion: await versionOf(id) }));
+    expect(await read()).toEqual({ state: "awaiting-revision", requestId: id });
+    must(await h.service.revise(id, content, { application: true }));
+    expect(await read()).toEqual({ state: "waiting", requestId: id });
+    must(await user.answer(id, { optionId: "approve", contentVersion: await versionOf(id) }));
+    expect(await read()).toEqual({ state: "approved", requestId: id });
+  });
+
+  test("Withdrawn gate", async () => {
+    const g = must(await h.service.open(gate("define-gate")));
+    await withdrawStored(h, g.id);
+    expect(await read()).toEqual({ state: "none" });
   });
 });
 

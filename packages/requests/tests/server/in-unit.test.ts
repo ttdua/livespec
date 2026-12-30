@@ -4,7 +4,12 @@ import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import type { NewRequest } from "../../src/domain/validate-request.ts";
 import type { RequestUnit } from "../../src/server/deps.ts";
-import { openInUnit, raiseIterationStuckInUnit, withdrawInUnit } from "../../src/server/in-unit.ts";
+import {
+  gateApprovedInUnit,
+  openInUnit,
+  raiseIterationStuckInUnit,
+  withdrawInUnit,
+} from "../../src/server/in-unit.ts";
 import type { IterationStuck } from "../../src/server/requests-service.ts";
 import { validateNewRequest } from "../../src/validate/validate-request.ts";
 import {
@@ -146,6 +151,15 @@ describe("openInUnit", () => {
       "error.code": "incomplete-request",
     });
   });
+});
+
+test("Approval read in a unit", async () => {
+  const g = must(await h.service.open(gate("define-gate")));
+  await answerStored(h, g.id, "approve");
+  const approved = (iteration: number) =>
+    inUnit((unit) => gateApprovedInUnit(h.deps, unit, C1, "define", iteration));
+  expect((await approved(1)).value).toBe(true);
+  expect((await approved(2)).value).toBe(false);
 });
 
 describe("raiseIterationStuckInUnit", () => {

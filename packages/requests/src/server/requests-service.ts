@@ -9,7 +9,13 @@ import type {
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { Reviser } from "../domain/rounds.ts";
-import type { Request, RequestErrorCode, RequestOrigin, ThreadMessage } from "../domain/request.ts";
+import type {
+  GateState,
+  Request,
+  RequestErrorCode,
+  RequestOrigin,
+  ThreadMessage,
+} from "../domain/request.ts";
 import * as commands from "./commands.ts";
 import type { RequestsServiceDeps } from "./deps.ts";
 import type { ItemRef } from "./ports.ts";
@@ -43,6 +49,7 @@ export type RequestsService = {
   listByItem(projectId: ProjectId, ref: ItemRef): Promise<readonly RequestRow[]>;
   gateApproved(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
   gateRequested(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
+  gateState(changeId: ChangeId, phaseId: string, iteration: number): Promise<GateState>;
   stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
   openBlockingByChange(
     projectId: ProjectId,
@@ -97,7 +104,7 @@ function readsOf(deps: RequestsServiceDeps) {
   };
 }
 
-function queriesOf(deps: RequestsServiceDeps): RequestQueries {
+function queriesOf(deps: RequestsServiceDeps): RequestQueries & Pick<RequestsService, "gateState"> {
   const read = readOf(deps);
   return {
     gateApproved: (changeId, phaseId, iteration) =>
@@ -107,6 +114,10 @@ function queriesOf(deps: RequestsServiceDeps): RequestQueries {
     gateRequested: (changeId, phaseId, iteration) =>
       read("gateRequested", { "change.id": changeId }, () =>
         queries.gateRequested(deps, changeId, phaseId, iteration),
+      ),
+    gateState: (changeId, phaseId, iteration) =>
+      read("gateState", { "change.id": changeId }, () =>
+        queries.gateState(deps, changeId, phaseId, iteration),
       ),
     stuckAnswer: (changeId, id) =>
       read("stuckAnswer", { "change.id": changeId, "request.id": id }, () =>

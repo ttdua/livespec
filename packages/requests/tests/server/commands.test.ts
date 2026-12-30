@@ -21,6 +21,7 @@ import {
   present,
   question,
   setupRequests,
+  shapingReview,
   withdrawStored,
   type Harness,
 } from "./test-support.ts";
@@ -158,11 +159,33 @@ describe("open", () => {
     expect((await h.service.open(gate("define-gate", 2))).ok).toBe(true);
   });
 
-  test("a new gate opens after the first is answered", async () => {
+  test("Define gate after its approval", async () => {
     const first = must(await h.service.open(gate("define-gate")));
     await answerStored(h, first.id, "approve");
-    const next = must(await h.service.open(gate("define-gate")));
+    const again = await h.service.open(gate("define-gate"));
+    expect(codeOf(again)).toBe("gate-approved");
+    expect(!again.ok && again.error.details).toEqual({ requestId: first.id });
+    expect((await h.service.open(gate("define-gate", 2))).ok).toBe(true);
+  });
+
+  test("Second Ship gate", async () => {
+    const first = must(await h.service.open(gate("ship-gate")));
+    await answerStored(h, first.id, "approve");
+    const next = must(await h.service.open(gate("ship-gate")));
     expect(next.id).not.toBe(first.id);
+    expect(next.state).toEqual({ stage: "open", awaitingRevision: false });
+  });
+
+  test("a Define gate approved while the evidence is loaded refuses the second one", async () => {
+    const load = h.evidence.load.bind(h.evidence);
+    h.evidence.load = async (projectId, refs) => {
+      h.evidence.load = load;
+      const first = must(await h.service.open(gate("define-gate")));
+      await answerStored(h, first.id, "approve");
+      return load(projectId, refs);
+    };
+    expect(codeOf(await h.service.open(gate("define-gate")))).toBe("gate-approved");
+    expect(await h.repo().gates(C1, "define", 1)).toHaveLength(1);
   });
 
   test("a new gate opens after the first is withdrawn", async () => {
@@ -171,10 +194,13 @@ describe("open", () => {
     expect((await h.service.open(gate("define-gate"))).ok).toBe(true);
   });
 
-  test("the idempotency key wins over gate-already-open", async () => {
+  test("the idempotency key wins over gate-already-open and gate-approved", async () => {
     const first = must(await h.service.open(gate("define-gate", 1, { key: "g" })));
     const again = must(await h.service.open(gate("define-gate", 1, { key: "g" })));
     expect(again.id).toBe(first.id);
+    await answerStored(h, first.id, "approve");
+    const afterApproval = must(await h.service.open(gate("define-gate", 1, { key: "g" })));
+    expect(afterApproval.id).toBe(first.id);
   });
 
   test("an invalid request is refused before any port call", async () => {
@@ -376,6 +402,16 @@ test("Successor replies", async () => {
   h.askers.replace(S1, S2);
   const reply = must(await h.service.reply(r.id, S2, "from the successor"));
   expect(codeOf(await h.service.reply(r.id, S1, "from the replaced one"))).toBe("not-the-asker");
+  expect(await h.repo().thread(r.id)).toEqual([reply]);
+});
+
+test("Reply on a Shaping review", async () => {
+  h.mainSessions.setShaping(idOf("shaping", "s-1"), idOf("session", "sh-1"));
+  h.mainSessions.setShaping(idOf("shaping", "s-2"), idOf("session", "sh-9"));
+  const r = must(await h.service.open(shapingReview()));
+  const reply = must(await h.service.reply(r.id, idOf("session", "sh-1"), "because"));
+  const other = await h.service.reply(r.id, idOf("session", "sh-9"), "not mine");
+  expect(codeOf(other)).toBe("not-the-asker");
   expect(await h.repo().thread(r.id)).toEqual([reply]);
 });
 
