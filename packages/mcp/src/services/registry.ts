@@ -28,7 +28,7 @@ export type ListedTool = Readonly<{
 export type ToolRegistry = {
   register(tool: AnyTool): void;
   list(role: SessionRole): readonly ListedTool[];
-  get(name: string): AnyTool | undefined;
+  get(role: SessionRole, name: string): AnyTool | undefined;
 };
 
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
@@ -37,10 +37,15 @@ function refuse(tool: string, reason: string): never {
   throw new ToolRegistrationError(tool, reason);
 }
 
-function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): ObjectJsonSchema {
+type Entry = Readonly<{ tool: AnyTool; inputSchema: ObjectJsonSchema }>;
+type EntriesByRole = ReadonlyMap<SessionRole, ReadonlyMap<string, Entry>>;
+
+function validate(tool: AnyTool, existing: EntriesByRole): ObjectJsonSchema {
   const { name } = tool;
   if (!NAME.test(name)) refuse(name, "invalid name");
-  if (existing.has(name)) refuse(name, "already registered");
+  if (tool.roles.some((role) => existing.get(role)?.has(name) === true)) {
+    refuse(name, "already registered");
+  }
   if (tool.roles.length === 0) refuse(name, "no roles");
   for (const role of tool.roles) {
     if (!isOneOf(SESSION_ROLES, role)) refuse(name, `unknown role ${String(role)}`);
@@ -55,15 +60,18 @@ function validate(tool: AnyTool, existing: ReadonlyMap<string, unknown>): Object
 }
 
 export function createToolRegistry(): ToolRegistry {
-  const tools = new Map<string, { tool: AnyTool; inputSchema: ObjectJsonSchema }>();
+  const byRole = new Map<SessionRole, Map<string, Entry>>();
   return {
     register(tool) {
-      const inputSchema = validate(tool, tools);
-      tools.set(tool.name, { tool, inputSchema });
+      const inputSchema = validate(tool, byRole);
+      for (const role of tool.roles) {
+        const entries = byRole.get(role) ?? new Map<string, Entry>();
+        entries.set(tool.name, { tool, inputSchema });
+        byRole.set(role, entries);
+      }
     },
     list(role) {
-      return [...tools.values()]
-        .filter((e) => e.tool.roles.includes(role))
+      return [...(byRole.get(role)?.values() ?? [])]
         .map(({ tool, inputSchema }) => ({
           name: tool.name,
           description: tool.description,
@@ -71,6 +79,6 @@ export function createToolRegistry(): ToolRegistry {
         }))
         .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
-    get: (name) => tools.get(name)?.tool,
+    get: (role, name) => byRole.get(role)?.get(name)?.tool,
   };
 }

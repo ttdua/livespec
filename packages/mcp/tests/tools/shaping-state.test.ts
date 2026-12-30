@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { SessionBinding } from "../../src/domain/binding.ts";
 import { createInMemoryShapingAgentPorts } from "../testing/shaping-ports.ts";
+import type { ShapingAgentTool } from "../../src/domain/shaping-tools.ts";
 import { checkShapingState } from "../../src/tools/shaping-state.ts";
 
 const SH = idOf("shaping", "sh1");
@@ -12,16 +13,16 @@ const shapingBinding: SessionBinding = {
   role: "shaping",
   taskId: "shaping:sh1",
 };
-const strict = { allowInReview: false };
+const strict = "record_findings";
 
 async function refusal(
   view: Parameters<ReturnType<typeof createInMemoryShapingAgentPorts>["setState"]>[1] | undefined,
-  opts = strict,
+  tool: ShapingAgentTool = strict,
   binding = shapingBinding,
 ) {
   const ports = createInMemoryShapingAgentPorts();
   if (view !== undefined) ports.setState(SH, view);
-  const r = await checkShapingState(ports.states, binding, opts);
+  const r = await checkShapingState(ports.states, binding, tool);
   return r.ok ? undefined : r.error.message;
 }
 
@@ -50,10 +51,10 @@ describe("checkShapingState", () => {
     }
   });
 
-  test("review refuses unless allowed", async () => {
+  test("review refuses the tools the review does not allow", async () => {
     const view = { stage: "active", inReview: true } as const;
     expect(await refusal(view)).toBe("the brief is in review");
-    expect(await refusal(view, { allowInReview: true })).toBeUndefined();
+    expect(await refusal(view, "report_progress")).toBeUndefined();
   });
 
   test("an active Shaping passes with its id", async () => {

@@ -150,6 +150,35 @@ describe("createToolCalls", () => {
     expect(seen).toEqual([b]);
   });
 
+  test("Same name for another role", async () => {
+    const registry = createToolRegistry();
+    for (const role of ["shaping", "main"] as const) {
+      registry.register(
+        defineTool({
+          name: "ask_question",
+          description: "d",
+          roles: [role],
+          args: v.strictObject({}),
+          run: async () => ok(role),
+        }),
+      );
+    }
+    const calls = createToolCalls({
+      registry,
+      audit: new RecordingAuditLog(),
+      logger: recordingLogger(),
+      tracer: recordingTracer(),
+      clock: new ManualClock(new Date(0)),
+    });
+    for (const role of ["shaping", "main"] as const) {
+      expect(await calls.call(binding(role), "ask_question", {})).toEqual({
+        outcome: "ok",
+        data: role,
+      });
+    }
+    expect((await calls.call(binding("scout"), "ask_question", {})).outcome).toBe("unavailable");
+  });
+
   test("missing arguments are an empty object", async () => {
     const { calls } = setup();
     expect((await calls.call(binding(), "empty", undefined)).outcome).toBe("ok");

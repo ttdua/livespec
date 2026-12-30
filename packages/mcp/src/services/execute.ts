@@ -28,8 +28,8 @@ export async function execute(
   name: string,
   rawArgs: unknown,
 ): Promise<ToolCallResult> {
-  const tool = registry.get(name);
-  if (tool === undefined || !tool.roles.includes(binding.role)) return unavailable(name);
+  const tool = registry.get(binding.role, name);
+  if (tool === undefined) return unavailable(name);
 
   const parsed = v.safeParse(tool.args, rawArgs ?? {});
   if (!parsed.success) {

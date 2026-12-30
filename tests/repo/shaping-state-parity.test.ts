@@ -53,7 +53,7 @@ describe("Shaping state check parity", () => {
     test(`${name}: the tool check agrees with checkRecording`, async () => {
       const shaping = shapingIn(state);
       const states = { read: async () => viewOf(shaping) };
-      const tool = await checkShapingState(states, binding, { allowInReview: false });
+      const tool = await checkShapingState(states, binding, "record_findings");
       const domain = checkRecording(shaping);
       expect(tool.ok).toBe(domain.ok);
       if (!tool.ok && !domain.ok) expect(tool.error.message).toBe(domain.error.message);
