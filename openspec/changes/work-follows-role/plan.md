@@ -59,12 +59,14 @@
 | `InputSink` | modified | `enqueue` gains `class?: "instruction" \| "signal"` (default `instruction`); `+ given(q: { changeId: ChangeId; key: string }): Promise<"held" \| "earlier" \| "none">`. `held`: the holder has it in any state, or an earlier session has it unread; `earlier`: only earlier sessions have it, read; `none`: no session has it. A key matches itself and itself followed by `:<session id>` | yes |
 | `IncomingFindings` | modified | `of(changeId)` answers those for a new context; `+ handOver(changeId: ChangeId): Promise<void>` | yes |
 | `ChangeState` (started) | modified | `mainSessionOpened: boolean` replaces `mainSession` and `sessionGeneration`; an old row reads `true` when it has `mainSession` | yes / stored JSON |
+| `decideSessionOpened` (`@livespec/changes`) | modified | `(change: Change, f: Facts) => Decision`, without `session`: the change keeps no id. Missing from the plan, found by the final review | yes |
+| `InputRepository` (`@livespec/inputs`) | modified | `+ listBySessions(sessions: readonly SessionId[], states: readonly InputState[]): Promise<readonly Input[]>`; `transfer` gains an optional `keep`. The storage side of `InputListScope` and `TransferOptions`. Missing from the plan, found by the final review | yes |
 | `ChangeRepository.started` | new | `() => Promise<readonly Change[]>` | yes |
 | `ChangesService.mainSession` | new | `(id: ChangeId) => Promise<SessionId \| undefined>` | yes |
 | `ChangesService.continueMainSessions` | new | `() => Promise<void>`; never rejects | yes |
 | `ChangesPort.mainSession` (`@livespec/orchestrator`) | new | as `ChangesService.mainSession` | yes |
 | `AskerSessions` (`@livespec/requests`) | new | `{ holderOf(asker: SessionId): Promise<SessionId> }`, an unknown id answers itself; `RequestsServiceDeps.askers` | yes |
-| `decideRevise`, `decideReply` | modified | gain `holder: SessionId \| undefined` before `f` | no |
+| `decideRevise`, `decideReply` | modified | gain `holder: SessionId \| undefined` before `f` | yes: exported by `@livespec/requests`; the plan said no by mistake |
 | `ParentSessions` (`@livespec/scouts`) | modified | `holderOf(dispatcher: SessionId, subject: SurveySubject): Promise<SessionId \| undefined>`, `undefined` for a closed subject; replaces `latestOfRole` | yes |
 | `HandoffInputs` (`@livespec/reviews`) | modified | `held(changeId: ChangeId): Promise<{ session: SessionId; context?: string; handoffs: ReadonlySet<FindingId> } \| undefined>` replaces `contextDelivered`; `enqueue` as today, class `signal` | yes |
 | `InputListScope` (`@livespec/inputs`) | modified | `+ { readonly sessionIds: readonly SessionId[] }`, in position order across the sessions. Added during apply: `held` has to see the unread Inputs of earlier main sessions in one query, and the only other scope reads the whole project. Approved by the user on 2026-12-30 | yes |
@@ -72,7 +74,7 @@
 | Effect `reviews.handoff` | new | key `finding:<id>:handoff`; payload `{ findingId }` | stored |
 | `ReviewsService.findingsForContext`, `handOverIncoming` | new | `(changeId) => Promise<readonly IncomingFinding[]>`; `(changeId) => Promise<void>` | yes |
 | `LoopOpenRequest.follows` | new | `SessionId`, optional | yes |
-| `Delivered` | modified | `+ { readonly kind: "busy" }` | no |
+| `Delivered` | modified | `+ { readonly kind: "busy" } \| { readonly kind: "work-closed" }`; the second was added during apply: a change that closed meanwhile halts the build at once | no |
 | `MAX_TASK_CHARS`, `fitTask` | new | `100_000`; `(task: ImplementerTask) => string` in `server/fit-task.ts` | no |
 | `fixloop_review.round_id` | removed | migration `202701090001_fixloop_drop_review_round` | stored |
 | `FixLoopRepository.reviewsOfChange` | removed | the one of `@livespec/usage` stays | yes |
