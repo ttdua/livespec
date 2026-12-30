@@ -45,7 +45,7 @@ export function decideWriteDocument(
   const { phaseId, kind, iteration } = authoring.value.phase;
   const written = {
     ...current,
-    ...fields,
+    ...Object.fromEntries(given.map((field) => [field, fields[field]])),
     changeId: change.id,
     version: (current?.version ?? 0) + 1,
     updatedAt: f.now,

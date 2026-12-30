@@ -31,11 +31,13 @@ const TITLES: Readonly<Record<StepKind, string>> = {
   merged: "Merged",
 };
 
-const MARK_TITLES: ReadonlyMap<string, string> = new Map<ProgressMark, string>([
-  ["progress", "Progress"],
-  ["ready", "Ready"],
-  ["blocked", "Blocked"],
-]);
+const MARK_TITLES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    progress: "Progress",
+    ready: "Ready",
+    blocked: "Blocked",
+  } satisfies Record<ProgressMark, string>),
+);
 
 /** A `progress` step is named by its mark, every other step by its kind. */
 function titleOf(step: TimelineStep): string {

@@ -90,12 +90,6 @@ export const STEP_KINDS = [
 ] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
-/**
- * `detail` by step kind: `phase-returned`: the Stuck request id spent to pass the cap
- * (absent otherwise); `dependency-wait`: comma-joined unmerged change ids; `stuck-raised`:
- * the total iteration count; `priority-changed`: the priority; `document-written`: comma-joined
- * names of the written fields; `progress`: the mark (its text is the `reason`).
- */
 export const PROGRESS_MARKS = ["progress", "ready", "blocked"] as const;
 export type ProgressMark = (typeof PROGRESS_MARKS)[number];
 
@@ -107,6 +101,12 @@ export type ChangeDocumentFields = Readonly<Partial<Record<DocumentField, string
 export type ChangeDocument = ChangeDocumentFields &
   Readonly<{ changeId: ChangeId; version: number; updatedAt: Date }>;
 
+/**
+ * `detail` by step kind: `phase-returned`: the Stuck request id spent to pass the cap
+ * (absent otherwise); `dependency-wait`: comma-joined unmerged change ids; `stuck-raised`:
+ * the total iteration count; `priority-changed`: the priority; `document-written`: comma-joined
+ * names of the written fields; `progress`: the mark (its text is the `reason`).
+ */
 export type TimelineStep = Readonly<{
   changeId: ChangeId;
   seq: number;

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type ChangeId } from "@livespec/contracts";
 import { transact } from "@livespec/store";
+import { createChangesService } from "../../src/server/changes-service.ts";
 import { checkAuthoringInUnit } from "../../src/server/in-unit.ts";
+import { FakeChangeUnits, FakeGateStatus } from "../fakes/ports.ts";
 import {
   codeOf,
   create,
@@ -46,6 +48,16 @@ describe("Change document", () => {
     expect(h.bus.published.slice(published)).toMatchObject([
       { type: "change.step-recorded", payload: { changeId: change.id, step: "document-written" } },
     ]);
+  });
+
+  test("A field given as undefined keeps the stored one", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    must(await write(h, change.id, { problem: "Burst traffic" }));
+    const fields = { scope: "Per-IP cap" };
+    Reflect.set(fields, "problem", undefined);
+    const written = must(await write(h, change.id, fields));
+    expect(written).toMatchObject({ problem: "Burst traffic", scope: "Per-IP cap" });
   });
 
   test("A write leaves the version of the change", async () => {
@@ -105,8 +117,12 @@ describe("Authoring a spec", () => {
     const h = await setup();
     const change = await started(h, "x");
     const approved = must(await write(h, change.id, { problem: "Burst traffic" }));
-    h.gates.approve(change.id, "define", 1);
-    expect(codeOf(await write(h, change.id, { problem: "Other" }))).toBe("gate-approved");
+    const bound = new FakeGateStatus();
+    bound.approve(change.id, "define", 1);
+    const units = new FakeChangeUnits(h.store.db, h.deps.clock, { ...h, gates: bound });
+    const service = createChangesService({ ...h.deps, units });
+    const refused = await service.writeDocument(change.id, { problem: "Other" }, "agent");
+    expect(codeOf(refused)).toBe("gate-approved");
     expect(await h.service.document(change.id)).toEqual(approved);
   });
 
