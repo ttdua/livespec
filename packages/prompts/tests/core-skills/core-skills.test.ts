@@ -166,6 +166,8 @@ describe("core skills", () => {
       "does not have",
       "freezes",
       "messageId",
+      "call `request_gate` again",
+      "`edit_spec_delta` answers the ids of new items",
     ]) {
       expect(working).toContain(word);
     }
