@@ -1,5 +1,4 @@
-import { domainError, err, ok, PRIORITIES } from "@livespec/contracts";
-import { parseReference, type Reference } from "@livespec/references";
+import { err, ok, PRIORITIES } from "@livespec/contracts";
 import * as v from "valibot";
 import type { ShapingAgentTool } from "../domain/shaping-tools.ts";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
@@ -10,6 +9,8 @@ import type {
   ShapingStates,
 } from "../shaping-ports.ts";
 import { failed } from "./port-errors.ts";
+import { questionArgs, questionContentOf } from "./question-args.ts";
+import { replyTool } from "./reply.ts";
 import { evidence, int, line, list, text } from "./schema.ts";
 import { checkShapingState } from "./shaping-state.ts";
 
@@ -132,36 +133,6 @@ function submitBriefTool(ports: ShapingAgentPorts): AnyTool {
 
 // ---------- ask_question (design D7) ----------
 
-const OPTION_IDS = ["a", "b", "c", "d"] as const;
-
-const questionArgs = v.strictObject({
-  question: line(1, 300),
-  whyNow: text(2000),
-  candidates: list(
-    v.strictObject({
-      label: text(200),
-      consequence: text(1000),
-      recommended: v.exactOptional(v.boolean()),
-    }),
-    2,
-    4,
-  ),
-  evidence: list(text(400), 1, 20),
-  ifLater: text(1000),
-});
-
-function parseEvidence(texts: readonly string[]) {
-  const refs: Reference[] = [];
-  for (const [i, t] of texts.entries()) {
-    const parsed = parseReference(t);
-    if (!parsed.ok) {
-      return err(domainError("invalid-reference", `evidence.${i}: ${parsed.error.message} ${t}`));
-    }
-    refs.push(parsed.value);
-  }
-  return ok(refs);
-}
-
 function askQuestionTool(ports: ShapingAgentPorts): AnyTool {
   return defineTool({
     name: "ask_question",
@@ -172,22 +143,13 @@ function askQuestionTool(ports: ShapingAgentPorts): AnyTool {
     args: questionArgs,
     check: stateCheck(ports.states, "ask_question"),
     async run(ctx, args) {
-      const evidenceRefs = parseEvidence(args.evidence);
-      if (!evidenceRefs.ok) return evidenceRefs;
+      const content = questionContentOf(args);
+      if (!content.ok) return content;
       const asked = await ports.questions.ask({
         shapingId: shapingOf(ctx),
         projectId: ctx.binding.projectId,
         asker: ctx.binding.sessionId,
-        ask: args.question,
-        whyNow: args.whyNow,
-        options: args.candidates.map((c, i) => ({
-          id: OPTION_IDS[i] ?? String(i),
-          label: c.label,
-          consequence: c.consequence,
-          recommended: c.recommended ?? false,
-        })),
-        evidence: evidenceRefs.value,
-        onLater: args.ifLater,
+        ...content.value,
       });
       return asked.ok ? ok(asked.value) : failed(asked.error);
     },
@@ -255,6 +217,7 @@ export function createShapingAgentTools(ports: ShapingAgentPorts): readonly AnyT
     askQuestionTool(ports),
     submitBriefTool(ports),
     dispatchSubagentTool(ports),
+    replyTool(ROLES, stateCheck(ports.states, "reply_to_request"), ports.replies),
     acknowledgeMessageTool(ports),
     reportProgressTool(ports),
   ];

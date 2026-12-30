@@ -1952,8 +1952,37 @@ describe("Shaping agent tools in the app", () => {
   test("Shaping session lists its tools in the app", async () => {
     const t = await start();
     const registry = t.app.resolve(ToolRegistryToken);
-    expect(registry.list("shaping").map((x) => x.name)).toHaveLength(10);
+    expect(registry.list("shaping").map((x) => x.name)).toHaveLength(11);
     expect(registry.list("main").map((x) => x.name)).toHaveLength(4);
+    await t.done();
+  });
+
+  test("Shaping reply through the app", async () => {
+    const t = await start();
+    const asked = await t.call("ask_question", {
+      question: TEXTS.question,
+      whyNow: "it decides the brief",
+      candidates: [
+        { label: "a", consequence: "a" },
+        { label: "b", consequence: "b" },
+      ],
+      evidence: [`ref:shaping/${t.shapingId}@1`],
+      ifLater: "I wait",
+    });
+    if (asked.outcome !== "ok") throw new Error(JSON.stringify(asked));
+    const [row] = await t.app.resolve(RequestsToken).listWaiting(t.projectId);
+    if (row === undefined) throw new Error("no request");
+    const reply = { request: row.id, text: "The limit is per address." };
+    expect(await t.call("reply_to_request", reply)).toEqual({ outcome: "ok", data: {} });
+    const view = await t.app.resolve(RequestsToken).get(row.id);
+    expect(view.ok && view.value.thread.map((m) => [m.author, m.text])).toEqual([
+      ["agent", reply.text],
+    ]);
+    expect(await t.call("reply_to_request", { ...reply, request: "no such" })).toEqual({
+      outcome: "failed",
+      code: "request-not-found",
+      message: "the request was not found",
+    });
     await t.done();
   });
 

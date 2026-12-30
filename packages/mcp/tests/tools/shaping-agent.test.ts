@@ -37,6 +37,7 @@ const AGENT_TOOLS = [
   "ask_question",
   "submit_shaping_brief",
   "dispatch_subagent",
+  "reply_to_request",
   "acknowledge_message",
   "report_progress",
 ];
@@ -78,6 +79,7 @@ const VALID_ARGS: Record<string, Record<string, unknown>> = {
   ask_question: askArgs(),
   submit_shaping_brief: brief,
   dispatch_subagent: { task: "list every caller of rateLimit" },
+  reply_to_request: { request: "rq-1", text: "The limit is per address." },
   acknowledge_message: { line: "looking at the limiter now" },
   report_progress: { text: "surveyed three call sites" },
 };
@@ -106,7 +108,8 @@ function setup(view: ShapingStateView = { stage: "active", inReview: false }) {
     ports.calls.progress.length +
     ports.calls.questions.length +
     ports.calls.scouts.length +
-    ports.calls.acks.length;
+    ports.calls.acks.length +
+    ports.calls.replies.length;
   return { ports, registry, call, writes };
 }
 
@@ -169,6 +172,17 @@ describe("Shaping state check", () => {
       data: {},
     });
     expect(s.ports.calls.progress).toEqual(["still here"]);
+  });
+
+  test("Reply allowed during review", async () => {
+    const s = setup({ stage: "active", inReview: true });
+    expect(await s.call("reply_to_request", VALID_ARGS.reply_to_request)).toEqual({
+      outcome: "ok",
+      data: {},
+    });
+    expect(s.ports.calls.replies).toEqual([
+      { by: S1, request: "rq-1", text: "The limit is per address." },
+    ]);
   });
 
   test("Every tool refused on a queued Shaping", async () => {

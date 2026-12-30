@@ -15,6 +15,11 @@ describe("@livespec/mcp entries", () => {
     const testing = await import("@livespec/mcp/testing");
     expect(typeof testing.createInMemoryShapingAgentPorts).toBe("function");
   });
+  test("Main agent tools and their fakes resolve", async () => {
+    expect(typeof (await import("@livespec/mcp")).createMainAgentTools).toBe("function");
+    const testing = await import("@livespec/mcp/testing");
+    expect(typeof testing.createInMemoryMainAgentPorts).toBe("function");
+  });
   test("Scout tools and their fakes resolve", async () => {
     expect(typeof (await import("@livespec/mcp")).createScoutTools).toBe("function");
     const testing = await import("@livespec/mcp/testing");

@@ -1,6 +1,7 @@
 import {
   domainError,
   err,
+  type Async,
   type DomainError,
   type ForgePort,
   type ProjectId,
@@ -51,6 +52,12 @@ export interface ProjectForge {
     projectId: ProjectId,
   ): Promise<Result<{ forge: ForgePort; repo: RepoRef }, DomainError<string>>>;
 }
+
+/** Stores an agent's message in a request's discussion thread. */
+export type RequestReplies = {
+  /** `request` is the id as the caller wrote it; `by` is the replying session. */
+  reply(by: SessionId, request: string, text: string): Async<void, string>;
+};
 
 /** Structural: `ReferenceSearch` satisfies it without importing the server entry. */
 export interface ReferenceReader {

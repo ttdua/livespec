@@ -14,3 +14,5 @@ export * from "./tools/shaping-state.ts";
 export * from "./tools/shaping-agent.ts";
 export * from "./scout-ports.ts";
 export * from "./tools/scout.ts";
+export * from "./change-ports.ts";
+export * from "./tools/main-agent.ts";
