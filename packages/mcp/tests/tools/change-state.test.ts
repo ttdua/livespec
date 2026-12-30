@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, idOf, PHASE_KINDS } from "@livespec/contracts";
 import type { SessionBinding } from "../../src/domain/binding.ts";
-import { MAIN_AGENT_TOOLS, type ChangeToolState } from "../../src/domain/change-tools.ts";
+import {
+  MAIN_AGENT_TOOLS,
+  type ChangeToolState,
+  type MainAgentTool,
+} from "../../src/domain/change-tools.ts";
 import { mainBinding, running, setup, SH, VALID_ARGS } from "./main-agent-setup.ts";
 
 const DRAFT_TOOLS = ["write_change_document", "edit_spec_delta", "request_gate"];
@@ -52,6 +56,50 @@ describe("Change state check", () => {
 });
 
 describe("States that allow a main agent tool", () => {
+  async function refusals(state: ChangeToolState) {
+    const s = setup(state);
+    const refused: Partial<Record<MainAgentTool, string>> = {};
+    for (const name of MAIN_AGENT_TOOLS) {
+      const r = await s.call(name, VALID_ARGS[name]);
+      if (r.outcome === "refused") refused[name] = r.message;
+      else expect({ name, outcome: r.outcome }).toEqual({ name, outcome: "ok" });
+    }
+    return { refused, writes: s.writes() };
+  }
+
+  test("Paused change", async () => {
+    const paused = "the change is paused";
+    expect(await refusals(running({ paused: true }))).toEqual({
+      refused: {
+        write_change_document: paused,
+        edit_spec_delta: paused,
+        request_gate: paused,
+        ask_question: paused,
+      },
+      writes: 4,
+    });
+  });
+
+  test("Phase without a gate", async () => {
+    const phase = { id: "define", kind: "specify", iteration: 1, gate: "self" } as const;
+    expect(await refusals(running({ phase }))).toEqual({
+      refused: { request_gate: "this phase has no gate" },
+      writes: 7,
+    });
+  });
+
+  test("Approved gate freezes the drafts", async () => {
+    const approved = "the gate of this iteration is approved";
+    expect(await refusals(running({ gateApproved: true }))).toEqual({
+      refused: {
+        write_change_document: approved,
+        edit_spec_delta: approved,
+        request_gate: approved,
+      },
+      writes: 5,
+    });
+  });
+
   test("Every phase kind", async () => {
     for (const kind of PHASE_KINDS) {
       const state: ChangeToolState = running({

@@ -152,7 +152,7 @@ function repliesOf(r: Resolver): ShapingAgentPorts["replies"] {
   return {
     reply: async (by, request, text) => {
       const id = parseId("request", request);
-      if (!id.ok) return err(domainError("request-not-found", `request ${request} not found`));
+      if (!id.ok) return err(domainError("request-not-found", "the request was not found"));
       const replied = await r.resolve(RequestsToken).reply(id.value, by, text);
       return replied.ok ? ok(undefined) : replied;
     },

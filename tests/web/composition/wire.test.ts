@@ -1978,9 +1978,10 @@ describe("Shaping agent tools in the app", () => {
     expect(view.ok && view.value.thread.map((m) => [m.author, m.text])).toEqual([
       ["agent", reply.text],
     ]);
-    expect(await t.call("reply_to_request", { ...reply, request: "no such" })).toMatchObject({
+    expect(await t.call("reply_to_request", { ...reply, request: "no such" })).toEqual({
       outcome: "failed",
       code: "request-not-found",
+      message: "the request was not found",
     });
     await t.done();
   });

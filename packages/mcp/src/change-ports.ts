@@ -41,6 +41,7 @@ export type DeltaOutcome = {
 
 /** Writes of the change document and the spec delta, as the calling session. */
 export type ChangeDrafts = {
+  /** A call with no field, or with a blank one, is refused with `invalid-document`. */
   writeDocument(
     by: ChangeCaller,
     fields: ChangeDocumentFields,
@@ -66,7 +67,9 @@ export type ChangeRequests = {
   question(by: ChangeCaller, question: QuestionContent): Async<{ requestId: string }, string>;
 };
 
-export type ProgressMark = "progress" | "ready" | "blocked";
+export const PROGRESS_MARKS = ["progress", "ready", "blocked"] as const;
+
+export type ProgressMark = (typeof PROGRESS_MARKS)[number];
 
 export type ChangeMessages = {
   /** Acknowledges the caller's oldest unacknowledged message of the user. */

@@ -110,6 +110,21 @@ describe("Spec delta tool", () => {
     expect(s.ports.calls.deltas).toEqual([]);
   });
 
+  test("content over 50 000 characters as JSON is invalid", async () => {
+    const s = setup();
+    const overhead = JSON.stringify({ text: "" }).length;
+    const sized = (length: number) => ({
+      op: "add",
+      kind: "product",
+      content: { text: "x".repeat(length - overhead) },
+    });
+    const r = await s.call("edit_spec_delta", { operations: [ADD_TERM, sized(50_001)] });
+    expect(r.outcome).toBe("invalid");
+    if (r.outcome === "invalid") expect(issuePaths(r)).toEqual(["operations.1.content"]);
+    expect(s.ports.calls.deltas).toEqual([]);
+    expect((await s.call("edit_spec_delta", { operations: [sized(50_000)] })).outcome).toBe("ok");
+  });
+
   test("0 and 51 operations are invalid", async () => {
     const s = setup();
     for (const length of [0, 51]) {

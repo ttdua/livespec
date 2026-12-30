@@ -10,13 +10,16 @@ import { line, list, text } from "./schema.ts";
 
 const ROLES = ["main"] as const;
 
-const references = list(text(400), 0, 20);
+const references = v.exactOptional(list(text(400), 0, 20), []);
 
 const gateArgs = v.strictObject({
   ask: line(1, 300),
   whyNow: text(2000),
   ifLater: text(1000),
-  claims: list(v.strictObject({ text: text(2000), evidence: references }), 0, 20),
+  claims: v.exactOptional(
+    list(v.strictObject({ text: text(2000), evidence: references }), 0, 20),
+    [],
+  ),
   evidence: references,
 });
 

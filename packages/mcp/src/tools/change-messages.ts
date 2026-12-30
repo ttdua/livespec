@@ -1,7 +1,7 @@
 import { ok } from "@livespec/contracts";
 import * as v from "valibot";
 
-import type { MainAgentPorts } from "../change-ports.ts";
+import { PROGRESS_MARKS, type MainAgentPorts } from "../change-ports.ts";
 import { defineTool, type AnyTool } from "../domain/tool.ts";
 import { changeCallerOf, changeStateCheck } from "./change-state.ts";
 import { failed } from "./port-errors.ts";
@@ -33,7 +33,7 @@ function reportProgressTool({ states, messages }: MainAgentPorts): AnyTool {
     roles: ROLES,
     args: v.strictObject({
       text: line(1, 200),
-      mark: v.picklist(["progress", "ready", "blocked"]),
+      mark: v.picklist(PROGRESS_MARKS),
     }),
     check: changeStateCheck(states, "report_progress"),
     async run(ctx, args) {

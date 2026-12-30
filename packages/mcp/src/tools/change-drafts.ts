@@ -37,11 +37,22 @@ function writeDocumentTool({ states, drafts }: MainAgentPorts): AnyTool {
 const item = line(1, 300);
 type DocKind = keyof typeof writtenContentSchemas;
 
+const MAX_CONTENT_CHARS = 50_000;
+
+const contentOf = <K extends DocKind>(kind: K) =>
+  v.pipe(
+    writtenContentSchemas[kind],
+    v.check(
+      (content) => JSON.stringify(content).length <= MAX_CONTENT_CHARS,
+      `must be at most ${MAX_CONTENT_CHARS} characters as JSON`,
+    ),
+  );
+
 const added = <K extends DocKind>(kind: K) =>
   v.strictObject({
     op: v.literal("add"),
     kind: v.literal(kind),
-    content: writtenContentSchemas[kind],
+    content: contentOf(kind),
   });
 
 const changed = <K extends DocKind>(kind: K) =>
@@ -49,7 +60,7 @@ const changed = <K extends DocKind>(kind: K) =>
     op: v.literal("change"),
     item,
     kind: v.literal(kind),
-    content: writtenContentSchemas[kind],
+    content: contentOf(kind),
   });
 
 const operation = v.variant("op", [

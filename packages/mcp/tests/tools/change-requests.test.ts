@@ -17,6 +17,17 @@ const requirementRef = (id: string, version: number) => ({
 });
 
 describe("Gate request tool", () => {
+  test("Gate cites the drafts", async () => {
+    const s = setup();
+    const { claims: _claims, evidence: _evidence, ...bare } = gate;
+    expect((await s.call("request_gate", bare)).outcome).toBe("ok");
+    expect((await s.call("request_gate", { ...bare, claims: [{ text: "c" }] })).outcome).toBe("ok");
+    expect(s.ports.calls.gates.map((call) => call.gate)).toEqual([
+      { ...bare, claims: [], evidence: [] },
+      { ...bare, claims: [{ text: "c", evidence: [] }], evidence: [] },
+    ]);
+  });
+
   test("the port receives parsed references", async () => {
     const s = setup();
     expect(await s.call("request_gate", gate)).toEqual({
