@@ -10,6 +10,7 @@ import {
   ChangesToken,
   DurableDocsToken,
   RequestsToken,
+  ReviewsToken,
   SessionPoolToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { changeQuestionOf } from "../../../../apps/web/src/lib/server/composition/change-agent/question.ts";
@@ -196,6 +197,38 @@ describe("Gate request tool", () => {
     const old = await call(w, "request_gate", GATE);
     expect(old).toMatchObject({ outcome: "failed", code: "not-the-asker" });
     expect(await requestedGate(w, successor)).toEqual({ requestId: first.requestId, round: 2 });
+  });
+
+  test("Open review findings", async () => {
+    const w = await ready();
+    const reviews = w.app.resolve(ReviewsToken);
+    const round = await reviews.openRound({
+      changeId: w.changeId,
+      subject: { kind: "change" },
+      reviewerSession: "reviewer-1",
+    });
+    if (!round.ok) throw new Error(round.error.code);
+    const submitted = await reviews.submitFindings(round.value.id, [
+      {
+        severity: "major",
+        category: "defect",
+        title: "Cap is not testable",
+        location: { kind: "file", path: "openspec/limits.md" },
+        evidence: "no number is given",
+        fix: "state the cap",
+      },
+    ]);
+    if (!submitted.ok) throw new Error(submitted.error.code);
+    const [finding] = submitted.value.accepted;
+    if (finding === undefined) throw new Error(JSON.stringify(submitted.value.refused));
+    const completed = await reviews.completeReview(round.value.id);
+    if (!completed.ok) throw new Error(completed.error.code);
+    expect(await call(w, "request_gate", GATE)).toEqual({
+      outcome: "failed",
+      code: "open-findings",
+      message: `the review has open findings: ${finding.id}: Cap is not testable`,
+    });
+    expect(await gatesOf(w)).toEqual([]);
   });
 
   test("Invalid spec", async () => {

@@ -87,6 +87,23 @@ describe("Gate request tool", () => {
       message: "the spec is invalid: requirement:d-2: needs a scenario",
     });
   });
+
+  test("a refusal for open findings names their ids and titles", async () => {
+    const s = setup();
+    const findings = [
+      { id: "f-1", title: "Cap is not testable", severity: "major", open: true },
+      { id: "f-2", title: "Window is missing", severity: "minor", open: true },
+    ];
+    s.ports.refuseNext(
+      "gate",
+      domainError("open-findings", "the review has open findings", { findings }),
+    );
+    expect(await s.call("request_gate", gate)).toEqual({
+      outcome: "failed",
+      code: "open-findings",
+      message: "the review has open findings: f-1: Cap is not testable; f-2: Window is missing",
+    });
+  });
 });
 
 describe("Change question tool", () => {
