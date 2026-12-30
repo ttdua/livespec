@@ -83,9 +83,10 @@ const lastFindings: Cut = {
   apply: (c, keep) => {
     const dropped = c.findings.length - keep;
     if (dropped === 0) return c;
+    const noun = dropped === 1 ? "finding" : "findings";
     return stating(
       { ...c, findings: c.findings.slice(0, keep) },
-      `the last ${dropped} open findings`,
+      `the last ${dropped} open ${noun}`,
     );
   },
 };

@@ -148,6 +148,13 @@ describe("bounded implementer task", () => {
     expect(leftOut(text)).toEndWith(`; the last ${5_000 - found.length} open findings`);
   });
 
+  test("one finding left out is named in the singular", () => {
+    const text = fitTask(input({ findings: findings(970) }));
+    expect(text.length).toBeLessThanOrEqual(MAX_TASK_CHARS);
+    expect(blocks(text, "open-finding")).toHaveLength(969);
+    expect(leftOut(text)).toEndWith("; the last 1 open finding");
+  });
+
   test("a cut never splits a character", () => {
     const text = fitTask(
       input({ unit: unit({ requirements: [requirement("Login", "😀".repeat(80_000))] }) }),
