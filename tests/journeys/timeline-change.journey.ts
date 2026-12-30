@@ -203,6 +203,18 @@ describe("a running change in define", () => {
   });
 });
 
+test("Agent progress rows / Progress of the main agent", async ({ agent, screen }) => {
+  const seeded = await seedTimeline(screen, "progress");
+  await openPage(screen, `/projects/${seeded.projectId}`);
+  await agent.act("Click the row of change per-ip-cap");
+  // The phases still to come are listed after the recorded steps.
+  const rows = timeline(screen)
+    .getByRole("listitem")
+    .filter({ hasText: /^(?![\s\S]*expected)/ });
+  await expect(rows.last()).toContainText(/Ready[\s\S]*waiting for the approval/);
+  await expect(rows.nth((await rows.count()) - 2)).toContainText(/Progress[\s\S]*spec drafted/);
+});
+
 test("Change dialog / Unknown change", async ({ screen }) => {
   await openPage(screen, "/?d=change:no-such-change");
   const dialog = screen.getByRole("dialog");
