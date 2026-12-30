@@ -5,6 +5,7 @@ import type { DurableDocs } from "@livespec/durable-docs";
 import type { ChangeCaller, ChangeRequests, GateArg } from "@livespec/mcp";
 import type { Reference } from "@livespec/references";
 import type { RequestsService } from "@livespec/requests";
+import { readGateContent } from "../define-gate-content.ts";
 import { ChangesToken, DurableDocsToken, RequestsToken } from "../tokens.ts";
 import { changeDocumentReference, specDeltaReference } from "./draft-references.ts";
 
@@ -22,22 +23,14 @@ async function gatherFacts({ changes, docs, requests }: GateServices, id: Change
   if (!phaseGate.ok) return phaseGate;
   const { gate, phase } = phaseGate.value;
   const { projectId } = change.value;
-  const document = await changes.document(id);
-  const draft = await docs.draft(projectId, id);
-  const docIssues = await docs.validate(projectId, id);
+  const content = await readGateContent({ documents: changes, docs }, projectId, id);
   const state = await requests.gateState(id, phase.phaseId, phase.iteration);
   return ok({
     change: change.value,
     phase,
-    draft,
+    draft: content.draft,
     state,
-    facts: {
-      gate,
-      document,
-      gateApproved: state.state === "approved",
-      hasDelta: draft !== undefined,
-      docIssues: docIssues.map(({ message, itemId }) => ({ message, subject: itemId })),
-    },
+    facts: { ...content, gate, gateApproved: state.state === "approved" },
   });
 }
 

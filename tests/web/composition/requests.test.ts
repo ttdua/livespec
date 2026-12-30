@@ -59,6 +59,7 @@ import { startRequests } from "../../../apps/web/src/lib/server/composition/wire
 import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 import { requirementSource } from "./support/requirement-source.ts";
+import { storeDefineDrafts } from "../support/define-drafts.ts";
 
 const MODULES = [
   forgeMigrations,
@@ -239,6 +240,7 @@ describe("requests composition", () => {
         content: { text: "P" },
       });
       expect(delta.ok).toBe(true);
+      await storeDefineDrafts(app, projectId, change.id);
       const changes = app.resolve(ChangesToken);
       const refused = await changes.nextPhase(change.id, "user");
       expect(!refused.ok && refused.error.code).toBe("phase-incomplete");

@@ -537,7 +537,7 @@ describe("finding decision", () => {
       decideAnswer(
         first,
         { optionId: "new-change", contentVersion: "x" },
-        { contentVersion: "x", findings: undefined },
+        { contentVersion: "x", findings: undefined, conditions: undefined },
         { now: h.clock.now(), eventId: () => idOf("event", "e1") },
       ),
     );

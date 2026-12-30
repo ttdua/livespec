@@ -17,6 +17,7 @@ import {
 } from "../../src/store/index.ts";
 import {
   FakeAskerSessions,
+  FakeDefineGateConditions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
@@ -44,6 +45,7 @@ async function setupIndexed() {
     repos: sqliteRequestRepositories,
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
+    conditions: new FakeDefineGateConditions(),
     inputs: new RecordingRequestInputs(),
     askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),
@@ -73,7 +75,7 @@ test("an opened then answered question is indexed closed with its latest version
       decideAnswer(
         r,
         { optionId: "a", contentVersion: "v" },
-        { contentVersion: "v", findings: undefined },
+        { contentVersion: "v", findings: undefined, conditions: undefined },
         { now: clock.now(), eventId: () => idOf("event", "answer") },
       ),
     );

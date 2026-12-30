@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf, type RequestId } from "@livespec/contracts";
+import { domainError, idOf, type RequestId } from "@livespec/contracts";
 import {
   C1,
   P1,
@@ -355,5 +355,43 @@ describe("discuss", () => {
     expect(codeOf(await user.discuss(r.id, "too late"))).toBe("request-closed");
     expect(codeOf(await h.service.reply(r.id, S1, "too late"))).toBe("request-closed");
     expect(posted()).toEqual([]);
+  });
+});
+
+describe("conditions of a Define gate", () => {
+  const invalidDocs = domainError("invalid-docs", "the docs are invalid", { issues: ["i1"] });
+
+  test("Define gate whose spec became invalid", async () => {
+    const r = must(await h.service.open(gate("define-gate")));
+    h.conditions.refuse(C1, invalidDocs);
+    const contentVersion = await versionOf(r.id);
+    const refused = await user.answer(r.id, { optionId: "approve", contentVersion });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: "gate-conditions-unmet",
+        message: "the docs are invalid",
+        details: { code: "invalid-docs", details: { issues: ["i1"] } },
+      },
+    });
+    expect((await stored(r.id)).state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(h.conditions.calls).toEqual([{ projectId: P1, changeId: C1 }]);
+    expect(h.drafts.cleared).toEqual([]);
+    await h.runInputs();
+    expect(h.inputs.inputs).toEqual([]);
+    must(await user.requestChanges(r.id, { notes: "Fix the spec", contentVersion }));
+  });
+
+  test("Conditions of other requests", async () => {
+    h.conditions.refuse(C1, invalidDocs);
+    for (const [raw, optionId] of [
+      [question(), "a"],
+      [gate("plan-gate"), "approve"],
+      [gate("ship-gate"), "approve"],
+    ] as const) {
+      const r = must(await h.service.open(raw));
+      must(await user.answer(r.id, { optionId, contentVersion: await versionOf(r.id) }));
+    }
+    expect(h.conditions.calls).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import {
   userAnswers,
   type AgentWorld,
 } from "./support.ts";
+import { storeDefineDrafts } from "../../support/define-drafts.ts";
 
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());
@@ -213,6 +214,7 @@ describe("Spec delta tool", () => {
 
 /** Opens the Define gate of the first iteration and has the user approve it. */
 async function approveDefineGate(w: AgentWorld, projectId: ProjectId) {
+  await storeDefineDrafts(w.app, projectId, w.changeId);
   const opened = await w.app.resolve(RequestsToken).open({
     projectId,
     kind: "define-gate",

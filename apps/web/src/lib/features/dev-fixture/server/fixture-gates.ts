@@ -1,3 +1,4 @@
+import type { DefineGateConditions } from "@livespec/requests";
 import type { GateStatus, PhaseExitCheck } from "@livespec/changes";
 import type { ChangeId } from "@livespec/contracts";
 
@@ -21,3 +22,9 @@ export function createFixtureGates(fallback: () => Promise<GateStatus>): Fixture
  * replaces the units exit check so a seeded change can leave its plan and build phases.
  */
 export const noUnitIssues: PhaseExitCheck = { issues: async () => [] };
+
+/**
+ * The fixtures approve gates of changes that hold no change document and no spec delta; these
+ * conditions refuse no approval.
+ */
+export const noGateConditions: DefineGateConditions = { refusal: async () => undefined };

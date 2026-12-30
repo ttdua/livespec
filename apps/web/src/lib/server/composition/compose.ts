@@ -55,7 +55,7 @@ import { bunKeychain, envThenKeychain, mcpLibraryMigrations } from "@livespec/mc
 import { installBundledPacks, packsMigrations, type HolderSource } from "@livespec/packs";
 import type { McpProbe, SecretSource } from "@livespec/mcp-library";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
-import { requestsMigrations } from "@livespec/requests";
+import { requestsMigrations, type DefineGateConditions } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
@@ -139,6 +139,8 @@ export type UiAdapters = {
   shapingSignals?: ShapingSignals;
   /** Gate approvals and escalations; absent → the requests service's gates. */
   gateStatus?: GateStatus;
+  /** What an approval of a Define gate asks; absent → the stored change document and delta. */
+  gateConditions?: DefineGateConditions;
   /** Replaces the units exit check; absent → the units service's check. */
   unitsExitCheck?: PhaseExitCheck;
   /** Replaces the reviews exit check; absent → the reviews service's check. */
@@ -344,6 +346,7 @@ export async function composeApp(
       ...(deps.ui?.statusSignals === undefined ? {} : { statusSignals: deps.ui.statusSignals }),
       ...(deps.ui?.shapingSignals === undefined ? {} : { shapingSignals: deps.ui.shapingSignals }),
       ...(deps.ui?.gateStatus === undefined ? {} : { gateStatus: deps.ui.gateStatus }),
+      ...(deps.ui?.gateConditions === undefined ? {} : { gateConditions: deps.ui.gateConditions }),
       ...(deps.ui?.unitsExitCheck === undefined ? {} : { unitsExitCheck: deps.ui.unitsExitCheck }),
       ...(deps.ui?.reviewsExitCheck === undefined
         ? {}

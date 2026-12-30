@@ -1,6 +1,7 @@
 import type {
   Async,
   ChangeId,
+  DomainError,
   DomainEvent,
   ProjectId,
   RequestId,
@@ -75,6 +76,14 @@ export type EvidenceResolver = {
    * not be checked.
    */
   load(projectId: ProjectId, refs: readonly Reference[]): Promise<readonly Reference[]>;
+};
+
+export type DefineGateConditions = {
+  /** Why the content of the change's Define gate can no longer be asked for, if it cannot. */
+  refusal(query: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+  }): Promise<DomainError<string> | undefined>;
 };
 
 export type ReviewFindings = {

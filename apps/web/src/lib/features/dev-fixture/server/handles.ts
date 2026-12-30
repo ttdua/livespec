@@ -22,7 +22,12 @@ import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
 import { EventBusToken, RequestsToken, SessionPoolToken } from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
 import { chatCounters, type ChatCounter } from "./chat-counters.ts";
-import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
+import {
+  createFixtureGates,
+  noGateConditions,
+  noUnitIssues,
+  type FixtureGates,
+} from "./fixture-gates.ts";
 import { createFixtureAgent, type FixtureAgent } from "./fixture-agent.ts";
 import { createFixtureSessions, type FixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
@@ -232,6 +237,7 @@ export function devFixtureAdapters(
     statusSignals: [handles.signals.changes],
     shapingSignals: handles.signals.shapings,
     gateStatus: handles.gates,
+    gateConditions: noGateConditions,
     unitsExitCheck: noUnitIssues,
     reviewsExitCheck: noUnitIssues,
     decorateBoardService: (service) => {

@@ -6,6 +6,7 @@ import type { RequestsTables } from "../store/schema.ts";
 import type {
   AnswerDrafts,
   AskerSessions,
+  DefineGateConditions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
@@ -23,6 +24,7 @@ export type RequestsServiceDeps = {
   readonly repos: RequestRepositoryFactory;
   readonly evidence: EvidenceResolver;
   readonly findings: ReviewFindings;
+  readonly conditions: DefineGateConditions;
   readonly inputs: RequestInputs;
   readonly askers: AskerSessions;
   readonly mainSessions: MainSessionOf;
