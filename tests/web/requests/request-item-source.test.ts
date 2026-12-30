@@ -11,17 +11,16 @@ import {
 } from "../../../packages/requests/tests/server/test-support.ts";
 import { createRequestItemSource } from "../../../apps/web/src/lib/features/requests/server/request-item-source.ts";
 import { createRequestViews } from "../../../apps/web/src/lib/features/requests/server/request-views.service.ts";
+import { changeDraftsOf } from "../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
 import {
   changeDocumentReference,
   specDeltaReference,
 } from "../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
 import {
-  ChangesToken,
   DialogItemSourcesToken,
-  DurableDocsToken,
   RequestsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import { agentHarness } from "../composition/change-agent/support.ts";
+import { agentHarness, callerOf } from "../composition/change-agent/support.ts";
 
 const publish = (bus: InMemoryEventBus, type: EventType) =>
   bus.publish([
@@ -136,13 +135,14 @@ describe("a Define gate that cites the drafts", () => {
 
   test("Draft of a gate changes", async () => {
     const w = await harness.started();
-    const changes = w.app.resolve(ChangesToken);
-    const docs = w.app.resolve(DurableDocsToken);
-    const product = { projectId: w.projectId, changeId: w.changeId, kind: "product" };
-    must(await changes.writeDocument(w.changeId, { problem: "P" }, "agent"));
-    const { itemId } = must(
-      await docs.writeDelta({ ...product, op: "add", content: { text: "one" } }),
+    const drafts = changeDraftsOf(w.app);
+    const by = callerOf(w);
+    const product = { kind: "product" } as const;
+    must(await drafts.writeDocument(by, { problem: "P" }));
+    const added = must(
+      await drafts.editDelta(by, [{ ...product, op: "add", content: { text: "one" } }]),
     );
+    const item = added.applied[0]?.item ?? "";
     const gate = must(
       await w.app.resolve(RequestsToken).open({
         projectId: w.projectId,
@@ -162,10 +162,12 @@ describe("a Define gate that cites the drafts", () => {
     const release = source?.watch(gate.id, () => (signalled += 1));
     const versions = [await source?.version?.(gate.id)];
 
-    must(await changes.writeDocument(w.changeId, { problem: "Q" }, "agent"));
+    must(await drafts.writeDocument(by, { problem: "Q" }));
     const afterDocument = signalled;
     versions.push(await source?.version?.(gate.id));
-    must(await docs.writeDelta({ ...product, op: "change", itemId, content: { text: "two" } }));
+    must(
+      await drafts.editDelta(by, [{ ...product, op: "change", item, content: { text: "two" } }]),
+    );
     versions.push(await source?.version?.(gate.id));
     release?.();
 

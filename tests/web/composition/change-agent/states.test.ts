@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { domainError, err, idOf } from "@livespec/contracts";
 import {
   changeStatesOf,
   readChangeState,
@@ -55,5 +55,18 @@ describe("the state of a change for its agent's tools", () => {
       },
     };
     expect(await readChangeState(racing, w.changeId)).toEqual({ stage: "closed" });
+  });
+
+  test("throws when the pinned pack of a started change is not installed", async () => {
+    const w = await harness.started();
+    const changes = w.app.resolve(ChangesToken);
+    const broken: StateSources = {
+      requests: w.app.resolve(RequestsToken),
+      changes: {
+        get: (id) => changes.get(id),
+        phaseGate: async () => err(domainError("pack-not-installed", "no such version")),
+      },
+    };
+    await expect(readChangeState(broken, w.changeId)).rejects.toThrow("pack-not-installed");
   });
 });

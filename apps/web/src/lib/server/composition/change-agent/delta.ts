@@ -1,5 +1,13 @@
 import { checkAuthoringInUnit, sqliteChangeRepositories } from "@livespec/changes";
-import { domainError, err, ok, parseId, type DocId, type Result } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  parseId,
+  type DocId,
+  type DomainError,
+  type Result,
+} from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import type { Resolver } from "@livespec/di";
 import { writeDeltaInUnit, type DeltaWrite } from "@livespec/durable-docs";
@@ -37,7 +45,7 @@ function contentOf(op: Exclude<DeltaOperationArg, { op: "remove" }>): unknown {
   return op.content;
 }
 
-function itemIdOf(written: string): Result<DocId, ReturnType<typeof domainError>> {
+function itemIdOf(written: string): Result<DocId, DomainError<"invalid-op">> {
   const parsed = parseId("doc", bareItemId(written));
   return parsed.ok ? parsed : err(domainError("invalid-op", "the item id is not valid"));
 }

@@ -1,20 +1,21 @@
 import { defineGateRefusal, type Change, type ChangesService } from "@livespec/changes";
-import { ok, type ChangeId } from "@livespec/contracts";
+import { err, ok, type ChangeId } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { ChangeCaller, ChangeRequests, GateArg } from "@livespec/mcp";
-import { formatReference, type Reference } from "@livespec/references";
+import type { Reference } from "@livespec/references";
 import type { RequestsService } from "@livespec/requests";
 import { ChangesToken, DurableDocsToken, RequestsToken } from "../tokens.ts";
 import { changeDocumentReference, specDeltaReference } from "./draft-references.ts";
 
-type Services = {
-  readonly changes: ChangesService;
-  readonly docs: DurableDocs;
-  readonly requests: RequestsService;
+/** What requesting the Define gate reads and writes. */
+export type GateServices = {
+  readonly changes: Pick<ChangesService, "get" | "phaseGate" | "document">;
+  readonly docs: Pick<DurableDocs, "draft" | "validate">;
+  readonly requests: Pick<RequestsService, "gateState" | "open" | "revise">;
 };
 
-async function gatherFacts({ changes, docs, requests }: Services, id: ChangeId) {
+async function gatherFacts({ changes, docs, requests }: GateServices, id: ChangeId) {
   const change = await changes.get(id);
   if (!change.ok) return change;
   const phaseGate = await changes.phaseGate(id);
@@ -46,24 +47,26 @@ function evidenceOf(
   drafts: readonly Reference[],
   cited: readonly Reference[],
 ): readonly Reference[] {
-  const all = [
-    { kind: "change" as const, id: change.id, version: change.version },
-    ...drafts,
-    ...cited,
-  ];
-  const seen = new Set<string>();
-  return all.filter((ref) => {
-    const item = formatReference({ ...ref, version: 1 });
-    return !seen.has(item) && Boolean(seen.add(item));
-  });
+  const own: Reference = { kind: "change", id: change.id, version: change.version };
+  const byItem = new Map<string, Reference>();
+  for (const ref of [own, ...drafts, ...cited]) {
+    const item = `${ref.kind}/${ref.id}`;
+    if (!byItem.has(item)) byItem.set(item, ref);
+  }
+  return [...byItem.values()];
 }
 
-async function requestGate(services: Services, by: ChangeCaller, gate: GateArg) {
+/**
+ * Opens the Define gate of the change's current phase iteration, or revises the open one as the
+ * calling session, when `defineGateRefusal` allows it. The change, its document and its spec
+ * delta are cited before the caller's evidence.
+ */
+export async function requestDefineGate(services: GateServices, by: ChangeCaller, gate: GateArg) {
   const gathered = await gatherFacts(services, by.changeId);
   if (!gathered.ok) return gathered;
   const { change, phase, draft, state, facts } = gathered.value;
   const refusal = defineGateRefusal(change, facts);
-  if (refusal !== undefined) return { ok: false as const, error: refusal };
+  if (refusal !== undefined) return err(refusal);
   const drafts = [
     ...(facts.document === undefined
       ? []
@@ -78,7 +81,7 @@ async function requestGate(services: Services, by: ChangeCaller, gate: GateArg) 
     ifNotAnswered: { blocking: true, onLater: gate.ifLater },
   };
   const { requests } = services;
-  return state.state === "none" || state.state === "approved"
+  return state.state === "none"
     ? requests.open({
         projectId: change.projectId,
         kind: "define-gate",
@@ -90,11 +93,7 @@ async function requestGate(services: Services, by: ChangeCaller, gate: GateArg) 
     : requests.revise(state.requestId, content, { sessionId: by.sessionId });
 }
 
-/**
- * Opens the Define gate of the change's current phase iteration, or revises the open one as the
- * calling session, when `defineGateRefusal` allows it. The change, its document and its spec
- * delta are cited before the caller's evidence.
- */
+/** `requestDefineGate` over the app's services, resolved at each call. */
 export function defineGateOf(r: Resolver): ChangeRequests["gate"] {
   return async (by, gate) => {
     const services = {
@@ -102,7 +101,7 @@ export function defineGateOf(r: Resolver): ChangeRequests["gate"] {
       docs: r.resolve(DurableDocsToken),
       requests: r.resolve(RequestsToken),
     };
-    const requested = await requestGate(services, by, gate);
+    const requested = await requestDefineGate(services, by, gate);
     if (!requested.ok) return requested;
     const { id, round } = requested.value;
     return ok({ requestId: id, round });

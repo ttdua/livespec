@@ -8,8 +8,8 @@ import {
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { OrchestratorDepsToken } from "../../../../apps/web/src/lib/server/composition/wire-orchestrator.ts";
 import { startChange, until } from "../../support/sessions.ts";
-import { call, requestedGate, writeDrafts } from "./gate-support.ts";
-import { agentHarness, userAnswers, type AgentWorld } from "./support.ts";
+import { requestedGate, writeDrafts } from "./gate-support.ts";
+import { agentHarness, userAnswers, type AgentWorld, call } from "./support.ts";
 
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());

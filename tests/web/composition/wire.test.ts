@@ -1953,7 +1953,7 @@ describe("Shaping agent tools in the app", () => {
     const t = await start();
     const registry = t.app.resolve(ToolRegistryToken);
     expect(registry.list("shaping").map((x) => x.name)).toHaveLength(11);
-    expect(registry.list("main").map((x) => x.name)).toHaveLength(4);
+    expect(registry.list("main").map((x) => x.name)).toHaveLength(12);
     await t.done();
   });
 

@@ -163,10 +163,18 @@ describe("/mcp route", () => {
     const result = await resultOf(response);
     const tools = Array.isArray(result.tools) ? result.tools : [];
     expect(tools.map((t) => (isRecord(t) ? String(t.name) : "")).toSorted()).toEqual([
+      "acknowledge_message",
+      "ask_question",
+      "edit_spec_delta",
       "get_status",
+      "hand_back_message",
       "read_forge",
       "read_item",
+      "reply_to_request",
+      "report_progress",
+      "request_gate",
       "search_project",
+      "write_change_document",
     ]);
     await app.dispose();
     await ts[Symbol.asyncDispose]();

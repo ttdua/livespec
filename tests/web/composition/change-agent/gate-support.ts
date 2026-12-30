@@ -1,36 +1,6 @@
 import type { SessionId } from "@livespec/contracts";
-import { noopLogger, noopTracer, ManualClock } from "@livespec/contracts/fakes";
-import {
-  createMainAgentTools,
-  createToolCalls,
-  createToolRegistry,
-  type ToolCallResult,
-} from "@livespec/mcp";
-import { RecordingAuditLog } from "@livespec/mcp/testing";
 import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
-import { mainAgentPortsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/index.ts";
-import { bindingOf, callerOf, type AgentWorld } from "./support.ts";
-
-/** One main agent tool call over the app adapters. */
-export function call(
-  w: AgentWorld,
-  tool: string,
-  args: unknown,
-  sessionId: SessionId = w.s1,
-): Promise<ToolCallResult> {
-  const registry = createToolRegistry();
-  for (const made of createMainAgentTools(mainAgentPortsOf(w.app))) {
-    registry.register(made);
-  }
-  const calls = createToolCalls({
-    registry,
-    audit: new RecordingAuditLog(),
-    logger: noopLogger,
-    tracer: noopTracer,
-    clock: new ManualClock(new Date(0)),
-  });
-  return calls.call(bindingOf(w.projectId, w.changeId, sessionId), tool, args);
-}
+import { call, callerOf, type AgentWorld } from "./support.ts";
 
 export const GATE = { ask: "Approve the spec?", whyNow: "Define is done", ifLater: "It waits" };
 

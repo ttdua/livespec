@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
-import { defineGateOf } from "../../../../apps/web/src/lib/server/composition/change-agent/gate.ts";
+import {
+  defineGateOf,
+  requestDefineGate,
+  type GateServices,
+} from "../../../../apps/web/src/lib/server/composition/change-agent/gate.ts";
 import {
   ChangesToken,
+  DurableDocsToken,
   RequestsToken,
   SessionPoolToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { addTerm, call, GATE, requestedGate, writeDrafts } from "./gate-support.ts";
-import { agentHarness, callerOf, userAnswers, type AgentWorld } from "./support.ts";
+import { changeQuestionOf } from "../../../../apps/web/src/lib/server/composition/change-agent/question.ts";
+import { addTerm, GATE, requestedGate, writeDrafts } from "./gate-support.ts";
+import { agentHarness, callerOf, userAnswers, type AgentWorld, call } from "./support.ts";
+
+const NO_EVIDENCE = { ...GATE, claims: [], evidence: [] };
 
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());
@@ -87,8 +95,51 @@ describe("Gate request tool", () => {
     const w = await ready();
     const first = await requestedGate(w);
     await userAnswers(w.app).approve(first.requestId);
-    const requested = await defineGateOf(w.app)(callerOf(w), { ...GATE, claims: [], evidence: [] });
+    const requested = await defineGateOf(w.app)(callerOf(w), NO_EVIDENCE);
     expect(requested).toMatchObject({ ok: false, error: { code: "gate-approved" } });
+    expect(await gatesOf(w)).toHaveLength(1);
+  });
+
+  test("an approval after the gate was read leaves the approved gate alone", async () => {
+    const w = await ready();
+    const first = await requestedGate(w);
+    const approved = await viewOf(w, first.requestId);
+    const requests = w.app.resolve(RequestsToken);
+    const racing: GateServices = {
+      changes: w.app.resolve(ChangesToken),
+      docs: w.app.resolve(DurableDocsToken),
+      requests: {
+        open: (raw) => requests.open(raw),
+        revise: (id, content, by) => requests.revise(id, content, by),
+        gateState: async (changeId, phaseId, iteration) => {
+          const before = await requests.gateState(changeId, phaseId, iteration);
+          await userAnswers(w.app).approve(first.requestId);
+          return before;
+        },
+      },
+    };
+    const result = await requestDefineGate(racing, callerOf(w), NO_EVIDENCE);
+    expect(result).toMatchObject({ ok: false, error: { code: "request-closed" } });
+    expect(await gatesOf(w)).toHaveLength(1);
+    expect((await viewOf(w, first.requestId)).content).toEqual(approved.content);
+  });
+
+  test("a gate approved since it was read as absent is not opened again", async () => {
+    const w = await ready();
+    const first = await requestedGate(w);
+    await userAnswers(w.app).approve(first.requestId);
+    const requests = w.app.resolve(RequestsToken);
+    const racing: GateServices = {
+      changes: w.app.resolve(ChangesToken),
+      docs: w.app.resolve(DurableDocsToken),
+      requests: {
+        open: (raw) => requests.open(raw),
+        revise: (id, content, by) => requests.revise(id, content, by),
+        gateState: async () => ({ state: "none" }),
+      },
+    };
+    const result = await requestDefineGate(racing, callerOf(w), NO_EVIDENCE);
+    expect(result).toMatchObject({ ok: false, error: { code: "gate-approved" } });
     expect(await gatesOf(w)).toHaveLength(1);
   });
 
@@ -174,6 +225,19 @@ describe("Gate request tool", () => {
 });
 
 describe("Change question tool", () => {
+  test("a question about a change that closed meanwhile is refused as closed", async () => {
+    const w = await harness.started();
+    expect((await w.app.resolve(ChangesToken).abandon(w.changeId, "user")).ok).toBe(true);
+    const asked = await changeQuestionOf(w.app)(callerOf(w), {
+      ask: "Socket or port?",
+      whyNow: "w",
+      options: [],
+      evidence: [],
+      onLater: "l",
+    });
+    expect(asked).toMatchObject({ ok: false, error: { code: "change-closed" } });
+  });
+
   test("Question about the change", async () => {
     const w = await harness.started();
     const { version } = await change(w);
