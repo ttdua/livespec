@@ -1,5 +1,5 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
-import type { Change, StepKind, TimelineStep } from "../../src/domain/change.ts";
+import type { Change, ChangeDocument, StepKind, TimelineStep } from "../../src/domain/change.ts";
 import type { ChangeRepository, ClosedChange, StepReadOptions } from "../../src/server/ports.ts";
 
 const isOpen = (change: Change) => change.state.stage !== "closed";
@@ -9,6 +9,7 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
   const changes = new Map<ChangeId, Change>();
   const keys = new Map<string, ChangeId>();
   const steps: TimelineStep[] = [];
+  const documents = new Map<ChangeId, ChangeDocument>();
   const boards = new Map<ProjectId, number>();
   const keyOf = (projectId: ProjectId, key: string) => `${projectId}\u0000${key}`;
 
@@ -123,6 +124,12 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
       const next = (boards.get(projectId) ?? 0) + 1;
       boards.set(projectId, next);
       return next;
+    },
+    async document(id) {
+      return documents.get(id);
+    },
+    async saveDocument(document) {
+      documents.set(document.changeId, document);
     },
     async board(projectId) {
       return boards.get(projectId) ?? 0;

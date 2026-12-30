@@ -10,6 +10,7 @@ import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type {
   Change,
+  ChangeDocument,
   ExitIssue,
   Flow,
   FlowPhase,
@@ -61,6 +62,9 @@ export type ChangeRepository = {
   ): Promise<readonly TimelineStep[]>;
   bumpBoard(projectId: ProjectId): Promise<number>;
   board(projectId: ProjectId): Promise<number>;
+  document(id: ChangeId): Promise<ChangeDocument | undefined>;
+  /** Stores the document, in place of the one the change had. */
+  saveDocument(document: ChangeDocument): Promise<void>;
 };
 
 export type ChangeRepositoryFactory = (db: Kysely<ChangesDb>) => ChangeRepository;
@@ -185,8 +189,16 @@ export type ChangeClosing = {
   }): Promise<"done" | "merge-in-progress">;
 };
 
-/** The ports that write in the unit they were handed out with. */
-export type BoundPorts = Readonly<{ stuck: StuckRaiser; closing: ChangeClosing }>;
+/** The approval of a gate, as the unit sees it. */
+export type BoundGates = Pick<GateStatus, "approved">;
+
+/** The ports that read and write in the unit they were handed out with. */
+export type BoundPorts = Readonly<{
+  stuck: StuckRaiser;
+  closing: ChangeClosing;
+  gates: BoundGates;
+  deltas: SpecDeltas;
+}>;
 
 export type ChangeUnits = {
   /**

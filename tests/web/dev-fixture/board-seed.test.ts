@@ -125,12 +125,13 @@ async function setup() {
   flows.setFlow(PIN.versionId, BUNDLED);
   flows.setFlow(TWO_PIN.versionId, TWO_REVIEWS);
   const stuck = new FakeStuckRequests();
+  const deltas = new FakeSpecDeltas();
   const changeDeps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
     flows,
     projects: rules,
-    deltas: new FakeSpecDeltas(),
+    deltas,
     gates,
     exitChecks: [new FakeExitCheck()],
     signals: [signals.changes],
@@ -138,7 +139,7 @@ async function setup() {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    units: new FakeChangeUnits(store.db, clock, stuck),
+    units: new FakeChangeUnits(store.db, clock, { stuck, gates, deltas }),
     stuck,
     clock,
     ids,
@@ -386,6 +387,21 @@ describe("seedBoardScenario", () => {
       .execute();
     await clearBoardData(t.store.db);
     expect(await t.store.db.selectFrom("shaping_change_issue").selectAll().execute()).toEqual([]);
+  });
+
+  test("reset clears change documents", async () => {
+    const t = await setup();
+    const seeded = await seedBoardScenario(t.ports, { scenario: "actions" });
+    const [row] = await t.changes.listChanges(seeded.projectId);
+    if (row === undefined) throw new Error("expected a seeded change");
+    await sqliteChangeRepositories(t.store.db).saveDocument({
+      changeId: row.id,
+      problem: "p",
+      version: 1,
+      updatedAt: new Date(0),
+    });
+    await clearBoardData(t.store.db);
+    expect(await t.store.db.selectFrom("change_document").selectAll().execute()).toEqual([]);
   });
 
   test("reset clears fixture signals", async () => {

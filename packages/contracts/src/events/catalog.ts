@@ -74,7 +74,13 @@ export type EventPayloads = {
   "change.session-replaced": { readonly changeId: ChangeId; readonly sessionId: SessionId };
   "change.step-recorded": {
     readonly changeId: ChangeId;
-    readonly step: "context-amended" | "session-opened" | "dependency-wait" | "stuck-raised";
+    readonly step:
+      | "context-amended"
+      | "session-opened"
+      | "dependency-wait"
+      | "stuck-raised"
+      | "document-written"
+      | "progress";
   };
   "request.opened": {
     readonly requestId: RequestId;

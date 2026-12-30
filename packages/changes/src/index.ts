@@ -12,11 +12,15 @@ export { deriveStatus, type StatusContext } from "./domain/status.ts";
 export { decideScope, scopeState } from "./domain/scope.ts";
 export { changesMigrations, sqliteChangeRepositories, type ChangesTables } from "./store/index.ts";
 export type * from "./server/ports.ts";
+export { decideAuthoring } from "./domain/authoring.ts";
+export { defineGateRefusal, type DefineGateFacts } from "./domain/define-gate.ts";
 export { decideCreate, type CreateContext } from "./domain/create.ts";
 export {
   createChangesService,
   type ChangeRow,
   type ChangesService,
+  type PhaseGate,
+  type ProgressReport,
   type ReturnOutcome,
   type ReturnRequest,
 } from "./server/changes-service.ts";
@@ -31,6 +35,7 @@ export {
 export {
   InsertConflict,
   appendContextInUnit,
+  checkAuthoringInUnit,
   createInUnit,
   stagesInUnit,
 } from "./server/in-unit.ts";

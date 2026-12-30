@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, isRecord, type ChangeId } from "@livespec/contracts";
 import type { ExitIssue, Flow } from "../../src/domain/change.ts";
 import type { ReturnOutcome } from "../../src/server/changes-service.ts";
+import { createChangesService } from "../../src/server/changes-service.ts";
 import { sqliteChangeRepositories } from "../../src/store/index.ts";
+import { FakeChangeUnits, FakeSpecDeltas } from "../fakes/ports.ts";
 import {
   P1,
   PIN_V2,
@@ -151,6 +153,21 @@ describe("Spec phase without a spec delta", () => {
     expect(issuesOf(result)).toMatchObject([
       { source: "gate", code: "gate-not-approved", subject: "define" },
     ]);
+  });
+});
+
+describe("Delta written during the move", () => {
+  test("Delta written during the move", async () => {
+    const bound = new FakeSpecDeltas();
+    const h = await setup();
+    const change = await started(h, "x");
+    bound.add(change.id);
+    const units = new FakeChangeUnits(h.store.db, h.deps.clock, { ...h, deltas: bound });
+    const service = createChangesService({ ...h.deps, units });
+    const result = await service.nextPhase(change.id, "agent");
+    expect(codeOf(result)).toBe("phase-incomplete");
+    expect(issuesOf(result)).toMatchObject([{ source: "gate", code: "gate-not-approved" }]);
+    expect(phaseOf(must(await h.service.get(change.id))).phaseId).toBe("define");
   });
 });
 
@@ -691,7 +708,7 @@ describe("stale facts", () => {
       return false;
     };
     const after = must(await h.service.nextPhase(change.id, "agent"));
-    expect(asked).toBe(2);
+    expect(asked).toBe(3);
     expect(after.priority).toBe("high");
     expect(phaseOf(after).phaseId).toBe("plan");
   });

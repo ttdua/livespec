@@ -54,6 +54,25 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
     });
     afterEach(() => dispose());
 
+    test("the document of a change round-trips and a save replaces it", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      expect(await repo.document(id("a"))).toBeUndefined();
+      const first = { changeId: id("a"), problem: "p", version: 1, updatedAt: new Date(2000) };
+      await repo.saveDocument(first);
+      expect(await repo.document(id("a"))).toEqual(first);
+      const second = {
+        changeId: id("a"),
+        problem: "p",
+        scope: "s",
+        outOfScope: "o",
+        design: "d",
+        version: 2,
+        updatedAt: new Date(3000),
+      };
+      await repo.saveDocument(second);
+      expect(await repo.document(id("a"))).toEqual(second);
+    });
+
     test("insert and get round-trip state, dependencies and dates", async () => {
       await repo.insert(changeOf("a", "alpha"));
       const full = changeOf("b", "beta", {

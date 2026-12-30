@@ -35,6 +35,7 @@ export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<voi
     "shipment",
     "change_step",
     "change_dependency",
+    "change_document",
     "change",
     "change_board",
     "shaping_source",

@@ -1,5 +1,5 @@
 import { ok, type ChangeId, type Priority, type SessionId } from "@livespec/contracts";
-import type { Change, ChangeState, Flow, PackPin } from "./change.ts";
+import type { Change, ChangeState, Flow, PackPin, ProgressMark } from "./change.ts";
 import { findCycle } from "./dependencies.ts";
 import {
   advance,
@@ -109,6 +109,31 @@ export function decideInterrupt(change: Change, f: Facts): Decision {
     change,
     steps: [makeStep(change, "interrupted", f)],
     events: [makeEvent(f, change, "change.interrupted", subject(change))],
+  });
+}
+
+/** A progress row for the current phase iteration; the change stays as it is, paused or not. */
+export function decideProgress(
+  change: Change,
+  report: Readonly<{ text: string; mark: ProgressMark }>,
+  f: Facts,
+): Decision {
+  const started = requireStarted(change);
+  if (!started.ok) return started;
+  const { phaseId, kind, iteration } = started.value.phase;
+  const row = {
+    phaseId,
+    phaseKind: kind,
+    iteration,
+    reason: report.text,
+    detail: report.mark,
+  };
+  return ok({
+    change,
+    steps: [makeStep(change, "progress", f, row)],
+    events: [
+      makeEvent(f, change, "change.step-recorded", { changeId: change.id, step: "progress" }),
+    ],
   });
 }
 
