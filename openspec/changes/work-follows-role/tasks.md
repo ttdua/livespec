@@ -95,6 +95,6 @@ Blocked by: none
 
 Blocked by: 7, 8, 9, 10, 11
 
-- [ ] 12.1 Restart at each point between Start and the Define gate
-- [ ] 12.2 `30-platform.md` §7 and `20-agents.md`
-- [ ] 12.3 `task check`, `task test:os` and both replays
+- [x] 12.1 Restart at each point between Start and the Define gate
+- [x] 12.2 `30-platform.md` §7 and `20-agents.md`
+- [x] 12.3 `task check`, `task test:os` and both replays

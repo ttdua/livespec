@@ -350,7 +350,7 @@ New scenarios have a test of the same name in the file listed. Unchanged and edi
 **change-lifecycle**
 
 - Failed resume is replaced → `packages/changes/tests/server/continue-main-sessions.test.ts` (new)
-- Session that died before the stop → `packages/changes/tests/server/continue-main-sessions.test.ts` (new)
+- Session that died before the stop → `tests/web/composition/main-session-start.test.ts` (new)
 - Session left starting → `packages/changes/tests/server/continue-main-sessions.test.ts` (new)
 - Resumed session is kept → `packages/changes/tests/server/continue-main-sessions.test.ts` (new)
 - Start cut before its session → `packages/changes/tests/server/continue-main-sessions.test.ts` (new)
@@ -434,8 +434,8 @@ New scenarios have a test of the same name in the file listed. Unchanged and edi
 - Finding recorded while the context is written → `tests/web/composition/reviews.test.ts` (new)
 - Successor learns of an earlier finding once → `tests/web/composition/reviews.test.ts` (new)
 - Handoff to an interrupted session → `tests/web/composition/reviews.test.ts` (new)
-- Closed or removed target → `packages/reviews/tests/server/effect-handlers.test.ts` (new)
-- Another text names the finding → `packages/reviews/tests/server/effect-handlers.test.ts` (new)
+- Closed or removed target → `packages/reviews/tests/server/closing.test.ts` (new)
+- Another text names the finding → `packages/reviews/tests/server/closing.test.ts` (new)
 - Failed handoff keeps the disposition; Linked to a running change → `packages/reviews/tests/server/closing.test.ts`
 - Target started before the disposition is recorded → `packages/reviews/tests/server/effect-handlers.test.ts`
 - Context Input is found in one query → `tests/web/composition/reviews-adapters.test.ts`
@@ -443,8 +443,10 @@ New scenarios have a test of the same name in the file listed. Unchanged and edi
 
 **scout-results**
 
-- Closed session of an open Shaping → `packages/scouts/tests/server/effect-handlers.test.ts` (new)
+- Closed session of an open Shaping → `tests/web/composition/scouts-adapters.test.ts` (new)
 - Shaping session receives the result; Delivery runs twice; Replaced parent receives the result; Failed parent keeps the result for its replacement; Abandoned survey is reported; Closed subject gets no Input → `packages/scouts/tests/server/effect-handlers.test.ts`
+
+- Scout closed after submit; Scout resumed after submit is closed; Failed parent keeps the result for its replacement → `tests/web/composition/wire.test.ts`
 
 **session-pool**
 
