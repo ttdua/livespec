@@ -14,7 +14,7 @@ import {
   type GitPort,
   type ProjectId,
 } from "@livespec/contracts";
-import { TRANSFERABLE_STATES, type Input, type InputQueue } from "@livespec/inputs";
+import type { InputQueue } from "@livespec/inputs";
 import type { PackRepository } from "@livespec/packs";
 import { parseReference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
@@ -36,6 +36,7 @@ import type { ShapingsService } from "@livespec/shapings";
 import type { Receipt, UnitRepository } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
 import type { MainSessionReader } from "./main-sessions-reader.ts";
+import { isUnread } from "./unread-input.ts";
 
 const DEFAULT_REVIEW_ROUNDS = 3;
 
@@ -292,8 +293,6 @@ type MainSessionList = {
     changeId: ChangeId;
   }): Promise<readonly Pick<SessionView, "id" | "role">[]>;
 };
-
-const isUnread = (input: Input): boolean => TRANSFERABLE_STATES.includes(input.state);
 
 /**
  * Handoff Inputs through the Input queue. The main session holds its own Inputs and the unread ones

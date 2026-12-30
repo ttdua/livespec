@@ -1,10 +1,11 @@
 import type { InputSink, PackFlows, ProjectRules, SpecDeltas } from "@livespec/changes";
 import { ok, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
-import type { Input, InputQueue } from "@livespec/inputs";
+import type { InputQueue } from "@livespec/inputs";
 import type { PacksService, PackRepository } from "@livespec/packs";
 import type { SessionPool } from "@livespec/session-pool/server";
 import type { ProjectService } from "@livespec/projects";
+import { isUnread } from "./unread-input.ts";
 
 const DEFAULT_CHANGE_ITERATIONS = 3;
 
@@ -53,11 +54,9 @@ export function specDeltasOf(docs: Pick<DurableDocs, "delta">): SpecDeltas {
 
 type MainInputs = {
   readonly queue: Pick<InputQueue, "enqueue" | "byKey">;
-  /** Resolved on each call. */
+  /** Answers a pool resolved beforehand, so that it still answers during disposal. */
   readonly pool: () => Pick<SessionPool, "enqueue" | "listSessions">;
 };
-
-const isUnread = (input: Input): boolean => input.state === "queued" || input.state === "delivered";
 
 /** `InputSink.given` over the queue and the change's main sessions in the pool. */
 async function givenTo(
