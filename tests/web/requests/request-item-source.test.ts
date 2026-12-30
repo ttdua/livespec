@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type EventType, type RequestId } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
 import { formatChip } from "@livespec/references";
@@ -11,6 +11,17 @@ import {
 } from "../../../packages/requests/tests/server/test-support.ts";
 import { createRequestItemSource } from "../../../apps/web/src/lib/features/requests/server/request-item-source.ts";
 import { createRequestViews } from "../../../apps/web/src/lib/features/requests/server/request-views.service.ts";
+import {
+  changeDocumentReference,
+  specDeltaReference,
+} from "../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
+import {
+  ChangesToken,
+  DialogItemSourcesToken,
+  DurableDocsToken,
+  RequestsToken,
+} from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { agentHarness } from "../composition/change-agent/support.ts";
 
 const publish = (bus: InMemoryEventBus, type: EventType) =>
   bus.publish([
@@ -43,6 +54,8 @@ const WAKING: readonly EventType[] = [
   "reviews.changed",
   "forge-item.changed",
   "shaping.step-recorded",
+  "change.step-recorded",
+  "doc.delta-changed",
 ];
 
 describe("request item source", () => {
@@ -114,5 +127,50 @@ describe("request item source", () => {
 
   test("the release removes every subscription", async () => {
     expect(await signals(WAKING, true)).toBe(0);
+  });
+});
+
+describe("a Define gate that cites the drafts", () => {
+  const harness = agentHarness();
+  afterEach(() => harness.cleanUp());
+
+  test("Draft of a gate changes", async () => {
+    const w = await harness.started();
+    const changes = w.app.resolve(ChangesToken);
+    const docs = w.app.resolve(DurableDocsToken);
+    const product = { projectId: w.projectId, changeId: w.changeId, kind: "product" };
+    must(await changes.writeDocument(w.changeId, { problem: "P" }, "agent"));
+    const { itemId } = must(
+      await docs.writeDelta({ ...product, op: "add", content: { text: "one" } }),
+    );
+    const gate = must(
+      await w.app.resolve(RequestsToken).open({
+        projectId: w.projectId,
+        kind: "define-gate",
+        subject: { kind: "change", changeId: w.changeId },
+        origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+        content: {
+          ask: "Approve the spec?",
+          whyNow: "Define is done",
+          evidence: [changeDocumentReference(w.changeId, 1), specDeltaReference(w.changeId, 1)],
+          ifNotAnswered: { blocking: true, onLater: "the change waits" },
+        },
+      }),
+    );
+    const source = w.app.resolve(DialogItemSourcesToken).get("request");
+    let signalled = 0;
+    const release = source?.watch(gate.id, () => (signalled += 1));
+    const versions = [await source?.version?.(gate.id)];
+
+    must(await changes.writeDocument(w.changeId, { problem: "Q" }, "agent"));
+    const afterDocument = signalled;
+    versions.push(await source?.version?.(gate.id));
+    must(await docs.writeDelta({ ...product, op: "change", itemId, content: { text: "two" } }));
+    versions.push(await source?.version?.(gate.id));
+    release?.();
+
+    expect(afterDocument).toBeGreaterThan(0);
+    expect(signalled).toBeGreaterThan(afterDocument);
+    expect(new Set(versions).size).toBe(3);
   });
 });

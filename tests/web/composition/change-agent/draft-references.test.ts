@@ -1,0 +1,211 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import { formatChip, formatReference, type Reference } from "@livespec/references";
+import type { ReferenceSearch, Resolution } from "@livespec/references/server";
+import {
+  changeDocumentReference,
+  specDeltaReference,
+  withDraftReferences,
+  type DraftSources,
+} from "../../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
+import {
+  ChangesToken,
+  DurableDocsToken,
+  ReferenceSearchToken,
+  ToolCallsToken,
+} from "../../../../apps/web/src/lib/server/composition/tokens.ts";
+import { agentHarness, bindingOf, call, type AgentWorld } from "./support.ts";
+
+const harness = agentHarness();
+afterEach(() => harness.cleanUp());
+
+async function writeDocument(w: AgentWorld, problem: string): Promise<Reference> {
+  const written = await w.app.resolve(ChangesToken).writeDocument(w.changeId, { problem }, "agent");
+  if (!written.ok) throw new Error(written.error.code);
+  return changeDocumentReference(w.changeId, written.value.version);
+}
+
+async function addRequirement(w: AgentWorld) {
+  const docs = w.app.resolve(DurableDocsToken);
+  const base = { projectId: w.projectId, changeId: w.changeId, op: "add" } as const;
+  const capability = await docs.writeDelta({
+    ...base,
+    kind: "capability",
+    content: { name: "limits", purpose: "Cap traffic", paths: [] },
+  });
+  if (!capability.ok) throw new Error(capability.error.code);
+  const requirement = await docs.writeDelta({
+    ...base,
+    kind: "requirement",
+    content: {
+      capabilityId: capability.value.itemId,
+      name: "Per-IP cap",
+      text: "Requests SHALL be capped per address.",
+      scenarios: [
+        JSON.parse('{"name":"Burst","when":["101 requests arrive"],"then":["one is refused"]}'),
+      ],
+    },
+  });
+  if (!requirement.ok) throw new Error(requirement.error.code);
+  return requirement.value.itemId;
+}
+
+const read = (w: AgentWorld, reference: Reference) =>
+  call(w, "read_item", { reference: formatReference(reference) });
+
+describe("Drafts as references", () => {
+  test("Reading the spec delta", async () => {
+    const w = await harness.started();
+    const itemId = await addRequirement(w);
+    const found = await read(w, specDeltaReference(w.changeId, 2));
+    expect(found).toMatchObject({
+      outcome: "ok",
+      data: {
+        status: "current",
+        item: { title: "Spec delta of per-ip-cap", state: "draft", version: 2 },
+      },
+    });
+    const text = JSON.stringify(found);
+    for (const part of [
+      `add requirement ${itemId}`,
+      "Requests SHALL be capped per address.",
+      "101 requests arrive",
+      "one is refused",
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+
+  test("Draft of another project", async () => {
+    const w = await harness.started();
+    const reference = await writeDocument(w, "Burst traffic");
+    const other = bindingOf(idOf("project", "p-other"), w.changeId, w.s1);
+    const found = await w.app
+      .resolve(ToolCallsToken)
+      .call(other, "read_item", { reference: formatReference(reference) });
+    expect(found).toMatchObject({ outcome: "ok", data: { status: "missing" } });
+    expect(await read(w, reference)).toMatchObject({
+      outcome: "ok",
+      data: {
+        status: "current",
+        item: { title: "Change document of per-ip-cap", text: "## Problem\nBurst traffic" },
+      },
+    });
+  });
+
+  test("Drafts are not searched", async () => {
+    const w = await harness.started();
+    await writeDocument(w, "Burst traffic");
+    const found = await w.app.resolve(ReferenceSearchToken).search(w.projectId, "Burst");
+    expect(found.map((item) => item.id)).not.toContain(`change-document:${w.changeId}`);
+  });
+
+  test("a draft that was not written resolves as missing", async () => {
+    const w = await harness.started();
+    const search = w.app.resolve(ReferenceSearchToken);
+    const found = await search.resolveMany(w.projectId, [
+      changeDocumentReference(w.changeId, 1),
+      specDeltaReference(w.changeId, 1),
+      changeDocumentReference(idOf("change", "nope"), 1),
+    ]);
+    expect(found.map((r) => r.status)).toEqual(["missing", "missing", "missing"]);
+  });
+});
+
+const PROJECT = idOf("project", "p1");
+const CHANGE = idOf("change", "c1");
+const DOCUMENT = changeDocumentReference(CHANGE, 1);
+const DELTA = specDeltaReference(CHANGE, 4);
+const OTHER = { kind: "requirement", id: "doc-9", version: 1 } as const;
+
+/** A search that answers `missing` for everything and records what it was asked. */
+function recordingSearch() {
+  const asked: (readonly Reference[])[] = [];
+  const missing = (ref: Reference): Resolution => ({
+    status: "missing",
+    referencedVersion: ref.version,
+  });
+  const chipsOf = (text: string) =>
+    [OTHER, DOCUMENT]
+      .filter((ref) => text.includes(formatReference(ref)))
+      .map((reference) => ({
+        chip: { label: "x", reference, start: 0, end: 0 },
+        resolution: missing(reference),
+      }));
+  const search: ReferenceSearch = {
+    search: async () => [],
+    resolve: async (_p, ref) => {
+      asked.push([ref]);
+      return missing(ref);
+    },
+    resolveMany: async (_p, refs) => {
+      asked.push(refs);
+      return refs.map(missing);
+    },
+    resolveText: async (_p, text) => chipsOf(text),
+    resolveTexts: async (_p, texts) => texts.map(chipsOf),
+  };
+  return { search, asked };
+}
+
+const sources: DraftSources = {
+  changes: {
+    get: async () => ({
+      id: CHANGE,
+      projectId: PROJECT,
+      name: "cap",
+      createdAt: new Date(0),
+      priority: "normal",
+      dependsOn: [],
+      context: { summary: "s", references: [], notes: [] },
+      state: { stage: "not-started" },
+      version: 1,
+    }),
+    document: async () => ({
+      changeId: CHANGE,
+      problem: "P",
+      version: 2,
+      updatedAt: new Date(0),
+    }),
+  },
+  docs: { draft: async () => undefined },
+};
+
+describe("the wrapped search", () => {
+  test("keeps the order and the duplicates of a mixed batch", async () => {
+    const { search, asked } = recordingSearch();
+    const found = await withDraftReferences(search, sources).resolveMany(PROJECT, [
+      OTHER,
+      DOCUMENT,
+      DELTA,
+      OTHER,
+      DOCUMENT,
+    ]);
+    expect(found.map((r) => [r.status, r.referencedVersion])).toEqual([
+      ["missing", 1],
+      ["changed", 1],
+      ["missing", 4],
+      ["missing", 1],
+      ["changed", 1],
+    ]);
+    expect(asked).toEqual([[OTHER, OTHER]]);
+  });
+
+  test("hands every other reference to the search unchanged", async () => {
+    const { search, asked } = recordingSearch();
+    await withDraftReferences(search, sources).resolve(PROJECT, OTHER);
+    expect(asked).toEqual([[OTHER]]);
+  });
+
+  test("resolves the drafts named by chips of a text and of several texts", async () => {
+    const wrapped = withDraftReferences(recordingSearch().search, sources);
+    const text = `${formatChip("a", OTHER)} ${formatChip("b", DOCUMENT)}`;
+    const one = await wrapped.resolveText(PROJECT, text);
+    const many = await wrapped.resolveTexts(PROJECT, ["none", text]);
+    expect(one.map((c) => c.resolution.status)).toEqual(["missing", "changed"]);
+    expect(many.map((chips) => chips.map((c) => c.resolution.status))).toEqual([
+      [],
+      ["missing", "changed"],
+    ]);
+  });
+});

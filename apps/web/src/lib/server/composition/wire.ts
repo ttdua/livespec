@@ -222,6 +222,7 @@ import { bindScouts } from "./wire-scouts.ts";
 import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindSessionStart } from "./wire-session-start.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
+import { withDraftReferences } from "./change-agent/draft-references.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindShipping, shippingExitCheck } from "./wire-shipping.ts";
@@ -633,10 +634,13 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       ReferenceSearchToken,
       singleton((r) => {
-        const search = createReferenceSearch({
-          db: r.resolve(StoreToken),
-          tracer: r.resolve(TracerToken),
-        });
+        const search = withDraftReferences(
+          createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
+          {
+            changes: sqliteChangeRepositories(r.resolve(StoreToken)),
+            docs: r.resolve(DurableDocsToken),
+          },
+        );
         return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
       }),
     );
