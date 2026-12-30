@@ -16,7 +16,7 @@
 - **THEN** no registration is refused, so none has a parameter for an answer, an approval or an outcome
 
 ### Requirement: Change state check
-Before a main agent tool runs, its state check SHALL read the bound change and refuse the call with `refused`, so that no port write is made, with the first reason that applies, in this order: `this session is not bound to a change`, `the change was not found`, `the change is not started`, `the change is closed`, `the change is paused`, `<tool> is not allowed in a <kind> phase`, `this phase has no gate`, `the gate of this iteration is approved`. A refusal by the owning service after the check SHALL answer `failed` with the service's code.
+Before a main agent tool runs, its state check SHALL read the bound change and refuse the call with `refused`, so that no port write is made, with the first reason that applies, in this order: `this session is not bound to a change`, `the change was not found`, `the change is not started`, `the change is closed`, `the change is paused`, `<tool> is not allowed in a <kind> phase`, `this phase has no gate`, `the gate of this iteration is approved`. A refusal by the owning service after the check SHALL answer `failed` with the service's code. A started change whose pinned pack is not installed is a defect: the call SHALL answer `error`, be logged, and make no port write.
 
 #### Scenario: Every main agent tool refused on a closed change
 - **WHEN** each of the eight tools is called with valid arguments by the main session of an abandoned change
@@ -25,6 +25,10 @@ Before a main agent tool runs, its state check SHALL read the bound change and r
 #### Scenario: Main session bound to a Shaping
 - **WHEN** a session with role `main` whose binding names a Shaping calls `report_progress`
 - **THEN** the result is `refused` with `this session is not bound to a change`
+
+#### Scenario: Pinned pack is missing
+- **WHEN** the main agent of a started change whose pinned pack version is not installed calls `report_progress`
+- **THEN** the result is `error`, an `error` log entry names the tool, and the timeline is unchanged
 
 #### Scenario: Change closed after the check
 - **WHEN** the change fake reports a running change to the check and the drafts port then refuses with `change-closed`
@@ -143,6 +147,10 @@ The references `document/change-document:<change id>` and `document/spec-delta:<
 #### Scenario: Successor revises the gate
 - **WHEN** the main session was replaced after the user requested changes, and its successor calls `request_gate`
 - **THEN** the same request is open in round 2
+
+#### Scenario: Open review findings
+- **WHEN** `request_gate` is called while the spec review of the phase has the open finding `f-1` titled `Cap is not testable`
+- **THEN** the result is `failed` with `open-findings` and a message naming `f-1` and `Cap is not testable`
 
 #### Scenario: Invalid spec
 - **WHEN** the delta adds a requirement without a scenario and `request_gate` is called

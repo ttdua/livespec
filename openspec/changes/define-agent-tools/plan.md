@@ -372,6 +372,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - No main agent tool takes a decision → `packages/mcp/tests/tools/main-agent.test.ts`
 - Every main agent tool refused on a closed change → `packages/mcp/tests/tools/change-state.test.ts`
 - Main session bound to a Shaping → `packages/mcp/tests/tools/change-state.test.ts`
+- Pinned pack is missing → `tests/web/composition/change-agent/tools.test.ts`
 - Change closed after the check → `packages/mcp/tests/tools/change-state.test.ts`
 - Every phase kind → `packages/mcp/tests/domain/change-tools.test.ts`
 - Approved gate freezes the drafts → `packages/mcp/tests/domain/change-tools.test.ts`
@@ -397,6 +398,7 @@ The test title is the scenario name. Scenarios without a mark are new or changed
 - Spec broken after the request → `tests/web/composition/change-agent/gate.test.ts`
 - Gate revised before an answer → `tests/web/composition/change-agent/gate.test.ts`
 - Successor revises the gate → `tests/web/composition/change-agent/gate.test.ts`
+- Open review findings → `tests/web/composition/change-agent/gate.test.ts`
 - Invalid spec → `tests/web/composition/change-agent/gate.test.ts`
 - Question about the change → `packages/mcp/tests/tools/change-requests.test.ts`
 - Reply appears in the thread → `tests/web/composition/change-agent/messages.test.ts`

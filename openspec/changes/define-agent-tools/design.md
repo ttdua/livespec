@@ -66,7 +66,7 @@ Only `DurableDocs.validate` is asked, not `conflicts`: the app fixes `specConcur
 The request dialog watches a fixed list of events. `doc.delta-changed` and `change.step-recorded` join it; the adapter of D3 publishes the events of its unit after commit, as every service does.
 
 ### D13. Where the app code goes
-`composition/change-agent/` has one file per responsibility: `states`, `delta`, `gate`, `messages`, `draft-references`, `change-status`, `shaping-status` and an `index` that binds the ports.
+`composition/change-agent/` has one file per responsibility: `states`, `delta`, `gate`, `question`, `messages`, `draft-references`, `change-status`, `shaping-status`, `open-requests` and `role-actions` (shared by the two statuses), and an `index` that binds the ports. `composition/define-gate-content.ts` lies outside it, because the user's approval reads the same facts.
 
 ## Risks / Trade-offs
 
