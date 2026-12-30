@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Revision per draft delta with its migration, and the draft read
-- [ ] 2.2 Delta write and delta presence inside a caller's unit
-- [ ] 2.3 Storage-free entry with strict content schemas
+- [x] 2.1 Revision per draft delta with its migration, and the draft read
+- [x] 2.2 Delta write and delta presence inside a caller's unit
+- [x] 2.3 Storage-free entry with strict content schemas
 
 ## 3. Requests: replies, named discussions and the state of a gate
 
