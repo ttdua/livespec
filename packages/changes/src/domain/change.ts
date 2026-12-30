@@ -83,6 +83,8 @@ export const STEP_KINDS = [
   "priority-changed",
   "dependencies-changed",
   "stuck-raised",
+  "document-written",
+  "progress",
   "abandoned",
   "merged",
 ] as const;
@@ -91,8 +93,20 @@ export type StepKind = (typeof STEP_KINDS)[number];
 /**
  * `detail` by step kind: `phase-returned`: the Stuck request id spent to pass the cap
  * (absent otherwise); `dependency-wait`: comma-joined unmerged change ids; `stuck-raised`:
- * the total iteration count; `priority-changed`: the priority.
+ * the total iteration count; `priority-changed`: the priority; `document-written`: comma-joined
+ * names of the written fields; `progress`: the mark (its text is the `reason`).
  */
+export const PROGRESS_MARKS = ["progress", "ready", "blocked"] as const;
+export type ProgressMark = (typeof PROGRESS_MARKS)[number];
+
+export const DOCUMENT_FIELDS = ["problem", "scope", "outOfScope", "design"] as const;
+export type DocumentField = (typeof DOCUMENT_FIELDS)[number];
+export type ChangeDocumentFields = Readonly<Partial<Record<DocumentField, string>>>;
+
+/** The document of a change: at most one, with its own version apart from the change's. */
+export type ChangeDocument = ChangeDocumentFields &
+  Readonly<{ changeId: ChangeId; version: number; updatedAt: Date }>;
+
 export type TimelineStep = Readonly<{
   changeId: ChangeId;
   seq: number;
@@ -135,7 +149,14 @@ export type ChangeErrorCode =
   | "not-in-ship-phase"
   | "merge-in-progress"
   | "project-not-found"
-  | "pack-not-installed";
+  | "pack-not-installed"
+  | "invalid-document"
+  | "not-in-specify-phase"
+  | "gate-approved"
+  | "no-gate"
+  | "no-spec-delta"
+  | "document-incomplete"
+  | "invalid-docs";
 
 export type StatusReason = Readonly<{
   code:

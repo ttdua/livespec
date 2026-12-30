@@ -169,6 +169,14 @@ const releasedDocs = {
   ),
 };
 
+// Before the change document migration (202701100001), for the same reason as `releasedDocs`.
+const releasedChanges = {
+  module: changesMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(changesMigrations.migrations).filter(([name]) => name < "202701100001"),
+  ),
+};
+
 // The forge module as an older data directory had it, before the scope report migration.
 // The ack-line migration (202612260000) is newer than the other modules' tables, so older directories lack it.
 const releasedInputs = {
@@ -1068,7 +1076,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
@@ -1157,7 +1165,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1183,7 +1191,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeBrief,
       requestsMigrations,
     ]);
@@ -1211,7 +1219,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeTurns,
       shapingsBeforeSourceContent,
       requestsMigrations,
@@ -1240,7 +1248,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeTurns,
       shapingsBeforeChangeIssues,
       requestsMigrations,
@@ -1272,7 +1280,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
@@ -1406,7 +1414,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       releasedSessions,
       shapingsMigrations,
       requestsMigrations,
@@ -1460,7 +1468,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeBrief,
     ]);
     await store.destroy();

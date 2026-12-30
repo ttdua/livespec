@@ -94,6 +94,24 @@ describe("expected phases", () => {
 
 const toBuild = stepsOf(["created"], enter("define"), enter("build"));
 
+test("Progress of the main agent", () => {
+  const steps = stepsOf(
+    ["created"],
+    enter("define"),
+    ["document-written", { detail: "problem,scope" }],
+    ["progress", { reason: "spec drafted", detail: "progress" }],
+    ["progress", { reason: "waiting for the approval", detail: "ready" }],
+    ["progress", { reason: "the pack is missing", detail: "blocked" }],
+  );
+  const rows = changeRows(factsOf(started("define"), steps)).slice(2);
+  expect(rows.map((r) => [r.title, r.note])).toEqual([
+    ["Change document written", undefined],
+    ["Progress", "spec drafted"],
+    ["Ready", "waiting for the approval"],
+    ["Blocked", "the pack is missing"],
+  ]);
+});
+
 test("Own answer is shown", () => {
   const answer = {
     optionId: "own",
@@ -243,6 +261,8 @@ test("every step kind has a title", () => {
     "Priority changed",
     "Dependencies changed",
     "Stuck",
+    "Change document written",
+    "Progress",
     "Abandoned",
     "Merged",
   ]);

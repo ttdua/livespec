@@ -12,14 +12,22 @@ import { traced } from "@livespec/contracts/app";
 import type {
   Actor,
   Change,
+  ChangeDocument,
+  ChangeDocumentFields,
   ChangeErrorCode,
   DerivedStatus,
   ExitIssue,
+  FlowPhase,
+  PhasePosition,
+  ProgressMark,
   ScopeState,
   TimelineStep,
 } from "../domain/change.ts";
 import { createBriefing } from "./brief-main-session.ts";
 import * as commands from "./commands.ts";
+import * as documents from "./document.ts";
+import * as phaseGates from "./phase-gate.ts";
+import * as progress from "./progress.ts";
 import { continueMainSessions } from "./continue-main-sessions.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
 import * as phases from "./phases.ts";
@@ -41,7 +49,33 @@ export type ReturnRequest = Readonly<{
   stuckRequestId?: RequestId;
 }>;
 
+export type ProgressReport = Readonly<{ text: string; mark: ProgressMark }>;
+
+/** The gate of a change's current phase and whether the change must have it approved to leave. */
+export type PhaseGate = Readonly<{
+  phase: PhasePosition;
+  gate: FlowPhase["gate"];
+  required: boolean;
+}>;
+
 export type ChangesService = {
+  /**
+   * Writes the given fields of the change's document and keeps the others; a write that changes
+   * no field keeps the version and records nothing. Refused with `invalid-document` without a
+   * field or with a blank one, otherwise by the authoring rule (`decideAuthoring`).
+   */
+  writeDocument(
+    id: ChangeId,
+    fields: ChangeDocumentFields,
+    actor: Actor,
+  ): Async<ChangeDocument, ChangeErrorCode>;
+  document(id: ChangeId): Promise<ChangeDocument | undefined>;
+  /** Records a progress row of a started change, paused or not; the change stays as it is. */
+  recordProgress(id: ChangeId, report: ProgressReport, actor: Actor): Async<void, ChangeErrorCode>;
+  /** The listed row of one change, as in `listChanges`. */
+  row(id: ChangeId): Async<ChangeRow, "change-not-found">;
+  /** The gate of a started change's current phase; asks no phase exit check. */
+  phaseGate(id: ChangeId): Async<PhaseGate, ChangeErrorCode>;
   create(input: unknown, actor: Actor): Async<Change, ChangeErrorCode>;
   appendContext(id: ChangeId, note: string, actor: Actor): Async<Change, ChangeErrorCode>;
   start(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
@@ -121,6 +155,10 @@ function lifecycleCommands(deps: ChangesServiceDeps) {
       command("setPriority", id, (s) => commands.setPriority(deps, s, id, priority, actor)),
     setDependencies: (id: ChangeId, ids: readonly ChangeId[], actor: Actor) =>
       command("setDependencies", id, (s) => commands.setDependencies(deps, s, id, ids, actor)),
+    writeDocument: (id: ChangeId, fields: ChangeDocumentFields, actor: Actor) =>
+      command("writeDocument", id, (s) => documents.writeDocument(deps, s, id, fields, actor)),
+    recordProgress: (id: ChangeId, report: ProgressReport, actor: Actor) =>
+      command("recordProgress", id, (s) => progress.recordProgress(deps, s, id, report, actor)),
   };
 }
 
@@ -164,6 +202,11 @@ function readsOf(deps: ChangesServiceDeps) {
       ),
     timeline: (id: ChangeId) =>
       read("timeline", { "change.id": id }, () => reads.timeline(deps, id)),
+    document: (id: ChangeId) =>
+      read("document", { "change.id": id }, () => documents.document(deps, id)),
+    row: (id: ChangeId) => read("row", { "change.id": id }, () => reads.changeRow(deps, id)),
+    phaseGate: (id: ChangeId) =>
+      read("phaseGate", { "change.id": id }, () => phaseGates.phaseGate(deps, id)),
     boardVersion: (projectId: ProjectId) =>
       read("boardVersion", { "project.id": projectId }, () => reads.boardVersion(deps, projectId)),
     slotOrder: (projectId: ProjectId) =>

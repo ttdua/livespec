@@ -331,6 +331,12 @@ describe("event catalog", () => {
     expect(returned.payload.iteration).toBe(2);
     expect(replaced.payload.sessionId).toBe(idOf("session", "session-2"));
     expect(step.payload.step).toBe("stuck-raised");
+    const agentSteps: DomainEvent[] = (["document-written", "progress"] as const).map((kind) => ({
+      ...envelope,
+      type: "change.step-recorded",
+      payload: { changeId, step: kind },
+    }));
+    expect(agentSteps).toHaveLength(2);
     expect(EVENT_TYPES).toContain("change.step-recorded");
   });
 

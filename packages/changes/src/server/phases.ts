@@ -36,7 +36,10 @@ export async function nextPhase(deps: ChangesServiceDeps, span: Span, id: Change
   const ran = await runCommand<PhaseFacts, Change>(deps, span, id, {
     actor,
     gather: (change) => gatherExitFacts(deps, change),
-    decide: (change, facts, { f }) => fromMove(decideNextPhase(change, facts.flow, facts.exit, f)),
+    decide: async (change, facts, { f, deltas }) => {
+      const exit = { ...facts.exit, hasDelta: await deltas.has(change.id) };
+      return fromMove(decideNextPhase(change, facts.flow, exit, f));
+    },
   });
   if (ran.result.ok) await deliverPhaseEntry(deps, ran.result.value, { milestone: true });
   return ran.result;

@@ -2,7 +2,15 @@ import type { ChangeId, ProjectId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import { sql, type Kysely } from "kysely";
 import type { ChangeRepository, ClosedChange } from "../server/ports.ts";
-import { changeToRow, parseState, rowToChange, rowToStep, stepToRow } from "./rows.ts";
+import {
+  changeToRow,
+  documentToRow,
+  parseState,
+  rowToChange,
+  rowToDocument,
+  rowToStep,
+  stepToRow,
+} from "./rows.ts";
 import type { ChangesDb, ChangeTable } from "./schema.ts";
 
 /** A change whose stage is not `closed`; `state` is the change's JSON column. */
@@ -186,6 +194,23 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .returning("version")
         .executeTakeFirstOrThrow();
       return row.version;
+    },
+    async document(id) {
+      const row = await db
+        .selectFrom("change_document")
+        .selectAll()
+        .where("change_id", "=", id)
+        .executeTakeFirst();
+      return row === undefined ? undefined : rowToDocument(row);
+    },
+    async saveDocument(document) {
+      const row = documentToRow(document);
+      const { change_id: _id, ...set } = row;
+      await db
+        .insertInto("change_document")
+        .values(row)
+        .onConflict((oc) => oc.column("change_id").doUpdateSet(set))
+        .execute();
     },
     async board(projectId) {
       const row = await db
