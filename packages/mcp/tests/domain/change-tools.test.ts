@@ -48,6 +48,15 @@ function expected(tool: MainAgentTool, s: ChangeToolState): string | undefined {
   return s.gateApproved ? "the gate of this iteration is approved" : undefined;
 }
 
+const specifying = (
+  over: { paused?: boolean; gate?: Started["phase"]["gate"]; gateApproved?: boolean } = {},
+): Started => ({
+  stage: "started",
+  paused: over.paused ?? false,
+  phase: { id: "define", kind: "specify", iteration: 1, gate: over.gate ?? "human" },
+  gateApproved: over.gateApproved ?? false,
+});
+
 describe("main agent tool rules", () => {
   test("names the eight main agent tools", () => {
     expect([...MAIN_AGENT_TOOLS].toSorted()).toEqual([
@@ -76,5 +85,25 @@ describe("main agent tool rules", () => {
         allowed: MAIN_AGENT_TOOLS.filter((t) => expected(t, state) === undefined).toSorted(),
       });
     }
+  });
+
+  test("Approved gate freezes the drafts", () => {
+    const approved = specifying({ gateApproved: true });
+    for (const tool of DRAFTING) {
+      expect(changeToolRefusal(tool, approved)).toBe("the gate of this iteration is approved");
+    }
+  });
+
+  test("Phase without a gate", () => {
+    const ungated = specifying({ gate: "self" });
+    expect(changeToolRefusal("request_gate", ungated)).toBe("this phase has no gate");
+    expect(allowedChangeTools(ungated)).not.toContain("request_gate");
+    expect(changeToolRefusal("edit_spec_delta", ungated)).toBeUndefined();
+  });
+
+  test("Paused change", () => {
+    const paused = specifying({ paused: true });
+    expect(changeToolRefusal("ask_question", paused)).toBe("the change is paused");
+    expect(changeToolRefusal("reply_to_request", paused)).toBeUndefined();
   });
 });

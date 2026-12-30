@@ -84,7 +84,7 @@ describe("scout tool set", () => {
     expect(names("shaping").some((n) => SCOUT_TOOLS.includes(n))).toBe(false);
   });
 
-  test("Listed exactly when allowed", () => {
+  test("only an open survey allows the scout tools", () => {
     expect(allowedSurveyTools("open")).toEqual(SCOUT_TOOLS);
     for (const state of ["submitted", "abandoned", undefined] as const) {
       expect(allowedSurveyTools(state)).toEqual([]);

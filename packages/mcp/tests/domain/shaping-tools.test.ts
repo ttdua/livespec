@@ -36,7 +36,7 @@ describe("Shaping agent tool rules", () => {
     ]);
   });
 
-  test("Tools while the brief is in review", () => {
+  test("refuses by stage, then keeps only the talking tools during a review", () => {
     for (const state of STATES) {
       for (const tool of SHAPING_AGENT_TOOLS) {
         expect({ state, tool, refusal: shapingToolRefusal(tool, state) }).toEqual({
