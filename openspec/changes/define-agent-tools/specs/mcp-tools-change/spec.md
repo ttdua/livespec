@@ -186,7 +186,7 @@ The main agent's `ask_question` SHALL take the arguments of the Shaping agent's 
 - **THEN** the timeline ends with that text and mark, and the change's phase and status are unchanged
 
 ### Requirement: Status of a change
-`get_status` of a session bound to a change SHALL answer `ok` with the change's name as title, its phase, derived status, open requests, units with their states, the allowed actions, its iteration, whether it is paused, whether the gate of the current phase is required and its state (`none`, `waiting`, `awaiting-revision` or `approved`), and the references of its drafts that exist. An unknown change SHALL answer `failed` with `not-found`.
+`get_status` of a session bound to a change SHALL answer `ok` with the change's name as title, its phase, derived status, open requests, units with their states (dropped ones left out), the allowed actions, its iteration, whether it is paused, whether the gate of the current phase is required and its state (`none`, `waiting`, `awaiting-revision` or `approved`), and the references of its drafts that exist. An unknown change SHALL answer `failed` with `not-found`, and a started change whose pinned pack is not installed with `pack-not-installed`.
 
 #### Scenario: Status at the start of define
 - **WHEN** the main agent of a change that just entered `define` calls `get_status`
