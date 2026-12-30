@@ -64,8 +64,8 @@ Blocked by: 4, 5, 6
 
 Blocked by: 8
 
-- [ ] 9.1 Status readers for changes and Shapings, with requested changes and allowed actions
-- [ ] 9.2 Default status reader of the wiring
+- [x] 9.1 Status readers for changes and Shapings, with requested changes and allowed actions
+- [x] 9.2 Default status reader of the wiring
 
 ## 10. Acceptance
 
