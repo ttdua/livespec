@@ -1,7 +1,7 @@
 # Verification Report
 
 **Change**: `work-follows-role`
-**Verified at**: `2026-12-30 11:00`
+**Verified at**: `2026-12-30 11:18` (first run 11:00; three warnings were fixed and checked again)
 **Iteration**: `1`
 **Verifier**: `superspec.verifier` (evidence for checks 3 to 5, in one pass over contracts and decisions and three passes over requirements and scenarios). The parent ran checks 1, 2 and 6 and all test suites, looked at every item reported as partial, and checked by script that every requirement and scenario is listed and that every cited file and line exists.
 
@@ -64,7 +64,7 @@ Change 'work-follows-role' is valid
 | Shaping sessions wiring (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire-shaping-sessions.ts:47`, `apps/web/src/lib/server/composition/wire-shaping-sessions.ts:86` |
 | Shaping sessions at start (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire-session-start.ts:24`, `apps/web/src/lib/server/composition/wire-session-start.ts:32`, `apps/web/src/lib/server/composition/wire-session-start.ts:63`, `apps/web/src/lib/server/composition/wire-shaping-sessions.ts:154`, `apps/web/src/lib/server/composition/compose.ts:394` |
 | Shaping session request (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/shaping-session-request.ts:104`, `apps/web/src/lib/server/composition/shaping-session-request.ts:115` |
-| App container composition (composition-root) | MODIFIED | Pass (W1) | `apps/web/src/lib/server/composition/wire-requests.ts:58`, `apps/web/src/lib/server/composition/wire-requests.ts:72`, `apps/web/src/lib/server/composition/requests-adapters.ts:130`, `apps/web/src/lib/server/composition/main-sessions-reader.ts:9` |
+| App container composition (composition-root) | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire-requests.ts:58`, `apps/web/src/lib/server/composition/wire-requests.ts:72`, `apps/web/src/lib/server/composition/requests-adapters.ts:130`, `apps/web/src/lib/server/composition/main-sessions-reader.ts:9` |
 | Revising a request (requests) | MODIFIED | Pass | `packages/requests/src/domain/rounds.ts:98`, `packages/requests/src/domain/rounds.ts:111` |
 | Discussion does not answer (requests) | MODIFIED | Pass | `packages/requests/src/domain/thread.ts:13`, `packages/requests/src/domain/thread.ts:20`, `packages/requests/src/domain/thread.ts:47` |
 | Inputs reach the asker (requests) | MODIFIED | Pass | `packages/requests/src/server/input-effect.ts:11`, `packages/requests/src/server/input-effect.ts:92`, `packages/requests/src/server/input-effect.ts:113`, `packages/requests/src/server/run-command.ts:51` |
@@ -81,15 +81,18 @@ Change 'work-follows-role' is valid
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 286 of 286. Four of them are proved only in part (W2)
-- [x] The project test command was run fresh in this step, on `84df3397`, under `caffeinate`
+- [x] Every scenario maps to a test: 286 of 286
+- [x] The project test command was run fresh in this step, under `caffeinate`
 
-| Command | Exit | Result |
-|---|---|---|
-| `task check` (lint, types, unit, Rust, Go, web build) | 0 | unit 13557 pass, 0 fail, 4 skip; Rust 268 pass, 0 fail, 3 ignored; Go ok |
-| `task test:os` | 0 | 35 pass, 0 fail, 2 skip |
-| `task e2e:technical:replay` | 0 | 330 pass, 419 replayed |
-| `task e2e:journeys:replay` | 0 | 304 pass, 405 replayed |
+| Command | Commit | Exit | Result |
+|---|---|---|---|
+| `task check` (lint, types, unit, Rust, Go, web build) | `94551757` | 0 | unit 13559 pass, 0 fail, 4 skip; Rust 268 pass, 0 fail, 3 ignored; Go ok |
+| `task test:os` | `84df3397` | 0 | 35 pass, 0 fail, 2 skip |
+| `task e2e:technical:replay` | `84df3397` | 0 | 330 pass, 419 replayed |
+| `task e2e:journeys:replay` | `84df3397` | 0 | 304 pass, 405 replayed |
+
+- Between `84df3397` and `94551757` only unit tests and OpenSpec documents changed, so `test:os` and the replays were not repeated.
+- An earlier `task check` on `9ff3d2b1` failed with one test of 13563; see W1.
 
 ### New or changed scenarios (99)
 
@@ -124,42 +127,42 @@ The test bodies were read against the WHEN and THEN.
 | Slow agent is not killed (session-pool) | Pass | `packages/session-pool/tests/server/lifecycle.test.ts:269` |
 | Interrupt of a hung agent (session-pool) | Pass | `packages/session-pool/tests/server/lifecycle.test.ts:281` |
 | Replace moves unread Inputs (session-pool) | Pass | `packages/session-pool/tests/server/lifecycle.test.ts:202` |
-| Successor of a failed session keeps the brief (session-pool) | Partly, W2 | `packages/session-pool/tests/server/shaping-sessions.test.ts:128`, `packages/session-pool/tests/server/recovery.test.ts:655`, `packages/session-pool/tests/server/lifecycle.test.ts:192` |
+| Successor of a failed session keeps the brief (session-pool) | Pass | `packages/session-pool/tests/server/recovery.test.ts:671` |
 | Two replacements at once (session-pool) | Pass | `packages/session-pool/tests/server/main-sessions.test.ts:125` |
 | App start meets New session (session-pool) | Pass | `packages/session-pool/tests/server/main-sessions.test.ts:95` |
 | Replacing a hung main session (session-pool) | Pass | `packages/session-pool/tests/server/main-sessions.test.ts:195` |
 | Interrupt reaches the successor (session-pool) | Pass | `packages/session-pool/tests/server/main-sessions.test.ts:138` |
-| Replaced session is not resumed (session-pool) | Pass | `packages/session-pool/tests/server/recovery.test.ts:580` |
-| Starting main session is failed (session-pool) | Pass | `packages/session-pool/tests/server/recovery.test.ts:566` |
+| Replaced session is not resumed (session-pool) | Pass | `packages/session-pool/tests/server/recovery.test.ts:581` |
+| Starting main session is failed (session-pool) | Pass | `packages/session-pool/tests/server/recovery.test.ts:567` |
 | Other roles continue (session-pool) | Pass | `packages/session-pool/tests/server/cut-turn.test.ts:90` |
 | Main session continues (session-pool) | Pass | `packages/session-pool/tests/server/cut-turn.test.ts:90` |
 | Interrupted main session is not woken (session-pool) | Pass | `packages/session-pool/tests/server/cut-turn.test.ts:139` |
 | Two restarts without a turn (session-pool) | Pass | `packages/session-pool/tests/server/cut-turn.test.ts:153` |
 | Replacement does not wait (session-pool) | Pass | `packages/session-pool/tests/server/interrupt.test.ts:231` |
-| Automatic replacement keeps waiting (session-pool) | Pass | `packages/session-pool/tests/server/interrupt.test.ts:240`, `tests/web/composition/main-session-start.test.ts:393` |
+| Automatic replacement keeps waiting (session-pool) | Pass | `packages/session-pool/tests/server/interrupt.test.ts:240`, `tests/web/composition/main-session-start.test.ts:421` |
 | Instruction ends an inherited wait (session-pool) | Pass | `packages/session-pool/tests/server/interrupt.test.ts:240` |
 | Named Inputs stay (inputs) | Pass | `packages/inputs/tests/server/transfer.test.ts:62` |
 | Failing write moves nothing (inputs) | Pass | `packages/inputs/tests/server/transfer.test.ts:76` |
 | Failed resume is replaced (change-lifecycle) | Pass | `packages/changes/tests/server/continue-main-sessions.test.ts:34` |
 | Session that died before the stop (change-lifecycle) | Pass | `tests/web/composition/main-session-start.test.ts:120` |
 | Session left starting (change-lifecycle) | Pass | `packages/changes/tests/server/continue-main-sessions.test.ts:72` |
-| Resumed session is kept (change-lifecycle) | Pass | `tests/web/composition/main-session-start.test.ts:132` |
+| Resumed session is kept (change-lifecycle) | Pass | `tests/web/composition/main-session-start.test.ts:160` |
 | Start cut before its session (change-lifecycle) | Pass | `tests/web/composition/restart-acceptance.test.ts:121` |
-| Successor ends too (change-lifecycle) | Partly, W2 | `packages/changes/tests/server/continue-main-sessions.test.ts:134` |
+| Successor ends too (change-lifecycle) | Pass | `tests/web/composition/main-session-start.test.ts:132`, `packages/changes/tests/server/continue-main-sessions.test.ts:134` |
 | Stop before the opening was recorded (change-lifecycle) | Pass | `packages/changes/tests/server/continue-main-sessions.test.ts:144` |
 | One change fails (change-lifecycle) | Pass | `packages/changes/tests/server/continue-main-sessions.test.ts:168` |
 | Start opens the session and delivers the package (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:114` |
 | A failed session open is retried (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:136` |
-| A failed first phase entry is retried (change-lifecycle) | Partly, W2 | `packages/changes/tests/server/start.test.ts:154` |
-| Retry after the change moved delivers the current phase (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:185` |
-| New main session (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:230` |
-| Successor is briefed once (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:262` |
-| Successor of a successor (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:277`, `packages/session-pool/tests/server/gather.test.ts:223` |
-| Unread briefing is not repeated (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:287`, `tests/web/composition/timelines.test.ts:263` |
+| A failed first phase entry is retried (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:154` |
+| Retry after the change moved delivers the current phase (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:190` |
+| New main session (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:235` |
+| Successor is briefed once (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:267` |
+| Successor of a successor (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:282`, `packages/session-pool/tests/server/gather.test.ts:223` |
+| Unread briefing is not repeated (change-lifecycle) | Pass | `packages/changes/tests/server/start.test.ts:292`, `tests/web/composition/timelines.test.ts:263` |
 | Interrupt keeps the phase (change-lifecycle) | Pass | `packages/changes/tests/server/commands.test.ts:206` |
 | Abandon closes the successor (change-lifecycle) | Pass | `packages/changes/tests/server/commands.test.ts:258` |
 | Phase entry reaches the successor (change-lifecycle) | Pass | `packages/changes/tests/server/phase-entry.test.ts:19` |
-| Change without a main session (change-lifecycle) | Partly, W2 | `packages/changes/tests/server/phases.test.ts:820` |
+| Change without a main session (change-lifecycle) | Pass | `packages/changes/tests/server/phases.test.ts:820` |
 | Abandoned change at a restart (composition-root) | Pass | `tests/web/composition/open-work.test.ts:207` |
 | Ended review at a restart (composition-root) | Pass | `tests/web/composition/open-work.test.ts:227` |
 | Dialog follows the successor (composition-root) | Pass | `tests/web/composition/timelines.test.ts:266` |
@@ -258,7 +261,7 @@ A test exists for each; for these the bodies were not compared again.
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code, with W3
+- [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 | Decision | Result | Evidence |
@@ -274,7 +277,7 @@ A test exists for each; for these the bodies were not compared again.
 | D9 holder as asker | matched | `packages/requests/src/server/commands.ts:64`, `packages/requests/src/server/input-effect.ts:52` |
 | D10 handoff | matched | `packages/reviews/src/server/handoff.ts:61` |
 | D11 round 5 | matched | `packages/fix-loop/src/server/deliver-task.ts:100`, `packages/fix-loop/src/server/session-listeners.ts:48` |
-| D12 task cuts | matched, text incomplete (W3) | `packages/fix-loop/src/server/fit-task.ts:95` |
+| D12 task cuts | matched | `packages/fix-loop/src/server/fit-task.ts:95` |
 
 | Contract | Result | Evidence |
 |---|---|---|
@@ -324,7 +327,7 @@ A test exists for each; for these the bodies were not compared again.
 
 Contract deviations in apply.md: the public ones are the rows `InputListScope`, `HeldHandoffs` with the key functions, `decideSessionOpened`, `InputRepository`, and `decideRevise` / `decideReply` above, and `continueMainSessions` without a stop signal; all match. The internal ones (`Delivered`, `renderImplementerTask`, `MainSessionRequest`, `bindReviews`) are in the code.
 
-**Drift warnings** (non-blocking): W1, W3.
+**Drift warnings** (non-blocking): None.
 
 ---
 
@@ -332,7 +335,7 @@ Contract deviations in apply.md: the public ones are the rows `InputListScope`, 
 
 - [x] Working tree is clean
 
-**Commit range**: `25d9b1db..84df3397` (50 commits; `apply.md` names `25d9b1db..0809b2ba`, after which only `apply.md` changed). `origin/main` has no commit that the branch lacks.
+**Commit range**: `25d9b1db..94551757` (54 commits). `apply.md` names `25d9b1db..0809b2ba`; after it only OpenSpec documents and unit tests changed. `origin/main` has no commit that the branch lacks.
 
 ---
 
@@ -342,13 +345,16 @@ Contract deviations in apply.md: the public ones are the rows `InputListScope`, 
 
 **WARNING**
 
-- **W1. The composition spec names another source than the code.** `specs/composition-root/spec.md`, "App container composition", says the requests service reads the current main session from the session repository. `apps/web/src/lib/server/composition/wire-requests.ts:72` asks the bound `MainSessions` port, as design D1 says; its production adapter reads that repository, so the answer is the same. Recommendation: say "through the `MainSessions` port" in the delta before it is archived.
-- **W2. Four scenarios are proved only in part.** No defect was found behind them.
-  - `Successor ends too`: `packages/changes/tests/server/continue-main-sessions.test.ts:134` ends the session on a fake that notifies nobody, so it cannot show that a running app opens none. Nothing in the code reacts to the end of a main session. Recommendation: assert it through the composed app.
-  - `A failed first phase entry is retried`: `packages/changes/tests/server/start.test.ts:154` counts Inputs. Recommendation: assert the two keys.
-  - `Change without a main session`: `packages/changes/tests/server/phases.test.ts:820` moves `define` to `plan` instead of `plan` to `build`, and the warning is asserted without its change id in `phase-entry.test.ts:122`. Recommendation: assert the id.
-  - `Successor of a failed session keeps the brief`: the test in `recovery.test.ts:655` uses a scout, and `lifecycle.test.ts:192` replaces a live main session. Recommendation: replace a failed main session there.
-- **W3. Design D12 lists the cuts of the implementer task without the last one.** Spec and code (`packages/fix-loop/src/server/fit-task.ts:81`) also leave out the last findings and count them. Recommendation: add that cut to D12.
+- **W1. One test of another package fails now and then.** `packages/repo-git/tests/build-folders/build-folders.test.ts:210`, "creates nothing behind a parent that becomes a link during the checks", failed once in a full run and passed in the next one. This change does not touch `packages/repo-git`.
+  - Cause: a race in the test. It replaces the folder `apps` by a link while `apps` itself is checked in parallel. When git is asked about `apps` only after the swap, the reason is `failed` instead of `link`. Forcing that order gives exactly the output of the failed run; 85 runs without it all passed.
+  - Nothing is opened in either case, so it is no security defect.
+  - Recommendation: fix the test under #467 (trusted tests), by swapping only after both checks have asked git.
+
+**Fixed since the first run** (`4816e978`, `9ff3d2b1`, `94551757`; reviewed, PASS)
+
+- The composition spec now names the `MainSessions` port as the source of the current main session.
+- The four scenarios that were proved in part are proved in full. Each of the tests was seen to fail with the behaviour broken on purpose.
+- Design D12 names the last cut of the implementer task.
 
 **SUGGESTION**
 
@@ -360,7 +366,7 @@ Contract deviations in apply.md: the public ones are the rows `InputListScope`, 
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 to W3: two inexact sentences in the documents and four scenarios whose tests prove less than their text
+- [x] PASS_WITH_WARNINGS: proceed, noting W1: a race in a test of `repo-git`, older than this change
 - [ ] FAIL
 
 **Next step**: run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.
