@@ -138,7 +138,7 @@ describe("the start step", () => {
     await sessionStartOf(app);
     const s2 = await holderOf(app, changeId);
     expect(s2).not.toBe(s1);
-    await until(async () => (await port.state(s2)).ok, "successor launched");
+    await until(async () => (await stateOf(app, changeId, s2)) === "running", "successor runs");
     port.emit(s2, { kind: "exited", code: 1 });
     await until(async () => (await stateOf(app, changeId, s2)) === "failed", "failed");
     expect((await sessionsOf(app, changeId)).map((s) => s.id)).toEqual([s1, s2]);
@@ -150,6 +150,11 @@ describe("the start step", () => {
       [s2, 2],
       [s3, 3],
     ]);
+    // A replacement begun by the app would have been joined and recorded as the app's.
+    const rows = (await app.resolve(ChangesToken).timeline(changeId)).filter(
+      (s) => s.kind === "session-replaced",
+    );
+    expect(rows.map((row) => row.actor)).toEqual(["application", "user"]);
   });
 
   test("Resumed session is kept", async () => {

@@ -159,9 +159,10 @@ describe("Main session", () => {
     const context = `change:${change.id}:context`;
     expect(h.inputs.inputs.map((i) => i.key)).toEqual([context]);
     must(await h.service.ensureMainSession(change.id));
-    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
-      context,
-      `change:${change.id}:phase:define:1`,
+    const session = present(await sessionOf(h, change.id), "the main session");
+    expect(h.inputs.inputs.map((i) => [i.sessionId, i.key])).toEqual([
+      [session, context],
+      [session, `change:${change.id}:phase:define:1`],
     ]);
   });
 

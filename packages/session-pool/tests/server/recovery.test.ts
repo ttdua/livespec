@@ -653,7 +653,7 @@ describe("recovery", () => {
     ).toBe(true);
   });
 
-  test("Successor of a failed session keeps the brief", async () => {
+  test("a successor stored by the recovery keeps the brief", async () => {
     const bed = await createBed();
     beds.push(bed);
     const brief = { kind: "change-main", name: "Billing" } as const;
@@ -668,7 +668,7 @@ describe("recovery", () => {
     expect(all.find((s) => s.id !== id)?.brief).toEqual(brief);
   });
 
-  test("Successor of a failed session keeps the brief: a main session that is replaced", async () => {
+  test("Successor of a failed session keeps the brief", async () => {
     const bed = await createBed({ tier: "deep" });
     beds.push(bed);
     const brief = { kind: "change-main", name: "Billing" } as const;
