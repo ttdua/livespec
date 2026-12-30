@@ -266,6 +266,27 @@ describe("Change question tool", () => {
     expect(asked).toMatchObject({ ok: false, error: { code: "change-closed" } });
   });
 
+  test("a question is opened without reading the gate of the phase", async () => {
+    const w = await harness.started();
+    const changes = w.app.resolve(ChangesToken);
+    const phaseGate = changes.phaseGate;
+    changes.phaseGate = async () => {
+      throw new Error("the gate was read");
+    };
+    const asked = await changeQuestionOf(w.app)(callerOf(w), {
+      ask: "Socket or port?",
+      whyNow: "w",
+      options: [
+        { id: "a", label: "Socket", consequence: "s", recommended: true },
+        { id: "b", label: "Port", consequence: "p", recommended: false },
+      ],
+      evidence: [{ kind: "change", id: w.changeId, version: 3 }],
+      onLater: "l",
+    });
+    changes.phaseGate = phaseGate;
+    expect(asked.ok).toBe(true);
+  });
+
   test("Question about the change", async () => {
     const w = await harness.started();
     const { version } = await change(w);
