@@ -7,6 +7,7 @@ import type {
   ShapingId,
 } from "@livespec/contracts";
 import type { Reference } from "@livespec/references";
+import type { RequestReplies } from "./ports.ts";
 
 /** What the Shaping agent tools need to know about the bound Shaping. */
 export type ShapingStateView = {
@@ -117,4 +118,5 @@ export type ShapingAgentPorts = {
   questions: ShapingQuestions;
   scouts: ScoutSessions;
   acknowledgements: MessageAcknowledgements;
+  replies: RequestReplies;
 };

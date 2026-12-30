@@ -1,4 +1,4 @@
-import { domainError, err, ok } from "@livespec/contracts";
+import { domainError, err, ok, parseId } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
 import type { ShapingAgentPorts, ShapingStates, ShapingWrites } from "@livespec/mcp";
 import type { RequestsService } from "@livespec/requests";
@@ -148,6 +148,17 @@ function acknowledgementsOf(r: Resolver): ShapingAgentPorts["acknowledgements"] 
   };
 }
 
+function repliesOf(r: Resolver): ShapingAgentPorts["replies"] {
+  return {
+    reply: async (by, request, text) => {
+      const id = parseId("request", request);
+      if (!id.ok) return err(domainError("request-not-found", `request ${request} not found`));
+      const replied = await r.resolve(RequestsToken).reply(id.value, by, text);
+      return replied.ok ? ok(undefined) : replied;
+    },
+  };
+}
+
 /** Binds the Shaping agent tool ports to the services; each service resolves at the call. */
 export function shapingAgentPortsOf(r: Resolver): ShapingAgentPorts {
   return {
@@ -156,6 +167,7 @@ export function shapingAgentPortsOf(r: Resolver): ShapingAgentPorts {
     questions: questionsOf(r),
     scouts: scoutsOf(r),
     acknowledgements: acknowledgementsOf(r),
+    replies: repliesOf(r),
   };
 }
 

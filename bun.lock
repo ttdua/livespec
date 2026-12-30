@@ -217,6 +217,7 @@
       "name": "@livespec/mcp",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+        "@livespec/durable-docs": "workspace:*",
         "@livespec/references": "workspace:*",
         "@livespec/store": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
