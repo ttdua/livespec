@@ -17,8 +17,6 @@ const PROJECT_FILES = [
   RUST_FILE,
   GO_FILE,
   EMBEDDED_FILE,
-  "scripts/design/a.ts",
-  "crates/pi-acp/extension/a.ts",
   "apps/web/src/a.ts",
   "apps/web/package.json",
   "apps/web/node_modules/$app/tsconfig.json",
@@ -113,7 +111,7 @@ describe("task lint after a passed run", () => {
   test("a documentation change runs no language lint", async () => {
     const dir = await passedProject();
     await appendFile(join(dir, "README.md"), "more\n");
-    await write(dir, "target/x.json", "{}\n");
+    await write(dir, "packages/a/dist/x.json", "{}\n");
 
     const { logged } = await passed(dir, "lint");
 

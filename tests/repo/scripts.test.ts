@@ -403,7 +403,7 @@ test("language lint sources cover every tracked file", async () => {
   const scripts = /\.(?:[cm]?tsx?|[cm]?js|jsx|svelte|json)$/;
   const candidates: Record<string, string[]> = {
     "lint:ts": tracked.filter(
-      (path) => scripts.test(path) && !/^(\.e2e|docs|openspec)\//.test(path),
+      (path) => scripts.test(path) && !/^(?:\.e2e\/|(?:docs|openspec)\/.*\.json$)/.test(path),
     ),
     "lint:rust": tracked.filter(
       (path) =>
