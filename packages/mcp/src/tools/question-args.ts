@@ -7,6 +7,11 @@ import { line, list, text } from "./schema.ts";
 
 const OPTION_IDS = ["a", "b", "c", "d"] as const;
 
+/** What a tool description says an evidence argument takes. */
+export const REFERENCE_HINT =
+  "Evidence takes reference texts such as `ref:change/<id>@<version>`, as get_status, " +
+  "read_item and search_project return them.";
+
 /** The arguments of `ask_question`, the same for every role. */
 export const questionArgs = v.strictObject({
   question: line(1, 300),
@@ -26,14 +31,17 @@ export const questionArgs = v.strictObject({
 
 /**
  * Parses reference texts. The first that does not parse fails with `invalid-reference`, naming it
- * by `path` and its index.
+ * by `path` and its index and ending with the expected form.
  */
 export function parseReferences(texts: readonly string[], path: string) {
   const refs: Reference[] = [];
   for (const [i, t] of texts.entries()) {
     const parsed = parseReference(t);
     if (!parsed.ok) {
-      return err(domainError("invalid-reference", `${path}.${i}: ${parsed.error.message} ${t}`));
+      const problem = `${path}.${i}: ${parsed.error.message} ${t}`;
+      return err(
+        domainError("invalid-reference", `${problem}; expected ref:<kind>/<id>@<version>`),
+      );
     }
     refs.push(parsed.value);
   }
