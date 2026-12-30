@@ -28,7 +28,7 @@ Observed with go-task 3.55.0 on a sample project and on a prototype of this chan
 
 **D1: Checksum `sources` with `use_gitignore`.** This is the mechanism already in use. `use_gitignore: true` leaves out `node_modules/` and build output, and is faster: the check for TypeScript took 0.7 to 1.1 seconds, against about 2 seconds with `exclude` patterns. Selecting tasks from `git diff` in the hook was rejected: it compares with the last commit, so a problem committed with `--no-verify` would stay hidden.
 
-**D2: Declare TypeScript input by file type, not by folder.** `lint:ts` lists every script, Svelte and JSON file of the repository, plus its configuration. A new folder is covered without an edit. JSON is included because type-aware rules read `package.json`, `tsconfig.json` and imported JSON. The recorded browser cache in `.e2e/` is excluded, as lint does not read it.
+**D2: Declare TypeScript input by folder and file type.** `lint:ts` lists the script, Svelte and JSON files of each source folder and of the root, plus its configuration. A root-level `**` was tried and rejected: go-task drops a whole pattern when its walk meets an unreadable folder or a broken link, also in a gitignored folder, and `cargo` writes to `target/` during `task lint`. A new source folder needs an entry; the coverage test fails until it has one.
 
 **D3: Declare Rust input as all of `crates/`, the workspace and tool files, and the one embedded file outside it.** That file is `packages/telemetry/tests/scrub.vectors.json`. A change to the Go bridge therefore also runs the Rust lint; it takes about 1.5 seconds and keeps the list simple.
 
@@ -42,5 +42,6 @@ Observed with go-task 3.55.0 on a sample project and on a prototype of this chan
 
 - [A lint reads a file that is not declared] → broad patterns, and the coverage test for tracked and embedded files.
 - [A Rust or Go upgrade brings new rules that do not run] → `AGENTS.md` names `task --force lint:rust` and `task --force lint:go`.
+- [A broken link or unreadable folder in `packages/*/node_modules` hides later changes in `packages/`] → accepted: rare, and `lint:types:web` on `main` has the same limit. `task --force lint:ts` runs it.
 - [An unchanged TypeScript lint still costs about a second for the checksum] → accepted; the lint itself takes 4 to 9 seconds.
 - [A new worktree copies `.task/` and so inherits the passed state] → correct, because the checksum is compared with the files of that worktree.

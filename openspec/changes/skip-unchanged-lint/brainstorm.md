@@ -41,7 +41,7 @@ This extends the existing requirement `Skipped when unchanged` of the `ci-pipeli
 - **Approach**: as A, but the TypeScript lint always runs.
 - **Pros**: fewer inputs to declare.
 - **Cons**: a documentation commit still waits 4 to 5 seconds.
-- **Why not chosen**: the TypeScript input can be declared by file type for the whole repository, so a new folder cannot be forgotten.
+- **Why not chosen**: the TypeScript input can be declared by folder, and a repository test fails when a new folder is forgotten.
 
 ## Agreed Approach
 

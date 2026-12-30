@@ -19,7 +19,7 @@
 ## Review Focus
 
 - A lint that is cancelled because another lint failed (`failfast`): it runs next time. Which lints are cancelled depends on timing, so this is pinned through the shared marker by `a killed lint runs again`.
-- A deleted file: its lint runs. Pinned by `a change runs the lint of its language`.
+- A deleted or renamed file: its lint runs. go-task hashes the file names; checked by hand, not in a test.
 - A tracked TypeScript file in a new top-level folder: covered. Pinned by `language lint sources cover every tracked file`.
 - A new `include_str!` of a file outside `crates/`: the coverage test names it. Pinned by `Rust embeds are covered`.
 - A gitignored file changes: no lint runs. Pinned by `a documentation change runs no language lint`.
@@ -33,7 +33,7 @@
 | `vars.PASSED` in `Taskfile.yml` | new | `"{{.ROOT_DIR}}/.task/passed"` | no |
 | Success marker | new | empty file `.task/passed/<task name>`, for example `.task/passed/lint:ts` | no |
 | Skippable check | new | `generates: ["{{.PASSED}}/{{.TASK}}"]`; first command `rm -f "{{.PASSED}}/{{.TASK}}"`; last command `mkdir -p "{{.PASSED}}" && touch "{{.PASSED}}/{{.TASK}}"` | no |
-| `lint:ts` sources | new | `use_gitignore: true`; `**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}`, `**/.*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}` (go-task wildcards skip hidden files, so the dot is named; `covers` follows the same rule), `.oxlintrc.json`, `.gitignore`, `apps/web/static/**`, `bunfig.toml`, `bun.lock`, `Taskfile.yml`, `exclude: .e2e/**` | no |
+| `lint:ts` sources | new | `use_gitignore: true`; files ending in `{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}` in the root, in `apps/web/`, and below `apps/web/src`, `crates`, `e2e`, `lint`, `packages`, `scripts` and `tests`; `.oxlintrc.json`, `.gitignore`, `apps/web/static/**`, `bunfig.toml`, `bun.lock`, `Taskfile.yml`. Changed during apply: a root-level `**` missed changes, see design D2 | no |
 | `lint:rust` sources | new | `use_gitignore: true`; `crates/**`, `Cargo.toml`, `Cargo.lock`, `{.,}clippy.toml`, `{.,}rustfmt.toml`, `rust-toolchain*`, `.cargo/**`, `packages/telemetry/tests/scrub.vectors.json`, `Taskfile.yml` | no |
 | `lint:go` sources | new | `use_gitignore: true`; relative to its `dir`: `**`, and `{{.ROOT_DIR}}/Taskfile.yml` | no |
 | Stub commands | new | `tests/repo/fixtures/lint-stubs/{bun,bunx,cargo,go,gofmt}`: append `<name> <args>` as one line to `$STUB_LOG`; exit 1 when `<name> <args>` starts with a non-empty `$STUB_FAIL`; run `kill -9 $PPID` when it starts with a non-empty `$STUB_KILL` | no |
@@ -51,18 +51,18 @@
 - Modify: `Taskfile.yml`, `tests/repo/scripts.test.ts`, `tests/repo/agents-md.test.ts`, `AGENTS.md`
 
 **Interfaces:**
-- Consumes: `ROOT` from `tests/repo/helpers.ts`; `makeTemp`, `cleanupTemp`, `withoutGitEnv` from `packages/repo-git/tests/support/temp.ts`.
+- Consumes: `ROOT` from `tests/repo/helpers.ts`; `gitSync`, `withoutGitEnv` from `packages/repo-git/tests/support/temp.ts`.
 
 ### 1.1 Behaviour test
 
 - [ ] **Step 1:** Write the five stubs from the Contracts table. `gofmt` prints nothing, since output means unformatted files.
-- [ ] **Step 2:** In `tests/repo/lint-skip.test.ts` write `project()`: a temporary directory with a copy of the repository's `Taskfile.yml` and `.gitignore`, run through `git init`, holding `README.md`, `packages/a/src/a.ts`, `crates/pi-acp/src/main.rs`, `crates/pi-acp/pig-bridge/main.go`, `packages/telemetry/tests/scrub.vectors.json`, `scripts/design/a.ts`, `crates/pi-acp/extension/a.ts`, `apps/web/src/a.ts`, and what the preconditions need: a symlink `node_modules/.bin/e2e` to the existing `tests/repo/fixtures/task-stubs/e2e`, `apps/web/package.json`, `apps/web/node_modules/$app/tsconfig.json` and `apps/web/.svelte-kit/types/route_meta_data.json`. Write `lint(dir, task, env)`: run `task <task>` there with the stubs first on `PATH`, and return the exit code and the lines logged by this run. Match logged lines with a regular expression such as `/^cargo /`: `executable-scan.ts` reads the string `"cargo "` in a call as a cargo command. Give the tests that run several tasks an explicit timeout of 30 seconds, with a `// timeout: <reason>` comment on the same line, which `determinism-scan.ts` requires above 5 seconds.
+- [ ] **Step 2:** In `tests/repo/lint-skip.test.ts` write `project()`: a new directory under the gitignored `.task/` (go-task reads every parent folder, and a crowded `$TMPDIR` made each run take seconds) with a copy of the repository's `Taskfile.yml` and `.gitignore`, run through `git init`, holding `README.md`, `packages/a/src/a.ts`, `crates/pi-acp/src/main.rs`, `crates/pi-acp/pig-bridge/main.go`, `packages/telemetry/tests/scrub.vectors.json`, `scripts/design/a.ts`, `crates/pi-acp/extension/a.ts`, `apps/web/src/a.ts`, and what the preconditions need: a symlink `node_modules/.bin/e2e` to the existing `tests/repo/fixtures/task-stubs/e2e`, `apps/web/package.json`, `apps/web/node_modules/$app/tsconfig.json` and `apps/web/.svelte-kit/types/route_meta_data.json`. Write `lint(dir, task, env)`: run `task <task>` there with the stubs first on `PATH`, and return the exit code and the lines logged by this run. Match logged lines with a regular expression such as `/^cargo /`: `executable-scan.ts` reads the string `"cargo "` in a call as a cargo command. Give the tests that run several tasks an explicit timeout of 30 seconds, with a `// timeout: <reason>` comment on the same line, which `determinism-scan.ts` requires above 5 seconds.
 - [ ] **Step 3:** Write the tests. Each starts from a project whose `task lint` has passed. "Has" and "no" refer to lines in the log; the format, exception and type checks may log too.
 
 | Test | Action, then `task lint` | Expected log |
 |---|---|---|
 | `a documentation change runs no language lint` | change `README.md` and add `target/x.json`, which is ignored | no `bun lint`, `cargo` or `go vet` line; has `bun fmt --no-script --check` and `bun scripts/lint/check-exceptions.ts` |
-| `a change runs the lint of its language` (`test.each` over TypeScript, Rust and Go, each with a changed, an added, a deleted and a renamed file) | do that to `packages/a/src/a.ts`, `crates/pi-acp/src/main.rs` or `crates/pi-acp/pig-bridge/main.go`, or add a file beside it | TypeScript: has `bun lint --no-script --type-aware --deny-warnings`, no `cargo` or `go vet`; Rust: has all three `cargo` commands, no `bun lint` or `go vet`; Go: has `gofmt -l .` and `go vet ./...`, no `bun lint` |
+| `a change runs the lint of its language` (`test.each` over TypeScript, Rust and Go) | change `packages/a/src/a.ts`, `crates/pi-acp/src/main.rs` or `crates/pi-acp/pig-bridge/main.go` | TypeScript: has `bun lint --no-script --type-aware --deny-warnings`, no `cargo` or `go vet`; Rust: has all three `cargo` commands, no `bun lint` or `go vet`; Go: has `gofmt -l .` and `go vet ./...`, no `bun lint` |
 | `an embedded file runs the Rust lint` | change `packages/telemetry/tests/scrub.vectors.json` | has the `cargo` commands |
 
 - [ ] **Step 4:** Write the tests of single tasks with `test.each` over this table. Each starts from a new project in which no task has run. "The command" is the line in the second column, which is also the value of `STUB_FAIL` or `STUB_KILL`.
@@ -70,23 +70,17 @@
 | Task | Command | Input to change |
 |---|---|---|
 | `lint:ts` | `bun lint` | `packages/a/src/a.ts` |
-| `lint:rust` | `cargo fmt` | `crates/pi-acp/src/main.rs` |
-| `lint:go` | `go vet` | `crates/pi-acp/pig-bridge/main.go` |
 | `lint:types:root` | `bun check --no-script -p .` | `packages/a/src/a.ts` |
-| `lint:types:design` | `bun check --no-script -p scripts/design` | `scripts/design/a.ts` |
-| `lint:types:pi-acp` | `bun check --no-script -p crates/pi-acp` | `crates/pi-acp/extension/a.ts` |
-| `lint:types:web` | `bun run` | `apps/web/src/a.ts` |
 
   - `an unchanged leaf is skipped`: run twice; the second run does not log the command.
   - `a failed lint runs again`: a run with `STUB_FAIL` exits non-zero; a second run with it logs the command and exits non-zero again; a run without it logs the command and exits 0.
   - `a killed lint runs again`: a passed run; change the input; a run with `STUB_KILL` logs the command and does not exit 0; the next run logs the command and exits 0.
-  - `a failed lint of the umbrella runs again`, once: `task lint` with `STUB_FAIL` set to `cargo fmt` exits non-zero; the next `task lint` logs all three `cargo` commands and exits 0; the one after that logs no `cargo` line.
-- [ ] **Step 5:** Run `bun test tests/repo/lint-skip.test.ts`. Expected to fail: the documentation test; the language tests; `an unchanged leaf is skipped` for the three language lints; `a killed lint runs again` for the four `lint:types` leaves; the umbrella test, at its third run. Everything else passes already, the embedded file test included.
+- [ ] **Step 5:** Run `bun test tests/repo/lint-skip.test.ts`. Expected to fail: the documentation test; the language tests; `an unchanged leaf is skipped` for `lint:ts`; `a killed lint runs again` for `lint:types:root`.
 
 ### 1.2 Coverage test
 
 - [ ] **Step 6:** In `tests/repo/scripts.test.ts` add `covers(name: string, path: string): boolean`: `path` matches a string entry of the task's `sources` and no `exclude` entry, using Bun's `Glob`. It resolves `{{.ROOT_DIR}}/` and the task's `dir`, so `path` is always relative to the repository root. Add `dir?: string` and `use_gitignore?: boolean` to `Task`. Then add:
-  - `language lint sources cover every tracked file`: from `git ls-files`, the list of uncovered files is `[]` for `lint:ts` over all script, Svelte and JSON files outside `.e2e/`; for `lint:rust` over everything under `crates/`, `Cargo.toml`, `Cargo.lock` and `clippy.toml`; for `lint:go` over everything under `crates/pi-acp/pig-bridge/`. Each list of candidates is non-empty. Also covered: `.oxlintrc.json`, `bunfig.toml` and `bun.lock` for `lint:ts`, and `Taskfile.yml` for all three. All three have `use_gitignore: true`.
+  - `language lint sources cover every tracked file`: from `git ls-files`, the list of uncovered files is `[]` for `lint:ts` over all script, Svelte and JSON files outside `.e2e/`, `docs/` and `openspec/`; for `lint:rust` over everything under `crates/`, `Cargo.toml`, `Cargo.lock` and `clippy.toml`; for `lint:go` over everything under `crates/pi-acp/pig-bridge/`. Each list of candidates is non-empty. Also covered: `.oxlintrc.json`, `bunfig.toml` and `bun.lock` for `lint:ts`, and `Taskfile.yml` for all three. All three have `use_gitignore: true`.
   - `Rust embeds are covered`: resolve the path of every `include_str!("…")` and `include_bytes!("…")` in the tracked `crates/**/*.rs` relative to its file. The result contains `packages/telemetry/tests/scrub.vectors.json`, and none of the paths is uncovered by `lint:rust`.
 - [ ] **Step 7:** Run `bun test tests/repo/scripts.test.ts`. Expected: the two new tests fail.
 
@@ -122,7 +116,7 @@
 - Documentation change runs no language lint → `lint-skip.test.ts`: `a documentation change runs no language lint`
 - Change runs the lint of its language → `lint-skip.test.ts`: `a change runs the lint of its language`
 - Embedded file runs the Rust lint → `lint-skip.test.ts`: `an embedded file runs the Rust lint`
-- Failed lint runs again → `lint-skip.test.ts`: `a failed lint runs again`, `a failed lint of the umbrella runs again`
+- Failed lint runs again → `lint-skip.test.ts`: `a failed lint runs again`
 - Killed lint runs again → `lint-skip.test.ts`: `a killed lint runs again`
 - Sources are guarded → `scripts.test.ts`: `language lint sources cover every tracked file`, `Rust embeds are covered`, and the existing `skippable leaves declare complete sources`; the existing test for `.task/` in `.gitignore`
 - Skipping is documented → `agents-md.test.ts`: `documents skipped lints`

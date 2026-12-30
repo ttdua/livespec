@@ -178,15 +178,21 @@ tasks:
     deps: [deps:node, web:sync]
     use_gitignore: true
     sources:
-      - "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
-      - "**/.*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "apps/web/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "apps/web/src/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "crates/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "e2e/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "lint/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "packages/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "scripts/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
+      - "tests/**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx,svelte,json}"
       - .oxlintrc.json
       - .gitignore
       - apps/web/static/**
       - bunfig.toml
       - bun.lock
       - Taskfile.yml
-      - exclude: .e2e/**
     generates: ["{{.PASSED}}/{{.TASK}}"]
     cmds:
       - rm -f "{{.PASSED}}/{{.TASK}}"

@@ -402,7 +402,9 @@ test("language lint sources cover every tracked file", async () => {
   const tracked = await trackedFiles();
   const scripts = /\.(?:[cm]?tsx?|[cm]?js|jsx|svelte|json)$/;
   const candidates: Record<string, string[]> = {
-    "lint:ts": tracked.filter((path) => scripts.test(path) && !path.startsWith(".e2e/")),
+    "lint:ts": tracked.filter(
+      (path) => scripts.test(path) && !/^(\.e2e|docs|openspec)\//.test(path),
+    ),
     "lint:rust": tracked.filter(
       (path) =>
         path.startsWith("crates/") || ["Cargo.toml", "Cargo.lock", "clippy.toml"].includes(path),

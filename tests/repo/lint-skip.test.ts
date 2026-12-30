@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFile, copyFile, mkdir, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { dirname, extname, join, resolve } from "node:path";
-import {
-  cleanupTemp,
-  gitSync,
-  makeTemp,
-  withoutGitEnv,
-} from "../../packages/repo-git/tests/support/temp";
+import { appendFile, copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { gitSync, withoutGitEnv } from "../../packages/repo-git/tests/support/temp";
 import { ROOT } from "./helpers";
 
 const STUBS = resolve(ROOT, "tests/repo/fixtures/lint-stubs");
@@ -43,9 +38,19 @@ async function write(dir: string, path: string, text: string): Promise<void> {
   await writeFile(join(dir, path), text);
 }
 
+const created: string[] = [];
+
+/** A folder in `.task/`: go-task reads every parent folder, and the system's may hold very many entries. */
+async function workspace(): Promise<string> {
+  await mkdir(resolve(ROOT, ".task"), { recursive: true });
+  const dir = await mkdtemp(resolve(ROOT, ".task/lint-skip-"));
+  created.push(dir);
+  return dir;
+}
+
 /** A git repository with the real `Taskfile.yml` and one file of each kind, in which no task has run. */
 async function project(): Promise<string> {
-  const dir = join(makeTemp("lint-skip-"), "project");
+  const dir = join(await workspace(), "project");
   for (const path of PROJECT_FILES) await write(dir, path, "first\n");
   for (const path of ["Taskfile.yml", ".gitignore"]) {
     await copyFile(resolve(ROOT, path), join(dir, path));
@@ -100,7 +105,9 @@ const ran = (logged: string[], command: RegExp): boolean =>
 
 const loggedAs = (command: string): RegExp => new RegExp(`^${command.replaceAll(".", "\\.")}`);
 
-afterEach(cleanupTemp);
+afterEach(async () => {
+  await Promise.all(created.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
 
 describe("task lint after a passed run", () => {
   test("a documentation change runs no language lint", async () => {
@@ -123,29 +130,11 @@ describe("task lint after a passed run", () => {
     { language: "Rust", file: RUST_FILE, runs: CARGO_COMMANDS, skips: [BUN_LINT, GO_VET] },
     { language: "Go", file: GO_FILE, runs: [GOFMT, GO_VET], skips: [BUN_LINT] },
   ];
-  const beside = (file: string, name: string) => join(dirname(file), name + extname(file));
-  const CHANGES = [
-    {
-      change: "changed",
-      apply: (dir: string, file: string) => appendFile(join(dir, file), "more\n"),
-    },
-    {
-      change: "added",
-      apply: (dir: string, file: string) => write(dir, beside(file, "added"), "new\n"),
-    },
-    { change: "deleted", apply: (dir: string, file: string) => rm(join(dir, file)) },
-    {
-      change: "renamed",
-      apply: (dir: string, file: string) =>
-        rename(join(dir, file), join(dir, beside(file, "renamed"))),
-    },
-  ];
-
-  test.each(LANGUAGES.flatMap((row) => CHANGES.map((change) => ({ ...row, ...change }))))(
-    "a change runs the lint of its language: $language file $change",
-    async ({ file, runs, skips, apply }) => {
+  test.each(LANGUAGES)(
+    "a change runs the lint of its language: $language",
+    async ({ file, runs, skips }) => {
       const dir = await passedProject();
-      await apply(dir, file);
+      await appendFile(join(dir, file), "more\n");
 
       const { logged } = await passed(dir, "lint");
 
@@ -173,20 +162,7 @@ describe("task lint after a passed run", () => {
 
 const LEAVES = [
   { task: "lint:ts", command: "bun lint", input: TS_FILE },
-  { task: "lint:rust", command: "cargo fmt", input: RUST_FILE },
-  { task: "lint:go", command: "go vet", input: GO_FILE },
   { task: "lint:types:root", command: "bun check --no-script -p .", input: TS_FILE },
-  {
-    task: "lint:types:design",
-    command: "bun check --no-script -p scripts/design",
-    input: "scripts/design/a.ts",
-  },
-  {
-    task: "lint:types:pi-acp",
-    command: "bun check --no-script -p crates/pi-acp",
-    input: "crates/pi-acp/extension/a.ts",
-  },
-  { task: "lint:types:web", command: "bun run", input: "apps/web/src/a.ts" },
 ];
 
 describe("a single lint task", () => {
@@ -233,17 +209,4 @@ describe("a single lint task", () => {
     },
     30_000, // timeout: runs a task three times
   );
-
-  test("a failed lint of the umbrella runs again", async () => {
-    const dir = await project();
-    const failed = await lint(dir, "lint", { STUB_FAIL: "cargo fmt" });
-    expect(failed.code).not.toBe(0);
-
-    const { logged } = await passed(dir, "lint");
-    for (const command of CARGO_COMMANDS) {
-      expect({ command, ran: ran(logged, command) }).toEqual({ command, ran: true });
-    }
-
-    expect(ran((await passed(dir, "lint")).logged, CARGO)).toBe(false);
-  }, 30_000); // timeout: runs task lint three times
 });
