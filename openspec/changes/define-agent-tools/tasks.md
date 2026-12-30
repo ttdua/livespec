@@ -31,19 +31,19 @@ Blocked by: none
 
 Blocked by: 2, 3
 
-- [ ] 5.1 Authoring rule and Define gate conditions in the domain
-- [ ] 5.2 Change document with its migration, written under the rule in one transaction
-- [ ] 5.3 Agent progress and its timeline rows, up to the change dialog
-- [ ] 5.4 `nextPhase` reads the delta in its transaction
-- [ ] 5.5 Reads of one change's row and of its phase gate
+- [x] 5.1 Authoring rule and Define gate conditions in the domain
+- [x] 5.2 Change document with its migration, written under the rule in one transaction
+- [x] 5.3 Agent progress and its timeline rows, up to the change dialog
+- [x] 5.4 `nextPhase` reads the delta in its transaction
+- [x] 5.5 Reads of one change's row and of its phase gate
 
 ## 6. MCP: the main agent's tools and the reply tool
 
 Blocked by: 1, 2
 
-- [ ] 6.1 Ports with fakes, and the state check
-- [ ] 6.2 The eight main agent tools
-- [ ] 6.3 `reply_to_request` for the Shaping agent
+- [x] 6.1 Ports with fakes, and the state check
+- [x] 6.2 The eight main agent tools
+- [x] 6.3 `reply_to_request` for the Shaping agent
 
 ## 7. Prompts and platform design
 
