@@ -5,6 +5,7 @@ import type { Facts } from "../domain/decision.ts";
 import type { RequestsTables } from "../store/schema.ts";
 import type {
   AnswerDrafts,
+  AskerSessions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
@@ -23,6 +24,7 @@ export type RequestsServiceDeps = {
   readonly evidence: EvidenceResolver;
   readonly findings: ReviewFindings;
   readonly inputs: RequestInputs;
+  readonly askers: AskerSessions;
   readonly mainSessions: MainSessionOf;
   readonly drafts: AnswerDrafts;
   readonly clock: Clock;

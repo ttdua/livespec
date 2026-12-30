@@ -15,11 +15,11 @@ export interface ScoutTaskSessions {
 
 /** The dispatching session's role on a subject. */
 export interface ParentSessions {
-  /** Latest = highest `generation`, then latest `createdAt`, then `id`. */
-  latestOfRole(
-    dispatcher: SessionId,
-    subject: SurveySubject,
-  ): Promise<{ id: SessionId; state: PoolSessionStateName } | undefined>;
+  /**
+   * The session that holds the role of `dispatcher` now, in whatever state it is; `undefined` for
+   * a closed subject or an unknown dispatcher.
+   */
+  holderOf(dispatcher: SessionId, subject: SurveySubject): Promise<SessionId | undefined>;
 }
 
 /** The Input queue; throws on failure so the outbox retries. Class `signal`. */

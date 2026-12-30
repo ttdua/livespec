@@ -53,18 +53,18 @@ Blocked by: 4, 5
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `continueMainSessions` in the changes service
-- [ ] 7.2 Recovery leaves main and Shaping sessions to the start step
-- [ ] 7.3 The start step after the pool's recovery, and its disposal
-- [ ] 7.4 The case of #388 as a composition test
+- [x] 7.1 `continueMainSessions` in the changes service
+- [x] 7.2 Recovery leaves main and Shaping sessions to the start step
+- [x] 7.3 The start step after the pool's recovery, and its disposal
+- [x] 7.4 The case of #388 as a composition test
 
 ## 8. Requests and scouts: the holder counts as the asker
 
 Blocked by: 6
 
-- [ ] 8.1 Revise and reply by the holder of the asker's role
-- [ ] 8.2 Request Inputs go to the holder
-- [ ] 8.3 Scout results are kept for the successor
+- [x] 8.1 Revise and reply by the holder of the asker's role
+- [x] 8.2 Request Inputs go to the holder
+- [x] 8.3 Scout results are kept for the successor
 
 ## 9. Reviews: a moved finding is handed over durably
 
@@ -78,12 +78,12 @@ Blocked by: 6
 
 Blocked by: 5, 6, 11
 
-- [ ] 10.1 A new session of the same dispatch follows the one before
-- [ ] 10.2 Round 5 waits until the session is quiet
-- [ ] 10.3 Late successors of an ended dispatch, through the app
-- [ ] 10.4 The end of a superseded session stops no build
-- [ ] 10.5 `unit.attempt-finished` carries the round, through the app
-- [ ] 10.6 Drop `round_id` and `reviewsOfChange`
+- [x] 10.1 A new session of the same dispatch follows the one before
+- [x] 10.2 Round 5 waits until the session is quiet
+- [x] 10.3 Late successors of an ended dispatch, through the app
+- [x] 10.4 The end of a superseded session stops no build
+- [x] 10.5 `unit.attempt-finished` carries the round, through the app
+- [x] 10.6 Drop `round_id` and `reviewsOfChange`
 
 ## 11. Fix loop: bounded implementer task
 

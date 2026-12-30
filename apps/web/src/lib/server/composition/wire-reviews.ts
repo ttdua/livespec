@@ -54,23 +54,23 @@ import {
 
 /**
  * The deps object shared by the service, its lifecycle and its effect handlers. Every adapter
- * that reaches the changes, requests or Shapings services resolves them on first use, so no
- * resolution cycle forms (those services depend on the reviews adapters).
+ * that reaches the changes, requests or Shapings services resolves them on first use through the
+ * built scope, so no resolution cycle forms (those services depend on the reviews adapters).
  */
 const ReviewsDepsToken = token<ReviewsServiceDeps>("ReviewsDeps");
 
-function reviewsDeps(r: Resolver): ReviewsServiceDeps {
+function reviewsDeps(r: Resolver, late: Resolver): ReviewsServiceDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   const units = sqliteUnitRepositories(store);
   const refs = changeRefsOf(changes, r.resolve(ProjectsToken));
-  const requests = () => r.resolve(RequestsToken);
+  const requests = () => late.resolve(RequestsToken);
   return {
     db: store,
     repos: sqliteReviewRepositories,
     changes: changeFactsOf({
       changes,
-      listing: () => r.resolve(ChangesToken),
+      listing: () => late.resolve(ChangesToken),
       flows: packFlowsOf(r.resolve(PacksToken), sqlitePacksRepository(store)),
       mains: mainSessionReaderOf(r),
       projects: r.resolve(ProjectsToken),
@@ -92,10 +92,10 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
     }),
     decisions: findingDecisionsOf(requests),
     followUp: followUpWorkOf({
-      changes: () => r.resolve(ChangesToken),
-      shapings: () => r.resolve(ShapingsToken),
+      changes: () => late.resolve(ChangesToken),
+      shapings: () => late.resolve(ShapingsToken),
     }),
-    shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
+    shapings: shapingFactsOf(() => late.resolve(ShapingsToken)),
     handoff: handoffInputsOf(r.resolve(InputQueueToken), mainSessionReaderOf(r), () =>
       r.resolve(SessionPoolToken),
     ),
@@ -108,11 +108,11 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
 }
 
 /** Binds the reviews service and its request-event lifecycle. */
-export function bindReviews(registry: Registry): Registry {
+export function bindReviews(registry: Registry, late: Resolver): Registry {
   return registry
     .bind(
       ReviewsDepsToken,
-      singleton((r) => reviewsDeps(r)),
+      singleton((r) => reviewsDeps(r, late)),
     )
     .bind(
       ReviewsToken,
@@ -175,10 +175,11 @@ export function unitReviewsOf(r: Resolver): UnitReviews {
   return { ofChange: (id) => r.resolve(ReviewsToken).unitReviews.ofChange(id) };
 }
 
-/** The incoming findings the changes service delivers at Start, resolved on first use. */
+/** The incoming findings the changes service delivers at Start; they still answer during disposal. */
 export function incomingFindingsOf(r: Resolver): IncomingFindings {
+  const reviews = r.resolve(ReviewsToken);
   return {
-    of: (changeId) => r.resolve(ReviewsToken).findingsForContext(changeId),
-    handOver: (changeId) => r.resolve(ReviewsToken).handOverIncoming(changeId),
+    of: (changeId) => reviews.findingsForContext(changeId),
+    handOver: (changeId) => reviews.handOverIncoming(changeId),
   };
 }

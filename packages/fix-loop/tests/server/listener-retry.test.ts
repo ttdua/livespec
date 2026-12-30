@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { must, setupLoop } from "./test-support.ts";
+import { modelOf, must, setupLoop } from "./test-support.ts";
 
 async function building() {
   const h = await setupLoop();
@@ -28,6 +28,22 @@ describe("a turn or launch listener that throws", () => {
     h.timers.runPending();
     await h.idle();
     expect(await h.stateOf()).toBe("halted:no-model@1");
+    await h.dispose();
+  });
+
+  test("a launched session is looked up again", async () => {
+    const { h, session } = await building();
+    h.sessions.faults.fail("taskOf");
+    await h.publish("session.created", {
+      sessionId: session,
+      role: "implementer",
+      model: modelOf("m1"),
+      effort: "high",
+    });
+    expect(h.timers.delays).toEqual([1000]);
+    h.timers.runPending();
+    await h.idle();
+    expect(h.timers.pending()).toBe(0);
     await h.dispose();
   });
 

@@ -58,5 +58,10 @@ export const fixLoopMigrations: ModuleMigrations = {
         await sql`create index fixloop_review_state on fixloop_review (state_kind)`.execute(trx);
       },
     },
+    "202701090001_fixloop_drop_review_round": {
+      up: async (trx) => {
+        await sql`alter table fixloop_review drop column round_id`.execute(trx);
+      },
+    },
   },
 };

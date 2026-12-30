@@ -16,6 +16,7 @@ import {
   type RequestsTables,
 } from "../../src/store/index.ts";
 import {
+  FakeAskerSessions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
@@ -44,6 +45,7 @@ async function setupIndexed() {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     inputs: new RecordingRequestInputs(),
+    askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),
     drafts: new RecordingAnswerDrafts(),
     reviewedShapings: new FakeReviewedShapings(db, clock),

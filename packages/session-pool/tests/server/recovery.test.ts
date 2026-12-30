@@ -10,6 +10,7 @@ import {
   openIdle,
   openOk,
   scoutRequest,
+  shapingRequest,
   settled,
   stateOf,
   tokenOf,
@@ -546,21 +547,34 @@ describe("recovery", () => {
   });
 
   test("Starting sessions are failed and opened again", async () => {
-    const bed = await createBed({ tier: "deep" });
+    const bed = await createBed();
     beds.push(bed);
-    const id = await openIdle(bed, mainRequest());
+    const id = await openIdle(bed, scoutRequest());
     await bed.repo.setState(id, "starting");
     const next = await restart(bed, true);
     await next.pool.recover(ORIGIN);
-    await until(async () => (await stateOf(next, id)) === "failed");
-    const views = await next.pool.listSessions({ changeId: CHANGE });
+    expect(await stateOf(next, id)).toBe("failed");
     await until(async () => {
-      const all = await next.pool.listSessions({
-        changeId: CHANGE,
-      });
+      const all = await next.pool.listSessions({ changeId: CHANGE });
       return all.length === 2 && all.some((v) => v.id !== id && v.state === "idle");
     });
-    expect(views.length).toBeGreaterThanOrEqual(1);
+  });
+
+  test.each([
+    { role: "main", request: mainRequest() },
+    { role: "shaping", request: shapingRequest() },
+  ])("Starting $role session is failed", async ({ request }) => {
+    const bed = await createBed({ tier: "deep" });
+    beds.push(bed);
+    const id = await openIdle(bed, request);
+    await bed.repo.setState(id, "starting");
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(endedReasons(next, id)).toEqual(["failed"]);
+    expect((await unreadOf(next, id)).map((i) => i.text)).toEqual(["unread"]);
+    expect(await next.repo.listBySubject(request.subject)).toHaveLength(1);
   });
 
   test("Replaced session is not resumed", async () => {
@@ -639,10 +653,10 @@ describe("recovery", () => {
   });
 
   test("Successor of a failed session keeps the brief", async () => {
-    const bed = await createBed({ tier: "deep" });
+    const bed = await createBed();
     beds.push(bed);
     const brief = { kind: "change-main", name: "Billing" } as const;
-    const id = await openIdle(bed, mainRequest({ brief }));
+    const id = await openIdle(bed, scoutRequest({ brief }));
     await bed.repo.setState(id, "starting");
     const next = await restart(bed, true);
     await next.pool.recover(ORIGIN);
@@ -691,7 +705,7 @@ describe("recovery", () => {
   });
 
   test("dispose during start", async () => {
-    const bed = await createBed({ tier: "deep" });
+    const bed = await createBed();
     beds.push(bed);
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -702,7 +716,7 @@ describe("recovery", () => {
       await gate;
       return create(req);
     };
-    const id = await openOk(bed, mainRequest());
+    const id = await openOk(bed, scoutRequest());
     await until(async () => (await stateOf(bed, id)) === "starting");
     const disposing = bed.pool.dispose();
     release();

@@ -4,6 +4,7 @@ import { CHANGE, UNIT } from "../testing/builders.ts";
 import {
   F1,
   F2,
+  FIRST,
   IN_REVIEW,
   PIN,
   dispatchVerifier,
@@ -81,7 +82,7 @@ describe("Dispatching a verifier", () => {
       details: { findingIds: [F2] },
     });
     expect(subagents(h)).toEqual([]);
-    expect(await h.repo.reviewsOfChange(CHANGE)).toEqual([]);
+    expect(await h.repo.review(FIRST)).toBeUndefined();
     await h.dispose();
   });
 
@@ -123,7 +124,7 @@ describe("Dispatching a verifier", () => {
     const h = await withFindings();
     h.sessions.faults.refuse("open", "unavailable");
     expect(codeOf(await dispatchVerifier(h, [F1]))).toBe("session-unavailable");
-    expect((await h.repo.reviewsOfChange(CHANGE)).map((d) => d.state.kind)).toEqual(["cancelled"]);
+    expect((await reviewState(h, FIRST))?.kind).toBe("cancelled");
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
   });
@@ -138,7 +139,7 @@ describe("Dispatching a verifier", () => {
     patchFinding(h, F2, { open: false });
     release();
     expect(codeOf(await dispatching)).toBe("session-unavailable");
-    expect((await h.repo.reviewsOfChange(CHANGE)).map((d) => d.state.kind)).toEqual(["cancelled"]);
+    expect((await reviewState(h, FIRST))?.kind).toBe("cancelled");
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
   });
@@ -168,7 +169,7 @@ describe("Dispatching a verifier", () => {
 
 async function dispatchRefused(h: Loop) {
   expect(codeOf(await dispatchVerifier(h, [F1, F2]))).toBe("session-unavailable");
-  const [dispatch] = await h.repo.reviewsOfChange(CHANGE);
+  const [dispatch] = await h.repo.activeReviews();
   if (dispatch === undefined) throw new Error("no dispatch");
   return dispatch;
 }

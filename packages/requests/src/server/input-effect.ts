@@ -39,13 +39,18 @@ async function storedRequest(
   return coded("read-failed", async () => readRepo(deps).get(id));
 }
 
-/** The asker, else the session the subject change or Shaping has now. */
+/**
+ * The session that holds the asker's role now; without an asker, the one the subject change or
+ * Shaping has now.
+ */
 async function recipientOf(
   deps: RequestsServiceDeps,
   request: Request,
 ): Promise<SessionId | undefined> {
   const { asker, subject } = request;
-  if (asker !== undefined) return asker;
+  if (asker !== undefined) {
+    return coded("holder-failed", async () => deps.askers.holderOf(asker));
+  }
   return coded("of-failed", async () =>
     subject.kind === "change"
       ? deps.mainSessions.of(subject.changeId)
@@ -100,9 +105,10 @@ async function deliver(deps: RequestsServiceDeps, payload: unknown): Promise<voi
 }
 
 /**
- * Enqueues the Input of a `requests.input` effect for the request's asker, or else the current
- * session of its change or Shaping. A gone request or session ends the effect with a warning;
- * any other failure throws an error that carries a code only, so the dispatcher retries it.
+ * Enqueues the Input of a `requests.input` effect for the session that holds the role of the
+ * request's asker now, or else the current session of its change or Shaping. A gone request or
+ * session ends the effect with a warning; any other failure throws an error that carries a code
+ * only, so the dispatcher retries it.
  */
 export function requestEffectHandlers(
   deps: RequestsServiceDeps,

@@ -14,14 +14,15 @@ function surveyIdOf(effect: EffectToRun): SessionId {
 }
 
 /**
- * Enqueues the result Input for the dispatcher's latest session, also when it failed or
- * exited (its replacement receives the unread Input). A closed or missing target gets nothing.
+ * Enqueues the result Input for the session that holds the dispatcher's role, also when it has
+ * ended: its successor receives the unread Input. A closed subject or a missing session gets
+ * nothing.
  */
 async function deliver(deps: ScoutsServiceDeps, effect: EffectToRun): Promise<void> {
   const survey = await readRepo(deps).byId(surveyIdOf(effect));
   if (survey === undefined || survey.state.kind === "open") return;
-  const target = await deps.parents.latestOfRole(survey.dispatcher, survey.subject);
-  if (target === undefined || target.state === "closed") {
+  const holder = await deps.parents.holderOf(survey.dispatcher, survey.subject);
+  if (holder === undefined) {
     deps.logger.info("scout result not delivered", {
       surveyId: survey.id,
       code: "no-target",
@@ -30,7 +31,7 @@ async function deliver(deps: ScoutsServiceDeps, effect: EffectToRun): Promise<vo
   }
   await deps.inputs.enqueue({
     projectId: survey.projectId,
-    sessionId: target.id,
+    sessionId: holder,
     text: resultInputText(survey, renderDataBlock),
     idempotencyKey: effect.idempotencyKey,
   });

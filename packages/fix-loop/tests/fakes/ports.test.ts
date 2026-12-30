@@ -85,6 +85,26 @@ describe("FakeLoopSessions", () => {
     expect(await sessions.isQuiet(next)).toBe(true);
   });
 
+  test("a session that follows another takes its unread notes, not its task", async () => {
+    const sessions = new FakeLoopSessions();
+    const next = idOf("session", "s-2");
+    await sessions.open(openRequest);
+    await sessions.enqueue(SESSION, input(`fix-loop:task:${TASK}:1:1`));
+    await sessions.enqueue(SESSION, input("note"));
+    await sessions.open({ ...openRequest, id: next, taskId: "unit:u-1:s-2", follows: SESSION });
+    expect(sessions.inputsOf(next).map((i) => i.key)).toEqual(["note"]);
+  });
+
+  test("the effort of a busy session is refused", async () => {
+    const sessions = new FakeLoopSessions();
+    await sessions.open(openRequest);
+    await sessions.enqueue(SESSION, input("a"));
+    expect(await sessions.setFixRoundEffort(SESSION, 5)).toMatchObject({
+      error: { code: "session-busy" },
+    });
+    expect(sessions.efforts).toEqual([]);
+  });
+
   test("rest refuses a running session; die and block notify", async () => {
     const sessions = new FakeLoopSessions();
     const seen: string[] = [];

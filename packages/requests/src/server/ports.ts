@@ -97,10 +97,19 @@ export type RequestInputs = {
   }): Async<void, "invalid-input" | "session-not-found">;
 };
 
+/** Who answers for the session that asked a request. */
+export type AskerSessions = {
+  /**
+   * The session that holds the role of `asker` now, in whatever state it is; an unknown session
+   * holds its own role.
+   */
+  holderOf(asker: SessionId): Promise<SessionId>;
+};
+
 export type MainSessionOf = {
-  /** The main session the change has now. */
+  /** The main session the change has now, in whatever state it is; `undefined` for a closed change. */
   of(changeId: ChangeId): Promise<SessionId | undefined>;
-  /** The newest session of the Shaping, also a failed one; `undefined` when it has none or it is closed. */
+  /** The session the Shaping has now, in whatever state it is; `undefined` for a closed Shaping. */
   ofShaping(shapingId: ShapingId): Promise<SessionId | undefined>;
 };
 

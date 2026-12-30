@@ -55,6 +55,15 @@ function revisedInput(request: Request, content: unknown): unknown {
   };
 }
 
+/** The session that answers for the asker now; none for a closed request or one without an asker. */
+async function askerHolderOf(
+  deps: RequestsServiceDeps,
+  request: Request,
+): Promise<SessionId | undefined> {
+  if (request.asker === undefined || request.state.stage !== "open") return undefined;
+  return deps.askers.holderOf(request.asker);
+}
+
 export async function revise(
   deps: RequestsServiceDeps,
   span: Span,
@@ -66,13 +75,14 @@ export async function revise(
     gather: async (read) => {
       const valid = validateNewRequest(revisedInput(read, content));
       if (!valid.ok) return valid;
-      // Closed and not-the-asker refuse before any port call.
-      const precheck = decideRevise(read, valid.value, by, factsOf(deps));
+      const asking = await askerHolderOf(deps, read);
+      const precheck = decideRevise(read, valid.value, by, asking, factsOf(deps));
       if (!precheck.ok) return precheck;
       const admitted = await admit(deps, valid.value);
-      return admitted.ok ? ok(valid.value) : admitted;
+      if (!admitted.ok) return admitted;
+      return ok({ valid: valid.value, holder: await askerHolderOf(deps, read) });
     },
-    decide: (request, valid, f) => decideRevise(request, valid, by, f),
+    decide: (request, { valid, holder }, f) => decideRevise(request, valid, by, holder, f),
   });
   return ran.ok ? ok(ran.value.outcome.request) : ran;
 }
@@ -85,8 +95,8 @@ export async function reply(
   text: string,
 ): Promise<RequestResult<ThreadMessage>> {
   const ran = await runCommand(deps, span, id, {
-    gather: noFacts,
-    decide: (request, _facts, f) => decideReply(request, sessionId, text, f),
+    gather: async (read) => ok(await askerHolderOf(deps, read)),
+    decide: (request, holder, f) => decideReply(request, sessionId, text, holder, f),
   });
   if (!ran.ok) return ran;
   const { message } = ran.value;

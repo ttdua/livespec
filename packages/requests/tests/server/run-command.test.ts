@@ -31,7 +31,7 @@ test("a write lost between read and unit is re-decided once on the stored reques
       if (gathered === 1) await withdrawStored(h, r.id);
       return ok(undefined);
     },
-    decide: (request, _facts, f) => decideReply(request, S1, "late", f),
+    decide: (request, _facts, f) => decideReply(request, S1, "late", S1, f),
   });
   expect(gathered).toBe(2);
   expect(codeOf(res)).toBe("request-closed");
