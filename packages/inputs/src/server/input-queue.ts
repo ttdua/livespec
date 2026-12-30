@@ -43,10 +43,14 @@ export type InputQueue = {
   acknowledge(
     id: InputId,
   ): Async<Input, "input-not-found" | "not-an-instruction" | "not-delivered">;
-  /** Acknowledges the session's oldest delivered or read instruction, storing `line`. */
+  /**
+   * Acknowledges the session's oldest delivered or read instruction, storing `line`. With
+   * `keyPrefixes`, only Inputs whose idempotency key starts with one of them count.
+   */
   acknowledgeNext(
     s: SessionId,
     line: string,
+    opts?: { readonly keyPrefixes?: readonly string[] },
   ): Async<Input, "invalid-input" | "nothing-to-acknowledge">;
 };
 
@@ -96,9 +100,9 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
         scopeAttributes(scope),
       ),
     hasWakingInput: (s) => read().hasQueuedWaking(s),
-    acknowledgeNext: (s, line) =>
+    acknowledgeNext: (s, line, opts) =>
       traced(deps.tracer, "inputs.acknowledge", { "session.id": s }, () =>
-        acknowledgeNext(deps, s, line),
+        acknowledgeNext(deps, s, line, opts?.keyPrefixes),
       ),
     acknowledge: (id) =>
       traced(deps.tracer, "inputs.acknowledge", { "input.id": id }, () => acknowledge(deps, id)),
