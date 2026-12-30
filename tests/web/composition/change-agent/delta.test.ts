@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type ProjectId } from "@livespec/contracts";
+import { recordingLogger } from "@livespec/inputs/testing";
 import type { DeltaOperationArg } from "@livespec/mcp";
 import { parseReference } from "@livespec/references";
 import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
@@ -181,6 +182,25 @@ describe("Spec delta tool", () => {
     expect(outcome).toMatchObject({ applied: [], refused: [{ index: 0, code: "invalid-op" }] });
     expect(outcome.reference).toBeUndefined();
     expect(await draftOf(w)).toBeUndefined();
+  });
+
+  test("a refused operation is logged with its ids and code only", async () => {
+    const logger = recordingLogger();
+    const w = await harness.briefed({ logger });
+    await edit(w, [
+      { op: "remove", item: "term:doc-unknown" },
+      { op: "remove", item: "secret words" },
+      term("Burst"),
+    ]);
+    const ids = { projectId: w.projectId, changeId: w.changeId };
+    expect(logger.logs.filter((log) => log.msg === "delta write refused")).toEqual([
+      {
+        level: "info",
+        msg: "delta write refused",
+        fields: { ...ids, itemId: "doc-unknown", code: "invalid-op" },
+      },
+      { level: "info", msg: "delta write refused", fields: { ...ids, code: "invalid-op" } },
+    ]);
   });
 
   test("an item id that is no id is refused alone", async () => {

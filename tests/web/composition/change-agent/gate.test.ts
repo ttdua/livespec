@@ -77,7 +77,11 @@ describe("Gate request tool", () => {
     expect(result.outcome).toBe("ok");
     const [row] = await gatesOf(w);
     const view = await viewOf(w, row?.id ?? "");
-    expect(view.content.evidence).toHaveLength(3);
+    expect(await citedBy(w, view.id)).toEqual([
+      [`ref:change/${w.changeId}@${version}`, "current"],
+      [`ref:document/change-document%3A${w.changeId}@1`, "current"],
+      [`ref:document/spec-delta%3A${w.changeId}@1`, "current"],
+    ]);
     expect(view.content.briefing).toMatchObject([{ text: "Bounded" }]);
   });
 

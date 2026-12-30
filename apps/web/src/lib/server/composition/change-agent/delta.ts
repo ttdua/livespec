@@ -6,6 +6,7 @@ import {
   parseId,
   type DocId,
   type DomainError,
+  type Logger,
   type Result,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
@@ -68,9 +69,24 @@ function writeOf(target: Target, op: DeltaOperationArg) {
   });
 }
 
+/** Logs each refused operation by ids and code; the item id only when it is a valid one. */
+function logRefusals(
+  logger: Logger,
+  { projectId, changeId }: ChangeCaller,
+  ops: readonly DeltaOperationArg[],
+  { refused }: DeltaOutcome,
+): void {
+  for (const { index, code } of refused) {
+    const op = ops[index];
+    const id = op === undefined || op.op === "add" ? undefined : itemIdOf(op.item);
+    const itemId = id?.ok === true ? { itemId: id.value } : {};
+    logger.info("delta write refused", { projectId, changeId, ...itemId, code });
+  }
+}
+
 /**
  * Checks the authoring rule once, then applies the operations in order, all in one transaction of
- * the app store; publishes the unit's events after commit.
+ * the app store; publishes the unit's events and logs the refused operations after commit.
  */
 async function applyOperations(r: Resolver, by: ChangeCaller, ops: readonly DeltaOperationArg[]) {
   const clock = r.resolve(ClockToken);
@@ -101,7 +117,9 @@ async function applyOperations(r: Resolver, by: ChangeCaller, ops: readonly Delt
     }
     return ok(outcome);
   });
-  await publishAfterCommit(r.resolve(EventBusToken), events, r.resolve(LoggerToken));
+  const logger = r.resolve(LoggerToken);
+  await publishAfterCommit(r.resolve(EventBusToken), events, logger);
+  if (value.ok) logRefusals(logger, by, ops, value.value);
   return value;
 }
 
