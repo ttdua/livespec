@@ -27,6 +27,7 @@ type Job = {
   if?: string;
   steps?: Step[];
   "timeout-minutes"?: number;
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
   outputs?: Record<string, string>;
 };
 type Workflow = {
@@ -274,9 +275,19 @@ test("e2e runs technical and journeys replay in parallel and reports e2e-ok", ()
   expect(ok.if).toBe("always()");
 });
 
+const SHARD = "${{ matrix.shard }}";
+const SHARD_TOTAL = "${{ strategy.job-total }}";
+
+test("the technical job runs every shard to its end and names each report", () => {
+  const job = jobOf(e2eDoc, "technical");
+  expect(job.strategy).toEqual({ "fail-fast": false, matrix: { shard: [1, 2] } });
+  const upload = job.steps?.find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+  expect(upload?.with?.name).toBe(`technical-report-${SHARD}`);
+});
+
 test("e2e jobs call task through the shared setup-task action", () => {
   const expected = {
-    technical: "task e2e:technical:replay",
+    technical: `task e2e:technical:replay -- --shard ${SHARD}/${SHARD_TOTAL}`,
     journeys: "task e2e:journeys:replay",
   };
   for (const [name, command] of Object.entries(expected)) {
