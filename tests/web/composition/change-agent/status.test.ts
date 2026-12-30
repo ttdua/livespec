@@ -8,6 +8,7 @@ import {
 import {
   ChangesToken,
   DurableDocsToken,
+  EffectDispatcherToken,
   RequestsToken,
   ScoutsToken,
   ShapingsToken,
@@ -15,6 +16,7 @@ import {
   ToolCallsToken,
   ToolRegistryToken,
   UnitsToken,
+  UserAnswersToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { openShaping, seedChange, STARTED } from "../../support/sessions.ts";
 import { holderOf } from "../support/restarts.ts";
@@ -325,6 +327,7 @@ describe("Status of a Shaping", () => {
     const requests = await w.app
       .resolve(RequestsToken)
       .listByItem(w.projectId, { kind: "shaping", shapingId });
+    expect(requests).toHaveLength(1);
     expect(status).toEqual({
       subject: { kind: "shaping", id: shapingId, title: "Cap" },
       phase: "",
@@ -434,7 +437,17 @@ describe("Allowed actions and requested changes in a status", () => {
     await writeDrafts(w);
     const gate = await requestedGate(w);
     const answers = userAnswers(w.app);
-    await answers.requestChanges(gate.requestId, "Split the scenario");
+    const comment = { target: "claim:0", text: "Name the limit" };
+    const { contentVersion } = await answers.view(gate.requestId);
+    const sent = await w.app
+      .resolve(UserAnswersToken)
+      .requestChanges(idOf("request", gate.requestId), {
+        notes: "Split the scenario",
+        comments: [comment],
+        contentVersion,
+      });
+    expect(sent.ok).toBe(true);
+    await w.app.resolve(EffectDispatcherToken).runDue();
     const replaced = await w.app.resolve(ChangesToken).replaceMainSession(w.changeId, "user");
     expect(replaced.ok).toBe(true);
     const s2 = await holderOf(w.app, w.changeId);
@@ -446,7 +459,7 @@ describe("Allowed actions and requested changes in a status", () => {
         kind: "define-gate",
         title: "Approve the spec?",
         awaitingRevision: true,
-        requestedChanges: { notes: "Split the scenario", comments: [] },
+        requestedChanges: { notes: "Split the scenario", comments: [comment] },
       },
     ]);
     expect(status.change?.gate).toEqual({
