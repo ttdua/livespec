@@ -39,6 +39,27 @@ describe("Agent progress on a change", () => {
     expect(await h.service.timeline(change.id)).toEqual(rows);
   });
 
+  test("Blank progress text is refused and no row is added", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const rows = await h.service.timeline(change.id);
+    const blank = { ...report, text: "  \n " };
+    const refused = await h.service.recordProgress(change.id, blank, "agent");
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: "invalid-change", details: { issues: [{ path: "text" }] } },
+    });
+    expect(await h.service.timeline(change.id)).toEqual(rows);
+  });
+
+  test("Progress text is stored trimmed", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const padded = { ...report, text: "  spec written \n" };
+    must(await h.service.recordProgress(change.id, padded, "agent"));
+    expect((await h.service.timeline(change.id)).at(-1)?.reason).toBe("spec written");
+  });
+
   test("Progress is recorded while the change is paused", async () => {
     const h = await setup();
     const change = await started(h, "x");
