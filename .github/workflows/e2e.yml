@@ -16,17 +16,21 @@ jobs:
   technical:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
       - uses: ./.github/actions/setup-task
       - uses: ./.github/actions/chrome-headless-shell
       # binary.check.ts runs the compiled apps/web/build/server; the task builds it first
-      - run: task e2e:technical:replay
+      - run: task e2e:technical:replay -- --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: technical-report
+          name: technical-report-${{ matrix.shard }}
           path: .e2e/technical/
           # The action skips dot folders without this.
           include-hidden-files: true
