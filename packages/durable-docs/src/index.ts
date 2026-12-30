@@ -23,10 +23,13 @@ export {
   type DurableDocs,
   type DurableDocsDeps,
   type OpenDelta,
+  type SpecDraft,
 } from "./services/durable-docs.ts";
 export {
   applyDeltaInUnit,
   discardDeltaInUnit,
+  hasDeltaInUnit,
+  writeDeltaInUnit,
   type DocsInUnitDeps,
   type DocsUnit,
 } from "./services/in-unit.ts";
