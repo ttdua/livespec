@@ -36,7 +36,8 @@ describe("gate view", () => {
     const { delta } = gateView(sources, AT);
     if (delta.kind !== "shown") throw new Error(delta.kind);
     expect(delta.files.map((file) => file.path)).toEqual(["specs/alpha/spec.md"]);
-    expect(delta.files[0]?.lines.filter((part) => part.kind !== "same")).toEqual([
+    const lines = delta.files[0]?.blocks.flatMap((block) => block.lines);
+    expect(lines?.filter((part) => part.kind !== "same")).toEqual([
       { kind: "removed", text: "It SHALL cap.\n" },
       { kind: "added", text: "It SHALL cap harder.\n" },
     ]);
@@ -48,7 +49,7 @@ describe("gate view", () => {
     const draft = { ...draftOf(), ops: [rewrite(`It SHALL follow ${chip(1)}.`)] };
     const { delta } = gateView({ ...sources, draft }, AT);
     if (delta.kind !== "shown") throw new Error(delta.kind);
-    const raw = delta.files.flatMap((file) => file.lines.map((part) => part.text)).join("");
+    const raw = JSON.stringify(delta.files);
     expect(raw).toContain("It SHALL follow Per-IP cap.");
     expect(raw).not.toContain("doc_r9");
 
@@ -59,7 +60,8 @@ describe("gate view", () => {
       AT,
     ).delta;
     if (bumped.kind !== "shown") throw new Error(bumped.kind);
-    expect(bumped.files).toEqual([]);
+    expect(bumped.files.map((file) => file.path)).toEqual(["specs/alpha/spec.md"]);
+    expect(JSON.stringify(bumped.files)).not.toContain("doc_r9");
   });
 
   test("Drafts gone after the merge", () => {

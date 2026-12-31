@@ -538,6 +538,29 @@ describe("words of an approval", () => {
     ]);
   });
 
+  test("Approval without words", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    const s = await inReview(
+      hh,
+      brief({ amendments: [{ changeId: "c-1", note: "also cover #12", covers: [] }] }),
+    );
+    must(await approveReview(hh.deps, s.id));
+    const [created] = await hh.changes.changes(hh.store.db);
+    const { context } = present(created, "created change");
+    expect(context.summary).toContain("Intent of rate-limit");
+    expect(context.references).toContain("issue#12@v1");
+    expect(context.notes).toEqual([]);
+    expect(await hh.changes.notes(hh.store.db)).toEqual([
+      { change_id: "c-1", note: "also cover #12" },
+    ]);
+  });
+
   test("No change to receive the notes", async () => {
     const hh = await setup();
     const s = await inReview(hh, { decisions: [], changes: [], noChangeReason: "already fixed" });
