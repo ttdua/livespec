@@ -47,9 +47,9 @@ Blocked by: 4
 
 Blocked by: 6
 
-- [ ] 7.1 Word and line diff
-- [ ] 7.2 View of the change document and the spec delta, with its query
-- [ ] 7.3 Components with comments, raw text and notices, registered for the Define gate; the journey for a kind without a view uses the Plan gate
+- [x] 7.1 Word and line diff
+- [x] 7.2 View of the change document and the spec delta, with its query
+- [x] 7.3 Components with comments, raw text and notices, registered for the Define gate; the journey for a kind without a view uses the Plan gate
 
 ## 8. Shaping review view
 
