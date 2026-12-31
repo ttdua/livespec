@@ -167,6 +167,15 @@ describe("Context package before Start", () => {
     expect(text).toContain("Mind the cache.");
   });
 
+  test("Notes given at creation", async () => {
+    const h = await setup();
+    const context = { summary: "Summary of ctx", references: [], notes: ["Keep the X header"] };
+    const change = await create(h, "ctx", { context });
+    must(await h.service.start(change.id, "user"));
+    const input = h.inputs.inputs.find((i) => i.key === `change:${change.id}:context`);
+    expect(present(input, "the context Input").text).toContain("Keep the X header");
+  });
+
   test("Amending a started change is refused", async () => {
     const h = await setup();
     const change = await started(h, "ctx");

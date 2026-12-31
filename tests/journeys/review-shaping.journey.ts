@@ -84,6 +84,7 @@ test("Shaping review view / Brief is shown in full", async ({ screen }) => {
   await openShaping(screen);
   await expectReview(screen);
   await expect(region(screen, "Your decisions")).toContainText("keep the default at 100");
+  await expect(region(screen, "Agent briefing")).toHaveCount(0);
   for (const name of ["rate-limit", "per-ip-cap"]) {
     await expect(change(screen, name)).toContainText(`Intent of ${name}`);
     await expect(change(screen, name)).toContainText(/Scope\s*api\s*Out of scope\s*ui/);

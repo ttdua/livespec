@@ -1,8 +1,9 @@
 import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { holdRoute } from "./support/hold-route.ts";
 import { banner, notesBox, region, submitButton } from "./support/requests-dialog.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { chooseAnswer, openReview } from "./support/review-dialog.ts";
+import { chooseAnswer, commentBox, openReview, writeComment } from "./support/review-dialog.ts";
 import { failNext, topDialog } from "./support/timelines-dialog.ts";
 
 const TAKEN = "A name was taken in the meantime. Check the new names and submit again.";
@@ -59,4 +60,34 @@ test("Failed name preview is tried again", async ({ agent, context, screen }) =>
     "Will be named request-limit-2, because request-limit is taken.",
   );
   await expect(submitButton(screen)).toBeEnabled();
+});
+
+test("Locked while sending", async ({ agent, context, screen }) => {
+  await openShaping(screen);
+  await writeComment(agent, screen, "rate-limit", "Per route, please");
+  await chooseAnswer(agent, screen, "Approve");
+  const card = change(screen, "per-ip-cap");
+  const fields = [
+    card.getByRole("textbox", { name: "Name", exact: true }),
+    card.getByRole("combobox", { name: "Priority", exact: true }),
+    card.getByRole("checkbox", { name: "rate-limit", exact: true }),
+  ] as const;
+  const [name, priority, dependency] = fields;
+  await expect(name).not.toHaveAttribute("readonly", "");
+  await expect(priority).toBeEnabled();
+  await expect(dependency).toBeEnabled();
+  const held = await holdRoute(context, "answerRequest");
+  // The typed note gives the step an effect to record while the answer is held.
+  await agent.act(
+    "Type {text} into the Notes field, then click the Submit answer button. The app is expected to show no result yet",
+    { params: { text: "go on" } },
+  );
+  await held.reached;
+  await expect(name).toHaveAttribute("readonly", "");
+  await expect(priority).toBeDisabled();
+  await expect(dependency).toBeDisabled();
+  await expect(commentBox(screen, "rate-limit")).toHaveAttribute("readonly", "");
+  await expect(commentBox(screen, "rate-limit")).toHaveValue("Per route, please");
+  held.release();
+  await expect(region(screen, "Answered")).toContainText("Per route, please");
 });
