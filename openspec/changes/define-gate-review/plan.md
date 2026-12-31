@@ -358,6 +358,7 @@ Files: AN `packages/requests/tests/user/answers.test.ts` · RA `packages/request
 - Drafts gone after the merge · Delta emptied while the gate waits · Drafts edited after the answer → `tests/web/define-gate/gate-view.test.ts`
 - Changed words are marked → `tests/web/references/text-diff.test.ts`, DC
 - Very long text → `tests/web/references/text-diff.test.ts`
+- Only a reference changes → `tests/web/define-gate/raw-files.test.ts`, DC
 - Edited after the question → `tests/web/define-gate/gate-view.test.ts`, DC
 - Edited while open · Comment survives a revision · Commented item is gone → DC
 - Edit during the read → `tests/web/define-gate/define-gate.service.test.ts`

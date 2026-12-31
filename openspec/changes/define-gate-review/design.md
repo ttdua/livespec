@@ -96,7 +96,7 @@ The answer of a Shaping review carries, per proposed change in brief order, `{ b
 
 ## Migration Plan
 
-No data migration. An older binary reads comments with a label, because its schema ignores unknown keys; this is covered by a test on the stored schema.
+No data migration. An older binary reads comments with a label, because its schema ignores unknown keys.
 
 ## Open Questions
 

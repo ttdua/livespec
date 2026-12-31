@@ -100,7 +100,7 @@ Opening a request dialog SHALL make the same number of remote requests and of re
 
 #### Scenario: Small and large delta
 - **WHEN** a Define gate with 1 operation is opened, and one with 30 operations over 5 capabilities
-- **THEN** both openings make the same number of remote requests, one of them for the spec, also when ten of the texts of the second hold a reference
+- **THEN** both openings make the same number of remote requests, one of them for the spec, but for at most one more reference batch and one more forge batch when ten of the texts of the second hold a reference
 
 ### Requirement: Submit on changed content
 A submit whose content version is no longer current MUST be refused with the reason, keep the input and lead to "Content changed". A gate with an open finding MUST be refused the same way; "Content changed" then appears only when the dialog did not show that finding yet. When a revision removed the chosen option, the reason SHALL say that this answer is no longer offered. When only a shown final name is no longer free, the reason SHALL say so, "Content changed" MUST NOT appear and the view SHALL read the names again.
