@@ -79,6 +79,8 @@
 | `DefineGateView` | new | `{ requestId; projectId; version: string; contentVersion: string; document: Partial<Record<"problem" \| "scope" \| "outOfScope" \| "design", string>>; editedSinceAsked: boolean; newerThanAnswer: boolean; delta: { kind: "shown"; capabilities: CapabilityGroup[]; others: SpecEntry[]; files: { path: string; lines: TextDiff }[] } \| { kind: "merged" } \| { kind: "empty" } }` | no |
 | `CapabilityGroup`, `SpecEntry`, `ScenarioCard` | new | `{ name: string; entry?: SpecEntry; requirements: SpecEntry[] }`; `{ key: string; kind: DocKind; mark: "new" \| "changed" \| "removed"; title: TextDiff; fields: { label: string; diff: TextDiff }[]; scenarios: ScenarioCard[]; target?: string; label: string }`; `{ key: string; name: string; state: "same" \| "new" \| "changed" \| "removed"; whenLines: TextDiff[]; thenLines: TextDiff[]; target?: string }` | no |
 | `ShapingReviewView` | new | `{ requestId; projectId; version: string; contentVersion: string; content: { kind: "brief"; brief: Brief; findings: readonly Finding[]; changeNames: Readonly<Record<string, string>>; names: readonly string[]; closed: boolean } \| { kind: "replaced"; briefing: readonly string[] } }` | no |
+| `ProposalComment` | new | the entry type of `proposalComments`; exported with it, missing from the plan until the final review | yes (`/proposal`) |
+| `CommentBox` `closed`, `CapabilityGroup.key`, `DefineGateToken`, `ShapingReviewToken` | new | a closed gate shows earlier comments without an editor; a stable list key; the services of the two views; internal, added during apply | no |
 | `getDefineGate`, `getShapingReview` | new | `query(requestIdSchema)`; 404 for an unknown request or another kind | no |
 | `previewNames` | new | `query({ requestId, edits: ProposalEdit[] })` → `readonly string[] \| null`: names in brief order, `null` when the edits do not fit the brief or break a rule | no |
 | Fixture `REQUEST_SCENARIOS`, drive steps | modified | `+ "define-gate" \| "define-gate-large" \| "define-gate-round-2" \| "plan-gate" \| "shaping-review" \| "shaping-review-taken" \| "shaping-review-no-change"`; `+ { kind: "edit-draft"; edit: "text" \| "rename" \| "remove-scenario" }`, `+ { kind: "take-name"; name: string }` | no |
@@ -321,6 +323,7 @@ Files: AN `packages/requests/tests/user/answers.test.ts` · RA `packages/request
 - Entries resolve → `tests/repo/shapings-entries.test.ts`
 
 **change-lifecycle, durable-docs, review-findings**
+- Notes given at creation → `tests/web/composition/shaping-reviews.test.ts` "Approval with edits in the app", `packages/changes/tests/server/start.test.ts`
 - Names in creation order · Preview reserves nothing → `packages/changes/tests/server/reads.test.ts`
 - Unit sees its own write · Same answer as the service → `packages/durable-docs/tests/services/in-unit.test.ts`
 - Unit sees a finding of its own transaction · Same report as the adapter → `packages/reviews/tests/server/adapters.test.ts`
