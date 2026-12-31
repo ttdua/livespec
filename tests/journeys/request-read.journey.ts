@@ -150,3 +150,17 @@ test("Request related groups / Groups of a question", async ({ screen }) => {
     /^History\s*None$/,
   ]);
 });
+
+test("Closed requests and earlier rounds / Comments of an earlier round", async ({
+  agent,
+  screen,
+}) => {
+  await open(screen, "define-gate-round-2");
+  await expect(region(screen, "Round 1")).toHaveCount(0);
+  await agent.act("Click Earlier rounds to unfold it");
+  await expect(
+    region(screen, "Round 1")
+      .getByRole("list", { name: "Round 1 comments", exact: true })
+      .getByRole("listitem"),
+  ).toHaveText([/^Per-IP cap\s*Name the limit$/]);
+});
