@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD
+Defines the livespec tools of a change's main agent up to the Define gate: writing the change document and the spec delta, asking questions, replying, reporting progress and requesting the gate. The agent can only ask; the user decides. Also defines the status of a change and of a Shaping.
 
 ## Requirements
 
