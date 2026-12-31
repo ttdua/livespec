@@ -41,7 +41,7 @@ function preview() {
   return { unit, reads, timers, fire, shown: () => shown };
 }
 
-const settled = () => Bun.sleep(0);
+const settled = () => new Promise<void>((done) => setImmediate(done));
 
 describe("name preview", () => {
   test("names are read a moment after they are wanted", () => {
