@@ -25,8 +25,8 @@ Blocked by: none
 
 Blocked by: 2, 3
 
-- [ ] 4.1 The approval applies the proposal, keeps the shown names and passes notes and comments on
-- [ ] 4.2 The answer of a Shaping review carries them, wired in the app and the dev fixture
+- [x] 4.1 The approval applies the proposal, keeps the shown names and passes notes and comments on
+- [x] 4.2 The answer of a Shaping review carries them, wired in the app and the dev fixture
 
 ## 5. Shaping skill
 

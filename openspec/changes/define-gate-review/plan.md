@@ -60,6 +60,10 @@
 | `proposalComments` | new | `(brief: Brief, edits: readonly ProposalEdit[], nameOf: (id: ChangeId) => string) => readonly { target: string; label: string; text: string }[]` | yes (`/proposal`) |
 | `proposedTarget`, `approvalOrder` | new / re-exported | `(base: string) => string`, `proposed/<base>`; as today | yes (`/proposal`) |
 | `approveInUnit` request | modified | `ReviewDecisionRequest & { notes: string; comments: readonly { target: string; text: string; label?: string }[]; proposal?: unknown }` | yes (`/review`) |
+| `decideApproved` | modified | `(shaping: Shaping, brief: Brief, outcome: ShapingOutcome, f: Facts) => Decision`; stores `brief`. Named in Task 4 of the approved plan, missing from this table until the Task 4 review | yes |
+| `prepareApproval`, `ApprovalInput` | modified / new | `(input: { notes: string; comments; proposal?: unknown }) => (ctx, before) => …`; internal, added during apply | no |
+| `inAnswerUnit` | new | `(deps, span, id, decide: (request, checks: AnswerChecks, f: Facts) => Promise<Decision>)`; internal, the decision needs the checks | no |
+| `GateContentSources.docs` | modified | structural `{ draft; validate }`, so that unit reads fit; internal, added during apply | no |
 | `ShapingErrorCode` | modified | `+ "names-changed"`, details `{ names: { shown: string; actual: string }[] }` | yes |
 | `NewChangeRequest.context` | modified | `+ notes: readonly string[]` | yes |
 | `PROMPT_SET_VERSION` | modified | `7` | yes |
