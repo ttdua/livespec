@@ -1,11 +1,11 @@
 # Verification Report
 
 **Change**: `define-gate-review`
-**Verified at**: `2026-12-31 21:44`
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` collected the evidence; the parent ran the test suites, reproduced C1 and checked the other issues
+**Verified at**: `2027-01-01 00:12`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` collected the evidence; the parent ran the test suites and reproduced both warnings
 
-**Outcome**: `FAIL`
+**Outcome**: `PASS_WITH_WARNINGS`
 
 ---
 
@@ -27,9 +27,11 @@ Change 'define-gate-review' is valid
 
 ## 3. Requirement Evidence
 
-- [ ] ADDED / MODIFIED: 51 of 52 pass; "Differences of changed items" fails (C1)
+- [x] ADDED / MODIFIED: 52 of 52 have implementation evidence
 - REMOVED: not applicable, none
 - RENAMED: not applicable, none
+
+The verifier re-opened every cited line; the rows that moved are corrected.
 
 Paths: `R/` = `packages/requests/src/`, `S/` = `packages/shapings/src/`, `W/` = `apps/web/src/lib/`, `F/` = `W/features/`.
 
@@ -66,7 +68,7 @@ Paths: `R/` = `packages/requests/src/`, `S/` = `packages/shapings/src/`, `W/` = 
 | Named changes of the reviewed proposal (A) | `S/server/approve.ts:167-172` | Pass |
 | Approved names are the shown names (A) | `S/server/approve.ts:111-121` | Pass |
 | Words given with an approval (A) | `S/domain/approval-words.ts:21`; `S/server/approve.ts:93,124` | Pass |
-| Requested edits as comments (A) | `S/domain/proposal.ts:135` | Pass |
+| Requested edits as comments (A) | `S/domain/proposal.ts:136` | Pass |
 | Shapings package (M: `/proposal`) | `packages/shapings/package.json` exports; `S/proposal/index.ts:2` | Pass |
 | Shapings service surface (M: `names-changed`) | `S/domain/shaping.ts:135` | Pass |
 | User decides the review (M: arguments) | `S/review/decisions.ts:69,85` | Pass |
@@ -90,24 +92,24 @@ Paths: `R/` = `packages/requests/src/`, `S/` = `packages/shapings/src/`, `W/` = 
 | Define gate view | `F/define-gate/components/DefineGateMain.svelte:32-33`; `domain/gate-view.ts:59` | Pass |
 | Entries of the spec delta | `F/define-gate/domain/spec-entries.ts:134-214` | Pass |
 | Gate whose drafts moved on | `domain/gate-view.ts:40-56`; `components/SpecDelta.svelte:23-26` | Pass |
-| Differences of changed items | `F/references/domain/text-diff.ts:138`; `F/define-gate/domain/raw-files.ts:12-23` | **Fail** (C1) |
+| Differences of changed items | `F/define-gate/domain/raw-files.ts:28-87`; `F/define-gate/components/RawSpec.svelte`; `F/references/domain/text-diff.ts:28,155-160` | Pass, see W1 |
 | Drafts newer than the question | `domain/gate-view.ts:33`; `DefineGateMain.svelte:22-26` | Pass |
 | Inline comments on reviewed items | `F/requests/components/CommentBox.svelte:34-49`; `use-comments.svelte.ts` | Pass |
-| Comments belong to their item | `F/define-gate/domain/comment-targets.ts`; `components/LostComments.svelte`; `domain/comments.ts:34` | Pass |
+| Comments belong to their item | `F/define-gate/domain/comment-targets.ts`; `F/requests/components/LostComments.svelte`; `F/requests/domain/comments.ts:34` | Pass |
 | Review view remote functions | `F/define-gate/server/define-gate.service.ts:38-60`; `F/shaping-review/server/shaping-review.service.ts:70-87` | Pass |
 
 ---
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (158)
-- [x] The project tests were run fresh in this step, on `72c935d7`, 21:15 to 21:55
+- [x] Every scenario maps to a test (159)
+- [x] The project tests were run fresh for this verify, on `e492df0e`, 2026-12-31 23:35 to 2027-01-01 00:15
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | 14053 pass, 0 fail, 4 skip |
+| `task check` | 0 | 14069 pass, 0 fail, 4 skip |
 | `task test:os` | 0 | 35 pass, 0 fail, 2 skip |
-| `task e2e:technical:replay` | 0 | 345 passed (345), 451 steps replayed |
+| `task e2e:technical:replay` | 0 | 349 passed (349), 452 steps replayed |
 | `task e2e:journeys:replay` | 0 | 320 passed (320), 439 steps replayed |
 
 The test title equals the scenario name (journeys: `<Requirement> / <name>`) unless a different title is quoted. Line numbers follow the colon.
@@ -130,7 +132,7 @@ The test title equals the scenario name (journeys: `<Requirement> / <name>`) unl
 
 | Test file | Scenarios |
 |---|---|
-| `H/server/approve.test.ts` | Edited proposal is what is created:412; Name taken after it was shown:430; Shown suffix is accepted:444; Removing a dependency on an unknown change:453; Notes reach every change:496; Comment reaches its change:525; No change to receive the notes:541; Approval creates every proposed change with its dependencies:35; Final names come from the changes service:61; Amending a started change is refused:76; Unknown existing dependency is refused:93; Amendment of a not-started change:107; Context package carries the brief:130 |
+| `H/server/approve.test.ts` | Edited proposal is what is created:412; Name taken after it was shown:430; Shown suffix is accepted:444; Removing a dependency on an unknown change:453; Notes reach every change:496; Comment reaches its change:525; No change to receive the notes:564; Approval creates every proposed change with its dependencies:35; Final names come from the changes service:61; Amending a started change is refused:76; Unknown existing dependency is refused:93; Amendment of a not-started change:107; Context package carries the brief:130 |
 | `H/domain/approval-words.test.ts` | Approval without words:30 |
 | `H/domain/proposal.test.ts` | Invalid edits (describe):35; Edited fields as comments:195 |
 | `H/server/commands.test.ts` | Unknown Shaping → :334; Blank change-request note → :437; Blank decline reason → :467; An agent cannot approve → :446 (with `tests/repo/shapings-guard.test.ts:114`) |
@@ -173,7 +175,7 @@ The test title equals the scenario name (journeys: `<Requirement> / <name>`) unl
 |---|---|
 | `T/journeys/review-shaping.journey.ts` | Brief is shown in full; Brief without a change; Graph follows the edits; Rename and approve; Edits survive closing; Edits with Request changes; Invalid name; Dependency cycle; Taken name shows its suffix; Comment on a proposed change |
 | `T/journeys/review-define-gate.journey.ts` | Whole spec is read in the gate; Raw text; Comment on a scenario; Earlier comment at its item |
-| `T/e2e/review-define-gate.check.ts` | Edited while open; Edited after the question; Comment survives a revision; Commented item is gone; Changed words are marked |
+| `T/e2e/review-define-gate.check.ts` | Edited while open; Edited after the question; Comment survives a revision; Commented item is gone; Changed words are marked; Only a reference changes:125 (with `T/web/define-gate/raw-files.test.ts`); on the screen also Drafts gone after the merge:98, Delta emptied while the gate waits:109, Drafts edited after the answer:116 |
 | `T/e2e/review-shaping.check.ts` | Name taken before the approval |
 | `T/web/shaping-review/review-view.test.ts` | Review of round 1 after round 2; Approved review shows what was created |
 | `T/web/define-gate/spec-entries.test.ts` | Removed capability lists its requirements; Every kind of item has an entry |
@@ -184,11 +186,13 @@ The test title equals the scenario name (journeys: `<Requirement> / <name>`) unl
 
 **Scenarios without a test:** none.
 
+- Also since iteration 2: "Request of another kind" in both `*-remote.test.ts` with the id of a stored question; "Approval without words" on the created change, `H/server/approve.test.ts:541`.
+
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions D1 to D14 in design.md match the code, except one sentence of its Migration Plan (S2)
+- [x] Decisions D1 to D14 in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 | Rows | Result |
@@ -206,7 +210,9 @@ The test title equals the scenario name (journeys: `<Requirement> / <name>`) unl
 
 Nothing is mismatched or not comparable. Both deviations listed in `apply.md` (`decideApproved`, `ProposalComment`) are in the table and in the code.
 
-**Drift warnings** (non-blocking): S2.
+- `RawBlock`, `RawSpecFile`, `textLines` (iteration 2): match.
+
+**Drift warnings** (non-blocking): the fixture row of plan.md lacks three drive steps (S1).
 
 ---
 
@@ -214,38 +220,41 @@ Nothing is mismatched or not comparable. Both deviations listed in `apply.md` (`
 
 - [x] Working tree is clean (`git status --porcelain` empty)
 
-**Commit range**: `d5251323..72c935d7` (54 commits; after `0dd30d21` documents only)
+**Commit range**: `d5251323..23877c10` (60 commits); `e492df0e` after it changes documents only
 
 ---
 
 ## Issues
 
+### Iteration 1
+
+C1, W1 and S1 to S5 are resolved. C1 was probed for a reference that changes only its target or only its version, in a requirement, a scenario line, a capability purpose, a glossary term and a decision: each is listed and marked, and the data of the raw view holds no id and no `ref:`.
+
 ### CRITICAL
 
-- **C1. The raw text can hide a change of the spec.** `apps/web/src/lib/features/define-gate/domain/raw-files.ts:12-23` replaces every reference by its label before it compares the files. When the agent changes only which item a reference points to, the file is left out and the raw view shows nothing, while the entries mark the requirement `Changed`. Reproduced by the verifier and again by the parent with a test on `rawFiles` and `specChanges`. The requirement asks for "the raw spec text of every touched file", and the rule of #456 is that the user sees what is approved. It comes from a ruling of the parent in Task 7, made to keep ids off the screen; the verifier rated it a warning.
-  - Recommendation: compare the texts with their references, show them with labels, and say at a line whose reference points elsewhere that its reference changed. No id on the screen. Test: the case above, and one with a changed version only.
+None.
 
 ### WARNING
 
-- **W1. Three notices of a gate are not asserted on the screen.** "The spec changes are part of the specs now.", "The spec delta holds no change." (`SpecDelta.svelte:24,26`) and "The spec was edited after this answer." (`DefineGateMain.svelte:29`): tests cover only the flags behind them. Recommendation: one technical check that opens such gates.
+- **W1. A line that moved and changed its reference says nothing about the reference.** `raw-files.ts` pairs lines only where a removed part is followed by an added one. The change stays visible as a removed and an added line, but both read the same, so it looks like a mere move. The requirement says without exception that such a line SHALL say so. Reproduced by the parent. Listed in apply.md.
+  - Recommendation: narrow the sentence of the requirement to a line that is replaced in place, or pair over the whole file.
+- **W2. Two test files fail when they run in one process.** `bun test tests/web/define-gate/define-gate-remote.test.ts tests/web/dev-fixture/dev-compose-restart.test.ts` fails with "number 12 is already used"; `storedQuestion()` in `tests/web/support/dev-app.ts` leaves the shared fixture forge filled. New in iteration 2. `task test:unit` runs with `--parallel` and passes.
+  - Recommendation: reset the fixture before `storedQuestion()` disposes its app.
 
 ### SUGGESTION
 
-- **S1.** The remote tests of both views send an unknown and a malformed id, not the id of a question; the scenario names one. The service test covers it. Add the case or accept it.
-- **S2.** `design.md` says a test covers an older binary reading a labelled comment. There is none. Add it or drop the sentence.
-- **S3.** The JSDoc of `proposalComments` (`packages/shapings/src/domain/proposal.ts:133`) says dependencies are named by their final names; it is the entered base name.
-- **S4.** "Small and large delta" says "the same number of remote requests", while its requirement and the check allow one more reference and forge batch. Align the scenario.
-- **S5.** "Approval without words" is asserted on the word lists, not on the context package of the created change.
+- **S1.** Add `empty-draft`, `retarget-reference` and `merge` to the fixture row of the Contracts in plan.md.
+- **S2.** apply.md says the pairing of lines "is linear now". Lines that all read alike still cost a scan each. Soften the sentence.
 
-### Looked at and not an issue
+### Outside this change
 
-- Six scenarios of the views have a technical check or a unit test and no journey. `user-journeys` asks for journeys only where the scenario starts with `WHEN the user`; these do not.
+- `tests/repo/lint-skip.test.ts` "a killed lint runs again: lint:ts" failed once in the gate of iteration 2 and 1 of 25 times with every core busy. The test, its stubs and `Taskfile.yml` equal `main` (#474). No open issue names it.
 
 ---
 
 ## Not verified
 
-- The run with a real agent and "seen to be accepted on the old code" in apply.md were not repeated.
+- The run with a real agent was not repeated after iteration 2.
 - The acceptance of milestone M1 (a real agent in the browser, a restart in between) is outside this change's checks and still open.
 
 ---
@@ -253,7 +262,7 @@ Nothing is mismatched or not comparable. Both deviations listed in `apply.md` (`
 ## Overall Decision
 
 - [ ] PASS
-- [ ] PASS_WITH_WARNINGS
-- [x] FAIL: C1
+- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2
+- [ ] FAIL
 
-**Next step**: run `/opsx-apply` for fix iteration 2 of 5: C1 with its tests, and W1 and S1 to S5 while there. Then `/opsx-verify` again.
+**Next step**: `/opsx-continue` in this worktree to finalize, then `/opsx-archive`. W1 and W2 can be fixed before the pull request.
