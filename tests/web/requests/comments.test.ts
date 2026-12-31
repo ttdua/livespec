@@ -4,6 +4,7 @@ import {
   earlierComments,
   lostComments,
   withComment,
+  withoutBlankComments,
   type EarlierRound,
 } from "../../../apps/web/src/lib/features/requests/domain.ts";
 
@@ -16,9 +17,16 @@ describe("comments of a draft", () => {
     expect(withComment([a], b)).toEqual([a, b]);
   });
 
+  test("a comment being rewritten keeps its place while it is blank", () => {
+    expect(withComment([a, b], { ...a, text: "" })).toEqual([{ ...a, text: "" }, b]);
+  });
+
   test("A blank comment is removed", () => {
-    expect(withComment([a, b], { ...a, text: " \n" })).toEqual([b]);
-    expect(withComment([], { ...a, text: "" })).toEqual([]);
+    const blank = [{ ...a, text: " \n" }, b, { target: "c", text: "" }];
+
+    expect(withoutBlankComments(blank)).toEqual([b]);
+    expect(withoutBlankComments(blank, a.target)).toEqual([b, { target: "c", text: "" }]);
+    expect(withoutBlankComments([a, b], a.target)).toEqual([a, b]);
   });
 
   test("Commented item is gone", () => {

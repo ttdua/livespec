@@ -77,7 +77,8 @@ async function send(deps: Deps, id: RequestId, choice: Choice, data: AnswerFormD
   if (choice.kind === "changes") return deps.answers.requestChanges(id, input);
   const proposed = proposalOf(data.proposal);
   if (proposed === undefined) {
-    return err(await refusedAnswer(deps, id, "the proposal is not JSON"));
+    const details = { reason: "proposal" };
+    return err(await refusedAnswer(deps, id, "the proposal is not JSON", details));
   }
   const answered = { ...input, ...proposed };
   return deps.answers.answer(
@@ -114,10 +115,11 @@ async function refusedAnswer(
   deps: Deps,
   id: RequestId,
   problem: string,
+  details?: Readonly<Record<string, unknown>>,
 ): Promise<DomainError<"request-not-found" | "invalid-answer">> {
   return (await load(deps, id)) === undefined
     ? missing(id)
-    : domainError("invalid-answer", problem);
+    : domainError("invalid-answer", problem, details);
 }
 
 export function createRequestViews(deps: Deps): RequestViewsService {

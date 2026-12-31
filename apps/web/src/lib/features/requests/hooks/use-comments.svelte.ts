@@ -1,7 +1,7 @@
 import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteSet } from "svelte/reactivity";
-import { withComment, type CommentView } from "../domain.ts";
+import { withComment, withoutBlankComments, type CommentView } from "../domain.ts";
 import type { AnswerDraftHook } from "../requests.types.ts";
 
 export interface Comments {
@@ -12,8 +12,10 @@ export interface Comments {
   /** Shows the box of `target`; `focused` on its editor then takes the focus. */
   open(target: string): void;
   focused(target: string): Attachment<HTMLElement>;
-  /** Stores `comment` in the draft, unless locked; a blank one removes the stored one. */
+  /** Stores `comment` in the draft, unless locked. */
   write(comment: CommentView): void;
+  /** Call it when the editor of `target` loses the focus: a blank comment goes, unless locked. */
+  left(target: string): void;
 }
 
 type CommentsInput = Readonly<{
@@ -55,6 +57,13 @@ class CommentsState implements Comments {
     this.#opened.add(comment.target);
     const draft = this.#input.draft();
     draft.setComments(withComment(draft.value.comments, comment));
+  };
+
+  left = (target: string): void => {
+    if (this.#input.locked()) return;
+    const draft = this.#input.draft();
+    const kept = withoutBlankComments(draft.value.comments, target);
+    if (kept.length < draft.value.comments.length) draft.setComments(kept);
   };
 }
 

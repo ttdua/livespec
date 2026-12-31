@@ -1,4 +1,5 @@
 import { parseChoice } from "./choice.ts";
+import { withoutBlankComments } from "./comments.ts";
 import type { AnswerDraft } from "./types.ts";
 
 /** What a main view reports about the content it shows. */
@@ -56,6 +57,6 @@ export function answerAdditions(
     content?.state === "shown" && choice === "changes" ? (content.changesComments ?? []) : [];
   return {
     proposal: approvalOf(content, choice)?.proposal ?? "",
-    comments: [...comments, ...added],
+    comments: withoutBlankComments([...comments, ...added]),
   };
 }

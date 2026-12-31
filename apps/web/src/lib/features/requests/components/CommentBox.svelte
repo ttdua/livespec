@@ -37,6 +37,7 @@
         readonly={locked}
         value={comments.text(target)}
         oninput={(e) => comments.write({ target, label, text: e.currentTarget.value })}
+        onblur={() => comments.left(target)}
         {@attach comments.focused(target)}
       />
     </form>

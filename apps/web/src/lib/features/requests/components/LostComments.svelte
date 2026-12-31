@@ -33,6 +33,7 @@
             readonly={locked}
             value={comment.text}
             oninput={(e) => comments.write({ ...comment, text: e.currentTarget.value })}
+            onblur={() => comments.left(comment.target)}
           />
         </div>
       {/each}

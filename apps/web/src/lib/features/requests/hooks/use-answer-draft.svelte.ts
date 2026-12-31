@@ -1,5 +1,11 @@
 import { useDialogDraft } from "#lib/features/dialogs/index.ts";
-import { answerDraftKey, shownDraft, type AnswerDraft, type AnswerMode } from "../domain.ts";
+import {
+  answerDraftKey,
+  shownDraft,
+  withEdits,
+  type AnswerDraft,
+  type AnswerMode,
+} from "../domain.ts";
 import type { AnswerDraftHook } from "../requests.types.ts";
 import { answerDraftSchema } from "../schemas/answer.schema.ts";
 
@@ -22,7 +28,7 @@ export function useAnswerDraft(
     setOwnAnswer: (ownAnswer) => edit({ ownAnswer }),
     setNotes: (notes) => edit({ notes }),
     setComments: (comments) => edit({ comments }),
-    setEdits: (edits) => edit({ edits }),
+    setEdits: (edits) => draft.set(withEdits(shown(), edits)),
     clear: () => draft.clear(),
   };
 }

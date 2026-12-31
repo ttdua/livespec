@@ -261,9 +261,23 @@ describe("what a view adds", () => {
 
     const res = await service.answer(await formData(id, "option:approve", { proposal: "[" }));
 
-    expect(codeOf(res)).toBe("invalid-answer");
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: "invalid-answer", details: { reason: "proposal" } },
+    });
     expect(calls).toEqual([]);
     expect((await stored(id)).state.stage).toBe("open");
+  });
+
+  test("a proposal for another kind is refused as the proposal", async () => {
+    const id = await open(question());
+
+    const res = await views.answer(await formData(id, "option:a", { proposal: "[]" }));
+
+    expect(res).toMatchObject({
+      ok: false,
+      error: { code: "invalid-answer", details: { reason: "proposal" } },
+    });
   });
 
   test("Request changes sends the comments and no proposal", async () => {

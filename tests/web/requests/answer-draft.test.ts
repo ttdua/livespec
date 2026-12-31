@@ -3,9 +3,11 @@ import * as v from "valibot";
 import {
   offeredDraft,
   shownDraft,
+  withEdits,
   type AnswerDraft,
   type AnswerMode,
 } from "../../../apps/web/src/lib/features/requests/domain.ts";
+import { isSaveDraft } from "../../../apps/web/src/lib/features/dialogs/schemas/draft.schema.ts";
 import { answerDraftSchema } from "../../../apps/web/src/lib/features/requests/schemas/answer.schema.ts";
 
 const form: Extract<AnswerMode, { kind: "form" }> = {
@@ -73,5 +75,25 @@ describe("stored draft", () => {
     expect(v.parse(answerDraftSchema, before)).toStrictEqual(before);
     expect(shownDraft(v.parse(answerDraftSchema, before), form).edits).toBeUndefined();
     expect(v.parse(answerDraftSchema, after)).toStrictEqual(after);
+  });
+});
+
+describe("edits of a draft", () => {
+  const saved = (value: AnswerDraft) => isSaveDraft({ key: "request:rq-1", value });
+
+  test("a draft whose edits were dropped can still be saved", () => {
+    const edited = withEdits(draft("option:a"), [{ base: "rate-limit" }]);
+    const dropped = withEdits(edited, undefined);
+
+    expect(edited.edits).toEqual([{ base: "rate-limit" }]);
+    expect(dropped).toStrictEqual(draft("option:a"));
+    expect(saved(edited)).toBe(true);
+    expect(saved(dropped)).toBe(true);
+  });
+
+  test("Option removed by a revision keeps the edits", () => {
+    const edited = withEdits(draft("option:gone"), ["edit"]);
+
+    expect(offeredDraft(edited, form)).toEqual({ ...draft(null), edits: ["edit"] });
   });
 });

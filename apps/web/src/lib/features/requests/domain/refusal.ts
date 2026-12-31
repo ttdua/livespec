@@ -59,7 +59,11 @@ export function answerRefusal(error: Refused, choice: Choice): AnswerRefusal {
   if (error.code === "unknown-option") {
     return { path: "choice", message: REFUSAL_COPY.unknownOption };
   }
-  if (error.code === "invalid-answer") return invalidAnswer(choice);
+  if (error.code === "invalid-answer") {
+    return error.details?.["reason"] === "proposal"
+      ? { path: undefined, message: REFUSAL_COPY.notSent }
+      : invalidAnswer(choice);
+  }
   const message =
     error.code === "shaping-refused"
       ? error.message

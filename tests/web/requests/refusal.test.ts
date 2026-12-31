@@ -57,6 +57,19 @@ describe("refusal of an answer", () => {
     });
   });
 
+  test("a refused proposal", () => {
+    const error = {
+      code: "invalid-answer",
+      message: "domain text",
+      details: { reason: "proposal" },
+    } as const;
+
+    expect(answerRefusal(error, option)).toEqual({
+      path: undefined,
+      message: "Your answer was not sent. Try again.",
+    });
+  });
+
   test("option without its notes", () => {
     expect(refused("invalid-answer")).toEqual({
       path: "notes",

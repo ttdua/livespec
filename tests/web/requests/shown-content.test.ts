@@ -77,6 +77,13 @@ describe("what a view adds to an answer", () => {
     expect(approvalHint(content, "changes")).toBeUndefined();
   });
 
+  test("a blank comment is never sent", () => {
+    const blank = { target: "c", text: " " };
+    const view = shown({ changesComments: [blank] });
+
+    expect(answerAdditions(view, "changes", [...own, blank]).comments).toEqual(own);
+  });
+
   test("content that is not shown adds nothing", () => {
     expect(answerAdditions(undefined, "changes", own)).toEqual({ proposal: "", comments: own });
     expect(approvalHint({ state: "loading" }, "option:approve")).toBeUndefined();
