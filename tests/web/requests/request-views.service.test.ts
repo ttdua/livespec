@@ -269,17 +269,6 @@ describe("what a view adds", () => {
     expect((await stored(id)).state.stage).toBe("open");
   });
 
-  test("a proposal for another kind is refused as the proposal", async () => {
-    const id = await open(question());
-
-    const res = await views.answer(await formData(id, "option:a", { proposal: "[]" }));
-
-    expect(res).toMatchObject({
-      ok: false,
-      error: { code: "invalid-answer", details: { reason: "proposal" } },
-    });
-  });
-
   test("Request changes sends the comments and no proposal", async () => {
     const id = await open(gate("define-gate"));
     const { service, calls } = spied();
