@@ -186,4 +186,29 @@ describe("core skills", () => {
     }
     expect(textOf("livespec-shaping")).toContain("A source added later arrives as an Input");
   });
+
+  test("Shaping skill covers the review", () => {
+    const paragraphs = textOf("livespec-shaping").split("\n\n");
+    const refusal = paragraphs.find((p) => p.includes("are refused")) ?? "";
+    expect(refusal).toContain("are refused");
+    for (const word of [
+      "record_findings",
+      "ask_question",
+      "submit_shaping_brief",
+      "dispatch_subagent",
+      "reply_to_request",
+      "end the turn",
+    ]) {
+      expect(refusal).toContain(word);
+    }
+    const changes = paragraphs.find((p) => p.includes("`Changes requested`")) ?? "";
+    for (const phrase of [
+      "address every note and comment",
+      "edited",
+      "take it over",
+      "submit a new brief",
+    ]) {
+      expect(changes).toContain(phrase);
+    }
+  });
 });
