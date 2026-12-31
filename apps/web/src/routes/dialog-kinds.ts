@@ -7,6 +7,7 @@ import {
   requestKind,
   requestKindViews,
 } from "#lib/features/requests/index.ts";
+import { shapingReviewViews } from "#lib/features/shaping-review/index.ts";
 import { specKinds } from "#lib/features/specs/index.ts";
 import { timelineKinds } from "#lib/features/timelines/index.ts";
 import { devExtensions } from "#dev-extensions";
@@ -23,5 +24,5 @@ export async function registerAppDialogKinds(): Promise<void> {
     ...timelineKinds,
     ...devExtensions.dialogKinds,
   ]);
-  registerRequestViews([...requestKindViews, ...defineGateViews]);
+  registerRequestViews([...requestKindViews, ...defineGateViews, ...shapingReviewViews]);
 }
