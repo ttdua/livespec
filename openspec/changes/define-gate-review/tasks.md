@@ -62,8 +62,8 @@ Blocked by: 7
 
 Blocked by: 8
 
-- [ ] 9.1 Seeds and drives for both reviews
-- [ ] 9.2 Technical checks for live edits, held reads, locked comments, taken names and request counts
+- [x] 9.1 Seeds and drives for both reviews
+- [x] 9.2 Technical checks for live edits, held reads, locked comments, taken names and request counts
 
 ## 10. Journeys, documents and the full gate
 
