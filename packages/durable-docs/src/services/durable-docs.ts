@@ -14,7 +14,6 @@ import {
   type Tracer,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { applyDelta } from "../domain/apply-delta.ts";
 import { findConflicts } from "../domain/conflicts.ts";
 import type { Conflict, DeltaOp, DocItem, ItemVersion, SpecLock } from "../domain/records.ts";
 import { render, type RenderedFile } from "../domain/render.ts";
@@ -22,6 +21,7 @@ import { validate, type ValidationIssue } from "../domain/validate.ts";
 import type { DocsRepository, DocsTx, SpecConcurrencySource } from "../ports.ts";
 import { currentVersions, type ApplyResult } from "./apply.ts";
 import { applyAndRelease, deltaEvents, discardChange } from "./change-lifecycle.ts";
+import { docsOf, draftOf } from "./draft.ts";
 import { groupOpenDeltas, type OpenDelta } from "./open-deltas.ts";
 import { writeDelta } from "./write-delta.ts";
 
@@ -69,26 +69,6 @@ export type DurableDocsDeps = {
   readonly tracer: Tracer;
   readonly bus: EventBus;
 };
-
-/**
- * Living docs, or living docs with the change's delta applied. Ops whose target
- * was removed by another change are dropped (they show up as conflicts instead).
- */
-async function docsOf(tx: DocsTx, p: ProjectId, c?: ChangeId): Promise<readonly DocItem[]> {
-  const living = await tx.living(p);
-  if (c === undefined) return living;
-  const ids = new Set(living.map((i) => i.id));
-  const ops = (await tx.ops(c)).filter((o) => o.op === "add" || ids.has(o.itemId));
-  return applyDelta(living, ops);
-}
-
-async function draftOf(tx: DocsTx, p: ProjectId, c: ChangeId): Promise<SpecDraft | undefined> {
-  const ops = (await tx.ops(c)).filter((o) => o.projectId === p);
-  if (ops.length === 0) return undefined;
-  const revision = await tx.revision(c);
-  if (revision === undefined) throw new Error(`corrupt delta of change ${c}: no revision`);
-  return { ...revision, ops };
-}
 
 export function createDurableDocs(d: DurableDocsDeps): DurableDocs {
   const traced = <T>(method: string, fn: () => Promise<T>): Promise<T> =>

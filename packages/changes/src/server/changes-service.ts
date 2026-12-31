@@ -116,6 +116,8 @@ export type ChangesService = {
   listClosedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   timeline(id: ChangeId): Promise<readonly TimelineStep[]>;
   boardVersion(projectId: ProjectId): Promise<number>;
+  /** The names creating changes with `bases`, in that order, would get now; stores and reserves nothing. */
+  previewNames(projectId: ProjectId, bases: readonly string[]): Promise<readonly string[]>;
   slotOrder(projectId: ProjectId): Promise<readonly ChangeId[]>;
   scopeOf(id: ChangeId): Async<ScopeState, "change-not-found">;
 };
@@ -209,6 +211,10 @@ function readsOf(deps: ChangesServiceDeps) {
       read("phaseGate", { "change.id": id }, () => phaseGates.phaseGate(deps, id)),
     boardVersion: (projectId: ProjectId) =>
       read("boardVersion", { "project.id": projectId }, () => reads.boardVersion(deps, projectId)),
+    previewNames: (projectId: ProjectId, bases: readonly string[]) =>
+      read("previewNames", { "project.id": projectId }, () =>
+        reads.previewNames(deps, projectId, bases),
+      ),
     slotOrder: (projectId: ProjectId) =>
       read("slotOrder", { "project.id": projectId }, () => reads.slotOrder(deps, projectId)),
     scopeOf: (id: ChangeId) => read("scopeOf", { "change.id": id }, () => reads.scopeOf(deps, id)),
