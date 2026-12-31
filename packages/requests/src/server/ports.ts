@@ -17,6 +17,7 @@ import type { RequestTrigger } from "../domain/decision.ts";
 import type {
   EvidenceResolution,
   FindingsReport,
+  InlineComment,
   Request,
   RequestRound,
   ThreadMessage,
@@ -122,6 +123,12 @@ export type MainSessionOf = {
   ofShaping(shapingId: ShapingId): Promise<SessionId | undefined>;
 };
 
+/** How a Shaping took an approval. `names-changed`: a change can no longer get the name shown. */
+export type ReviewApproval =
+  | Readonly<{ kind: "approved" }>
+  | Readonly<{ kind: "names-changed" }>
+  | Readonly<{ kind: "refused"; error: DomainError<string> }>;
+
 /**
  * The Shapings bound to one open transaction. A decision acts as the user and records its events
  * on the transaction's unit. A refused decision may already have written.
@@ -129,7 +136,14 @@ export type MainSessionOf = {
 export type ReviewedShaping = {
   /** The current reference version; `undefined` for an unknown Shaping. */
   version(id: ShapingId): Promise<number | undefined>;
-  approve(req: { shapingId: ShapingId; requestId: RequestId }): Async<void, string>;
+  /** `proposal` is the reviewed proposal of the answer, unread. */
+  approve(req: {
+    shapingId: ShapingId;
+    requestId: RequestId;
+    notes: string;
+    comments: readonly InlineComment[];
+    proposal?: unknown;
+  }): Promise<ReviewApproval>;
   requestChanges(req: {
     shapingId: ShapingId;
     requestId: RequestId;

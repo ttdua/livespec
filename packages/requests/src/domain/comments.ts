@@ -1,6 +1,6 @@
 import type { InlineComment } from "./request.ts";
 
-const LINE_BREAK = /[\r\n]/;
+const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
 
 const onOneLine = (text: string): string =>
   text

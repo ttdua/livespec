@@ -2,7 +2,6 @@ import {
   domainError,
   err,
   ok,
-  type Async,
   type DomainError,
   type RequestId,
   type ShapingId,
@@ -16,30 +15,36 @@ import type { EvidenceResolution, Request, RequestError } from "../domain/reques
 import { decideRequestChanges, type ChangesInput } from "../domain/rounds.ts";
 import { factsOf, unitRepo, type RequestUnit, type UserAnswersDeps } from "./deps.ts";
 import { clearDraft } from "./draft.ts";
-import type { ReviewedShaping } from "./ports.ts";
+import type { ReviewApproval, ReviewedShaping } from "./ports.ts";
 import { notFound, writeOutcome, type RequestResult } from "./run-command.ts";
 
 /** Thrown inside the transaction to roll it back; the command answers with `refusal`. */
 class ReviewRefused extends Error {
-  readonly refusal: RequestError;
-
-  constructor({ code, message, details }: DomainError<string>) {
-    super(message);
-    this.refusal = domainError("shaping-refused", message, {
-      code,
-      ...(details === undefined ? {} : { details }),
-    });
+  constructor(readonly refusal: RequestError) {
+    super(refusal.message);
   }
+}
+
+const shapingRefused = ({ code, message, details }: DomainError<string>): RequestError =>
+  domainError("shaping-refused", message, {
+    code,
+    ...(details === undefined ? {} : { details }),
+  });
+
+function approvalRefusal(approval: ReviewApproval): RequestError | undefined {
+  if (approval.kind === "approved") return undefined;
+  if (approval.kind === "refused") return shapingRefused(approval.error);
+  return domainError("stale", "a name shown for a change is taken", { reason: "names" });
 }
 
 type ReviewCommand = Readonly<{
   /** Pure decision on the request read in the transaction. */
   decide(request: Request, version: string, f: Facts): Decision;
-  /** Carries the decision out on the Shaping. */
+  /** Carries the decision out on the Shaping; the refusal of the answer when it cannot. */
   apply(
     shaping: ReviewedShaping,
     req: { shapingId: ShapingId; requestId: RequestId },
-  ): Async<void, string>;
+  ): Promise<RequestError | undefined>;
 }>;
 
 function reviewedShapingId({ id, subject }: Request): ShapingId {
@@ -74,8 +79,8 @@ async function decideInUnit(
   const version = reviewVersion(before, await shaping.version(shapingId));
   const decision = command.decide(before, version, factsOf(deps));
   if (!decision.ok) return decision;
-  const applied = await command.apply(shaping, { shapingId, requestId: id });
-  if (!applied.ok) throw new ReviewRefused(applied.error);
+  const refusal = await command.apply(shaping, { shapingId, requestId: id });
+  if (refusal !== undefined) throw new ReviewRefused(refusal);
   await writeOutcome(repo, unit, before, decision.value);
   return ok(decision.value.request);
 }
@@ -115,7 +120,15 @@ export const answerReview = (
         { contentVersion: version, findings: undefined, conditions: undefined },
         f,
       ),
-    apply: (shaping, req) => shaping.approve(req),
+    apply: async (shaping, req) =>
+      approvalRefusal(
+        await shaping.approve({
+          ...req,
+          notes: input.notes ?? "",
+          comments: input.comments ?? [],
+          proposal: input.proposal,
+        }),
+      ),
   });
 
 /** Closes a Shaping review and requests changes on its Shaping, in one transaction. */
@@ -128,5 +141,8 @@ export const requestReviewChanges = (
   runReview(deps, span, id, {
     decide: (request, version, f) =>
       decideRequestChanges(request, input, { contentVersion: version }, f),
-    apply: (shaping, req) => shaping.requestChanges({ ...req, note: input.notes }),
+    apply: async (shaping, req) => {
+      const requested = await shaping.requestChanges({ ...req, note: input.notes });
+      return requested.ok ? undefined : shapingRefused(requested.error);
+    },
   });

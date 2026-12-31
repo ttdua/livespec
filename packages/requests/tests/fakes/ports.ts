@@ -30,10 +30,12 @@ import type {
   MainSessionOf,
   RequestInputs,
   RequestUnit,
+  ReviewApproval,
   ReviewedShaping,
   ReviewedShapings,
   ReviewFindings,
 } from "../../src/server/ports.ts";
+import type { InlineComment } from "../../src/domain/request.ts";
 import type { RequestsTables } from "../../src/store/schema.ts";
 
 /** Unknown references resolve `current` at their own version unless set otherwise. */
@@ -168,6 +170,9 @@ export type FakeReviewDecision = {
   shapingId: ShapingId;
   requestId: RequestId;
   note?: string;
+  notes?: string;
+  comments?: readonly InlineComment[];
+  proposal?: unknown;
 };
 
 type Refusal = { code: string; message: string; details?: Record<string, unknown> };
@@ -181,11 +186,17 @@ export class FakeReviewedShapings implements ReviewedShapings {
   readonly decisions: FakeReviewDecision[] = [];
   private refusal: Refusal | undefined;
   private events = 0;
+  private nameTaken = false;
 
   constructor(
     private readonly db: Kysely<OutboxTables & RequestsTables>,
     private readonly clock: Clock,
   ) {}
+
+  /** The next approval answers that a shown name is taken, after it was recorded. */
+  takeName(): void {
+    this.nameTaken = true;
+  }
 
   /** The next decision is refused after it was recorded, once. */
   refuse(code: string, message: string, details?: Record<string, unknown>): void {
@@ -209,9 +220,17 @@ export class FakeReviewedShapings implements ReviewedShapings {
   private boundTo(unit: RequestUnit): ReviewedShaping {
     return {
       version: async (id) => this.versions.get(id) ?? 1,
-      approve: async (req) => this.decide(unit, { kind: "approve", ...req }),
+      approve: async (req) => this.approve(unit, { kind: "approve", ...req }),
       requestChanges: async (req) => this.decide(unit, { kind: "request-changes", ...req }),
     };
+  }
+
+  private approve(unit: RequestUnit, decision: FakeReviewDecision): ReviewApproval {
+    const decided = this.decide(unit, decision);
+    const taken = this.nameTaken;
+    this.nameTaken = false;
+    if (taken) return { kind: "names-changed" };
+    return decided.ok ? { kind: "approved" } : { kind: "refused", error: decided.error };
   }
 
   private decide(unit: RequestUnit, decision: FakeReviewDecision) {

@@ -57,7 +57,7 @@ describe("Shaping review decides its Shaping", () => {
   test("Approval decides both", async () => {
     const done = must(await user.answer(review.id, await approval()));
     expect(h.reviewedShapings.decisions).toEqual([
-      { kind: "approve", shapingId: SHAPING, requestId: review.id },
+      { kind: "approve", shapingId: SHAPING, requestId: review.id, notes: "", comments: [] },
     ]);
     expect(done.state).toMatchObject({ stage: "answered", answer: { optionId: "approve" } });
     expect(await stored(review.id)).toEqual(done);
@@ -68,6 +68,31 @@ describe("Shaping review decides its Shaping", () => {
   test("an approval with a reviewed proposal is accepted", async () => {
     const done = must(await user.answer(review.id, { ...(await approval()), proposal: [] }));
     expect(done.state.stage).toBe("answered");
+  });
+
+  test("Approval hands on what the user wrote", async () => {
+    const comments = [{ target: "proposed/rate-limit", text: "Per route, please" }];
+    const proposal = [{ base: "rate-limit", name: "rate-limit" }];
+    const written = { notes: "Keep the header", comments };
+    const done = must(
+      await user.answer(review.id, { ...(await approval()), ...written, proposal }),
+    );
+    expect(h.reviewedShapings.decisions).toEqual([
+      { kind: "approve", shapingId: SHAPING, requestId: review.id, ...written, proposal },
+    ]);
+    expect(done.state).toMatchObject({ answer: written });
+    expect((await stored(review.id)).state).toMatchObject({ answer: written });
+  });
+
+  test("Name no longer free", async () => {
+    const published = h.bus.published.length;
+    h.reviewedShapings.takeName();
+    expect(refusalOf(await user.answer(review.id, await approval()))).toEqual({
+      code: "stale",
+      message: "a name shown for a change is taken",
+      details: { reason: "names" },
+    });
+    await expectUntouched(published);
   });
 
   test("Refused approval keeps the request open", async () => {

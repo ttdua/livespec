@@ -7,6 +7,7 @@ import { recordingLogger } from "@livespec/inputs/testing";
 import type { RequestState } from "@livespec/requests";
 import { manualTimers } from "@livespec/session-pool/testing";
 import type { ShapingStage } from "@livespec/shapings";
+import { proposalComments } from "@livespec/shapings/proposal";
 import { transact } from "@livespec/store";
 import { requestUnitDepsOf } from "../../../apps/web/src/lib/server/composition/request-unit-deps.ts";
 import {
@@ -28,6 +29,7 @@ import {
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import {
   createWorld,
+  mainSessionOf,
   openShaping,
   ScriptedAcpSessions,
   seedProject,
@@ -47,6 +49,7 @@ const proposed = (base: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const BRIEF = { decisions: ["cap it"], changes: [proposed("per-ip-cap", { covers: [12] })] };
+const CAP = { base: "per-ip-cap", priority: "normal", dependsOn: [], name: "per-ip-cap" };
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -281,6 +284,82 @@ describe("Shaping review wiring", () => {
     expect(await waitingOf(w)).toEqual([second.id]);
   });
 
+  const limited = { decisions: ["cap it"], changes: [proposed("rate-limit", { covers: [12] })] };
+  const asShown = {
+    base: "rate-limit",
+    priority: "normal",
+    dependsOn: [],
+    name: "rate-limit",
+  } as const;
+  const comment = { target: "proposed/rate-limit", text: "Per route, please" };
+
+  test("Approval with edits in the app", async () => {
+    const w = await inReview(limited);
+    const { id, contentVersion } = await reviewOf(w.app, w.shapingId);
+    const answered = await w.app.resolve(UserAnswersToken).answer(id, {
+      optionId: "approve",
+      notes: "Keep the X header",
+      comments: [comment],
+      proposal: [{ ...asShown, base: "request-limit", name: "request-limit" }],
+      contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    const changes = w.app.resolve(ChangesToken);
+    const [change] = await changes.listChanges(w.projectId);
+    if (change === undefined) throw new Error("no change");
+    expect(change.name).toBe("request-limit");
+    expect((await changes.start(change.id, "user")).ok).toBe(true);
+    await until(async () => (await mainSessionOf(w.app, change.id)) !== undefined, "main session");
+    const main = await mainSessionOf(w.app, change.id);
+    if (main === undefined) throw new Error("no main session");
+    await until(async () => (await inputsOf(w.app, main)).length > 0, "context input");
+    const [context] = await inputsOf(w.app, main);
+    expect(context?.text).toContain("Keep the X header");
+    expect(context?.text).toContain("Comment: Per route, please");
+  });
+
+  test("Name taken during an approval", async () => {
+    const w = await inReview(limited);
+    const { id, contentVersion } = await reviewOf(w.app, w.shapingId);
+    const changes = w.app.resolve(ChangesToken);
+    const created = await changes.create(
+      { projectId: w.projectId, base: "rate-limit", context: { summary: "Limit" } },
+      "user",
+    );
+    expect(created.ok).toBe(true);
+    const before = await stored(w);
+
+    const stale = await w.app
+      .resolve(UserAnswersToken)
+      .answer(id, { optionId: "approve", proposal: [asShown], contentVersion });
+
+    expect(stale).toMatchObject({
+      ok: false,
+      error: { code: "stale", details: { reason: "names" } },
+    });
+    expect(await stored(w)).toEqual(before);
+    expect((await reviewOf(w.app, w.shapingId)).state.stage).toBe("open");
+  });
+
+  test("Words of requested changes reach the Shaping agent", async () => {
+    const w = await inReview(limited);
+    const { id, contentVersion } = await reviewOf(w.app, w.shapingId);
+    const { brief } = await shapingOf(w.app, w.shapingId);
+    if (brief === undefined) throw new Error("no brief");
+    const edits = [{ base: "request-limit", priority: "normal", dependsOn: [] }] as const;
+    const comments = [comment, ...proposalComments(brief, edits, (changeId) => changeId)];
+    const requested = await w.app
+      .resolve(UserAnswersToken)
+      .requestChanges(id, { notes: NOTES, comments, contentVersion });
+    expect(requested.ok).toBe(true);
+    await w.app.resolve(EffectDispatcherToken).runDue();
+    const answers = (await inputsOf(w.app, w.session)).filter((i) => i.class === "answer");
+    expect(answers).toHaveLength(1);
+    expect(answers[0]?.text).toContain(NOTES);
+    expect(answers[0]?.text).toContain("Per route, please");
+    expect(answers[0]?.text).toContain("Name: request-limit");
+  });
+
   test("Source added during the review", async () => {
     const w = await inReview();
     const { id, contentVersion } = await reviewOf(w.app, w.shapingId);
@@ -312,7 +391,7 @@ describe("Shaping review wiring", () => {
     expect(progress.ok).toBe(true);
     const answered = await w.app
       .resolve(UserAnswersToken)
-      .answer(id, { optionId: "approve", contentVersion });
+      .answer(id, { optionId: "approve", proposal: [CAP], contentVersion });
     expect(answered.ok).toBe(true);
     expect((await shapingOf(w.app, w.shapingId)).state.stage).toBe("approved");
   });

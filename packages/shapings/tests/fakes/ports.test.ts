@@ -17,7 +17,7 @@ const req = (key = "shaping:s-1:1:0", base = "rate-limit") => ({
   priority: "normal" as const,
   dependsOn: [],
   shapingId,
-  context: { summary: "s", references: [] },
+  context: { summary: "s", references: [], notes: [] },
   key,
 });
 const reviewReq = (key = "shaping:s-1:review:1") => ({
@@ -40,6 +40,16 @@ describe("fakes", () => {
     });
     expect(value[0]).toEqual(value[1]);
     expect(await harness.changes.changes(harness.store.db)).toHaveLength(1);
+  });
+
+  test("the change creator fake keeps the notes of the context package", async () => {
+    h = await setupShapings();
+    const harness = h;
+    const context = { summary: "s", references: [], notes: ["Keep the header"] };
+    await transact(harness.store.db, harness.deps.clock, async (u: FakeUnit) =>
+      harness.changes.create(u, { ...req(), context }),
+    );
+    expect(await harness.changes.changes(harness.store.db)).toMatchObject([{ context }]);
   });
 
   test("the change creator allocates -2 names per project", async () => {

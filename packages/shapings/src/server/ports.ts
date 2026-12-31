@@ -112,7 +112,7 @@ export type NewChangeRequest = Readonly<{
   priority: Priority;
   dependsOn: readonly ChangeId[];
   shapingId: ShapingId;
-  context: { summary: string; references: readonly string[] };
+  context: { summary: string; references: readonly string[]; notes: readonly string[] };
   key: string;
 }>;
 

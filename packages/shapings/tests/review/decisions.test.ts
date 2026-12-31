@@ -126,7 +126,11 @@ describe("deciding in the caller's unit", () => {
     if (s.state.stage !== "active") throw new Error("expected active");
     const requestId = present(s.state.review, "review").requestId;
     const { events } = await transact(hh.store.db, hh.clock, async (unit: FakeUnit) => {
-      must(await approveInUnit(hh.deps, unit, { shapingId: s.id, requestId, limit: 2 }));
+      const proposal = [
+        { base: "rate-limit", priority: "normal", dependsOn: [], name: "rate-limit" },
+      ];
+      const req = { shapingId: s.id, requestId, limit: 2, notes: "", comments: [], proposal };
+      must(await approveInUnit(hh.deps, unit, req));
     });
     expect(events.filter((e) => e.type === "shaping.activated")).toHaveLength(2);
     expect(hh.eventTypes(mark)).toEqual([]);

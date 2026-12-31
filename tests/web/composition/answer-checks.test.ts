@@ -194,6 +194,16 @@ describe("Answer checks wiring", () => {
     expect(await approve(gate, contentVersion)).toBe("open-findings");
   });
 
+  test("a findings adapter given to the app replaces the check", async () => {
+    const open = { id: "f1", title: "scripted", severity: "major", open: true } as const;
+    const found: (typeof open)[] = [];
+    const gate = await gated({
+      reviewFindings: { ofPhase: async () => ({ ran: true, findings: [...found] }) },
+    });
+    found.push(open);
+    expect(await approve(gate, await versionOf(gate.w, gate.id))).toBe("open-findings");
+  });
+
   test("a conditions adapter given to the app replaces the check", async () => {
     const refusal = domainError("invalid-docs", "scripted");
     const gate = await gated({ gateConditions: { refusal: async () => refusal } });
