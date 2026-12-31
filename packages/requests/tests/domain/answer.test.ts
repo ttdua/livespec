@@ -332,3 +332,13 @@ test("Comments of an approval reach the asker", () => {
     "Chose: Approve\nNotes: Good\nPer-IP cap (requirement/d-1): Name the limit",
   ]);
 });
+
+test("Proposal on another kind", () => {
+  const d = decideAnswer(
+    openRequest(),
+    { optionId: "a", proposal: [], contentVersion: CV },
+    { contentVersion: CV, findings: undefined, conditions: undefined },
+    facts(),
+  );
+  expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
+});

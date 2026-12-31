@@ -65,6 +65,11 @@ describe("Shaping review decides its Shaping", () => {
     expect(h.drafts.cleared).toEqual([`request:${review.id}`]);
   });
 
+  test("an approval with a reviewed proposal is accepted", async () => {
+    const done = must(await user.answer(review.id, { ...(await approval()), proposal: [] }));
+    expect(done.state.stage).toBe("answered");
+  });
+
   test("Refused approval keeps the request open", async () => {
     const published = h.bus.published.length;
     h.reviewedShapings.refuse("amend-not-allowed", "change c-1 cannot be amended", {

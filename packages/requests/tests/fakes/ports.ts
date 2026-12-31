@@ -21,7 +21,9 @@ import type {
   ReviewFinding,
 } from "../../src/domain/request.ts";
 import type {
+  AnswerChecks,
   AnswerDrafts,
+  AnswerUnits,
   AskerSessions,
   DefineGateConditions,
   EvidenceResolver,
@@ -235,6 +237,71 @@ export class FakeReviewedShapings implements ReviewedShapings {
     return refusal === undefined
       ? ok(undefined)
       : err(domainError(refusal.code, refusal.message, refusal.details));
+  }
+}
+
+/**
+ * Runs a real transaction on `db` with checks over the given fakes. `reads` lists the checks read
+ * through a unit.
+ */
+export class FakeAnswerUnits implements AnswerUnits {
+  readonly reads: ("evidence" | "findings" | "conditions")[] = [];
+  private hook: (() => Promise<void> | void) | undefined;
+
+  constructor(
+    private readonly db: Kysely<OutboxTables & RequestsTables>,
+    private readonly clock: Clock,
+    private readonly fakes: {
+      evidence: FakeEvidenceResolver;
+      findings: FakeReviewFindings;
+      conditions: FakeDefineGateConditions;
+    },
+  ) {}
+
+  /** Runs `hook` once, before the next transaction opens. */
+  beforeStore(hook: () => Promise<void> | void): void {
+    this.hook = hook;
+  }
+
+  /** The reads of the fakes that did not go through a unit. */
+  readsOutside(): number {
+    const { evidence, findings, conditions } = this.fakes;
+    return (
+      evidence.calls.length + findings.calls.length + conditions.calls.length - this.reads.length
+    );
+  }
+
+  async transact<T>(
+    work: (unit: RequestUnit, checks: AnswerChecks) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>> {
+    const hook = this.hook;
+    this.hook = undefined;
+    await hook?.();
+    return transact(this.db, this.clock, (unit: RequestUnit) => work(unit, this.checks()));
+  }
+
+  private checks(): AnswerChecks {
+    const { evidence, findings, conditions } = this.fakes;
+    return {
+      evidence: {
+        resolveMany: (projectId, refs) => {
+          this.reads.push("evidence");
+          return evidence.resolveMany(projectId, refs);
+        },
+      },
+      findings: {
+        ofPhase: (query) => {
+          this.reads.push("findings");
+          return findings.ofPhase(query);
+        },
+      },
+      conditions: {
+        refusal: (query) => {
+          this.reads.push("conditions");
+          return conditions.refusal(query);
+        },
+      },
+    };
   }
 }
 

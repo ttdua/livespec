@@ -67,18 +67,26 @@ async function loadForgeItems(
   return cited.filter((_, i) => answers[i]?.status === "unread").map((c) => c.reference);
 }
 
-/**
- * Change references through the changes repository (one `byIds`), every other kind through the
- * reference index (one `resolveMany`); results in input order. Loading reads issues and pull
- * requests only.
- */
+/** `resolve` with a `load` that reads the cited issues and pull requests only. */
 export function evidenceResolverOf(
-  changes: Pick<ChangeRepository, "byIds">,
-  search: Pick<ReferenceSearch, "resolveMany">,
+  resolve: Pick<EvidenceResolver, "resolveMany">,
   forgeItems: Pick<ForgeItemsService, "load">,
 ): EvidenceResolver {
   return {
     load: (projectId, refs) => loadForgeItems(forgeItems, projectId, refs),
+    resolveMany: (projectId, refs) => resolve.resolveMany(projectId, refs),
+  };
+}
+
+/**
+ * Change references through the changes repository (one `byIds`), every other kind through the
+ * reference index (one `resolveMany`); results in input order.
+ */
+export function evidenceVersionsOf(
+  changes: Pick<ChangeRepository, "byIds">,
+  search: Pick<ReferenceSearch, "resolveMany">,
+): Pick<EvidenceResolver, "resolveMany"> {
+  return {
     resolveMany: async (projectId, refs) => {
       const changeRefs = refs.filter((r) => r.kind === "change");
       const otherRefs = refs.filter((r) => r.kind !== "change");

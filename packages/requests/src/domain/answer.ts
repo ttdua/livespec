@@ -20,6 +20,8 @@ export type AnswerInput = Readonly<{
   ownAnswer?: string;
   notes?: string;
   comments?: readonly InlineComment[];
+  /** The reviewed proposal of a Shaping review, unread. */
+  proposal?: unknown;
   contentVersion: string;
 }>;
 
@@ -38,6 +40,9 @@ const OWN = "own";
 
 function shapeProblem(input: AnswerInput, r: Request): string | undefined {
   if (input.optionId === undefined || input.optionId === "") return "an option is required";
+  if (input.proposal !== undefined && r.kind !== "shaping-review") {
+    return "only a Shaping review takes a proposal";
+  }
   if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
     return "an own answer needs text";
   }
@@ -84,7 +89,7 @@ const conditionsRefusal = ({ code, message, details }: DomainError<string>) =>
     ...(details === undefined ? {} : { details }),
   });
 
-/** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
+/** Refusal order: invalid-answer (incl. missing notes and a proposal on another kind), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
 export function decideAnswer(
   r: Request,
   input: AnswerInput,

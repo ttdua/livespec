@@ -21,6 +21,7 @@ import { decideAnswer } from "../../src/domain/answer.ts";
 import { decideWithdraw } from "../../src/domain/rounds.ts";
 import type { Request } from "../../src/domain/request.ts";
 import {
+  FakeAnswerUnits,
   FakeAskerSessions,
   FakeDefineGateConditions,
   FakeEvidenceResolver,
@@ -128,10 +129,12 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
   const tracer = recordingTracer();
   const logger = recordingLogger();
   const repos = options.repos ?? sqliteRequestRepositories;
+  const answerUnits = new FakeAnswerUnits(store.db, clock, fakes);
   const deps: UserAnswersDeps = {
     db: store.db,
     repos,
     ...fakes,
+    answerUnits,
     clock,
     ids: new SequentialIdGenerator(),
     bus,
@@ -165,6 +168,7 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
     tracer,
     logger,
     ...fakes,
+    answerUnits,
     repo: () => sqliteRequestRepositories(store.db),
     eventTypes: () => bus.published.map((e) => e.type),
     dispose: () => store.dispose(),

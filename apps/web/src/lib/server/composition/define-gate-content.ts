@@ -4,13 +4,16 @@ import {
   type DefineGateFacts,
 } from "@livespec/changes";
 import type { ChangeId, ProjectId } from "@livespec/contracts";
-import type { DurableDocs, SpecDraft } from "@livespec/durable-docs";
+import type { SpecDraft, ValidationIssue } from "@livespec/durable-docs";
 import type { DefineGateConditions } from "@livespec/requests";
 
 /** The reads behind the content of a Define gate. */
 export type GateContentSources = {
   readonly documents: { document(id: ChangeId): Promise<ChangeDocument | undefined> };
-  readonly docs: Pick<DurableDocs, "draft" | "validate">;
+  readonly docs: {
+    draft(p: ProjectId, c: ChangeId): Promise<SpecDraft | undefined>;
+    validate(p: ProjectId, c: ChangeId): Promise<readonly ValidationIssue[]>;
+  };
 };
 
 export type GateContent = Pick<DefineGateFacts, "hasDelta" | "document" | "docIssues"> &

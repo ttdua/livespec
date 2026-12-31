@@ -6,9 +6,11 @@ import type { InlineComment, Request, RequestErrorCode, ThreadMessage } from "..
 import { decideRequestChanges, type ChangesInput } from "../domain/rounds.ts";
 import { decideDiscuss } from "../domain/thread.ts";
 import { readRepo, type RequestsServiceDeps, type UserAnswersDeps } from "../server/deps.ts";
+import type { AnswerChecks } from "../server/ports.ts";
 import { gateReport, resolveEvidence } from "../server/reads.ts";
 import { answerReview, requestReviewChanges } from "../server/review-answers.ts";
 import { noFacts, notFound, runCommand, type RequestResult } from "../server/run-command.ts";
+import { inAnswerUnit } from "./answer-unit.ts";
 
 export type UserAnswers = {
   answer(
@@ -18,6 +20,8 @@ export type UserAnswers = {
       ownAnswer?: string;
       notes?: string;
       comments?: InlineComment[];
+      /** A reviewed proposal, for a Shaping review only. */
+      proposal?: unknown;
       contentVersion: string;
     },
   ): Async<Request, RequestErrorCode>;
@@ -29,55 +33,46 @@ export type UserAnswers = {
 };
 
 /** The content version at submit, from one resolver call over the request's evidence. */
-async function submitVersion(deps: RequestsServiceDeps, request: Request): Promise<string> {
-  const { evidence } = await resolveEvidence(deps, request);
+async function submitVersion(checks: AnswerChecks, request: Request): Promise<string> {
+  const { evidence } = await resolveEvidence(checks.evidence, request);
   return contentVersion(request.revision, evidence);
 }
 
 /** Asks the conditions of a Define gate; other requests have none. */
-async function gateConditions(deps: RequestsServiceDeps, request: Request) {
+async function gateConditions(checks: AnswerChecks, request: Request) {
   const { kind, subject, projectId } = request;
   if (kind !== "define-gate" || subject.kind !== "change") return undefined;
-  return deps.conditions.refusal({ projectId, changeId: subject.changeId });
+  return checks.conditions.refusal({ projectId, changeId: subject.changeId });
 }
 
-async function answerContext(
-  deps: RequestsServiceDeps,
-  request: Request,
-): Promise<RequestResult<AnswerContext>> {
-  const version = await submitVersion(deps, request);
-  return ok({
-    contentVersion: version,
-    findings: await gateReport(deps, request),
-    conditions: await gateConditions(deps, request),
-  });
+async function answerContext(checks: AnswerChecks, request: Request): Promise<AnswerContext> {
+  return {
+    contentVersion: await submitVersion(checks, request),
+    findings: await gateReport(checks.findings, request),
+    conditions: await gateConditions(checks, request),
+  };
 }
 
-async function answerRequest(
-  deps: RequestsServiceDeps,
+const answerRequest = (
+  deps: UserAnswersDeps,
   span: Span,
   id: RequestId,
   input: AnswerInput,
-): Promise<RequestResult<Request>> {
-  const ran = await runCommand(deps, span, id, {
-    gather: (read) => answerContext(deps, read),
-    decide: (request, ctx, f) => decideAnswer(request, input, ctx, f),
-  });
-  return ran.ok ? ok(ran.value.outcome.request) : ran;
-}
+): Promise<RequestResult<Request>> =>
+  inAnswerUnit(deps, span, id, async (request, checks, f) =>
+    decideAnswer(request, input, await answerContext(checks, request), f),
+  );
 
-async function changeRequest(
-  deps: RequestsServiceDeps,
+const changeRequest = (
+  deps: UserAnswersDeps,
   span: Span,
   id: RequestId,
   input: ChangesInput,
-): Promise<RequestResult<Request>> {
-  const ran = await runCommand(deps, span, id, {
-    gather: async (read) => ok({ contentVersion: await submitVersion(deps, read) }),
-    decide: (request, ctx, f) => decideRequestChanges(request, input, ctx, f),
+): Promise<RequestResult<Request>> =>
+  inAnswerUnit(deps, span, id, async (request, checks, f) => {
+    const version = await submitVersion(checks, request);
+    return decideRequestChanges(request, input, { contentVersion: version }, f);
   });
-  return ran.ok ? ok(ran.value.outcome.request) : ran;
-}
 
 type AnswerCommand<I> = (
   deps: UserAnswersDeps,
