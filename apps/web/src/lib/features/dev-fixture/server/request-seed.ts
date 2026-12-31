@@ -168,6 +168,16 @@ async function seedGate(ctx: Ctx): Promise<RequestId> {
   });
 }
 
+/** A gate of a kind without a view of its own. */
+async function seedPlanGate(ctx: Ctx): Promise<RequestId> {
+  return openRequest(ctx, "plan-gate", {
+    ask: "Approve the plan of the per-IP cap?",
+    whyNow: "The build starts from it",
+    evidence: [await citedReference(ctx)],
+    ifNotAnswered: { blocking: true, onLater: "The change waits" },
+  });
+}
+
 async function seedGateAwaiting(ctx: Ctx): Promise<RequestId> {
   const id = await seedGate(ctx);
   const { contentVersion } = unwrap(await ctx.ports.requests.get(id));
@@ -237,7 +247,7 @@ async function seedLarge(ctx: Ctx): Promise<RequestId> {
   return id;
 }
 
-const SEEDS: Record<RequestScenario, { phase: "define" | "build"; seed: Seed }> = {
+const SEEDS: Record<RequestScenario, { phase: "define" | "plan" | "build"; seed: Seed }> = {
   question: { phase: "build", seed: (ctx) => seedQuestion(ctx) },
   "not-blocking": { phase: "build", seed: (ctx) => seedQuestion(ctx, false) },
   "needs-notes": { phase: "build", seed: seedNeedsNotes },
@@ -248,6 +258,7 @@ const SEEDS: Record<RequestScenario, { phase: "define" | "build"; seed: Seed }> 
   withdrawn: { phase: "build", seed: seedWithdrawn },
   small: { phase: "build", seed: seedSmall },
   large: { phase: "build", seed: seedLarge },
+  "plan-gate": { phase: "plan", seed: seedPlanGate },
 };
 
 /** The specs of `seedSpecs` with every delta applied, so the cited requirement is not locked. */

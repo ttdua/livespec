@@ -5,3 +5,4 @@ export * from "./domain/reference-of.ts";
 export * from "./domain/text-segments.ts";
 export * from "./domain/views.ts";
 export * from "./domain/item-project.ts";
+export * from "./domain/text-diff.ts";

@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-26T02:17:09.336Z",
+  "createdAt": "2026-12-31T06:28:32.050Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap radio \"Approve\" in \"Approve the spec of the per-IP cap?\"",
+        "summary": "tap radio \"Approve\" in \"Approve the plan of the per-IP cap?\"",
         "target": {
           "role": "radio",
           "name": "Approve",
-          "within": "Approve the spec of the per-IP cap?"
+          "within": "Approve the plan of the per-IP cap?"
         }
       }
     ],
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Selected the Approve radio button only; no button was clicked.",
-    "startPath": "/?d=request:01a2b023-0fa6-7252-9ff0-74a742b97032",
-    "endPath": "/?d=request:01a2b023-0fa6-7252-9ff0-74a742b97032",
+    "summary": "Selected the Approve radio button only; it is checked, and no button was clicked.",
+    "startPath": "/?d=request:01a2cac8-8ee6-764c-89d3-56d6a824a29a",
+    "endPath": "/?d=request:01a2cac8-8ee6-764c-89d3-56d6a824a29a",
     "endAnchors": [
       {
         "role": "radio",
@@ -45,7 +45,7 @@
         "name": "Approve"
       }
     ],
-    "endWaitMs": 12485,
+    "endWaitMs": 13978,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

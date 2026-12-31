@@ -12,11 +12,13 @@
     draft: AnswerDraftHook;
     /** An answer is on its way. */
     locked: boolean;
+    /** The request takes no more comments, so only the earlier ones are shown. */
+    closed?: boolean;
     /** The user's comments on this item in earlier rounds. */
     earlier: readonly Readonly<{ round: number; text: string }>[];
   }
 
-  let { target, label, draft, locked, earlier }: Props = $props();
+  let { target, label, draft, locked, closed = false, earlier }: Props = $props();
   const comments = useComments({ draft: () => draft, locked: () => locked });
   const name = $derived(`Comment on ${plainText(label)}`);
 </script>
@@ -29,7 +31,7 @@
       {/each}
     </ul>
   {/if}
-  {#if comments.isOpen(target)}
+  {#if !closed && comments.isOpen(target)}
     <form class="w-full" onsubmit={(event) => event.preventDefault()}>
       <Textarea
         aria-label={name}
@@ -41,7 +43,7 @@
         {@attach comments.focused(target)}
       />
     </form>
-  {:else}
+  {:else if !closed}
     <Button variant="ghost" size="xs" disabled={locked} onclick={() => comments.open(target)}>
       {name}
     </Button>

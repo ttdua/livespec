@@ -12,6 +12,7 @@ export const REQUEST_SCENARIOS = [
   "withdrawn",
   "small",
   "large",
+  "plan-gate",
 ] as const;
 
 export type RequestScenario = (typeof REQUEST_SCENARIOS)[number];

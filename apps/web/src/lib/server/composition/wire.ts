@@ -221,6 +221,7 @@ import { bindForgeItems } from "./wire-forge-items.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindRequestDialog } from "./wire-request-dialog.ts";
+import { bindReviewViews } from "./wire-review-views.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindScouts } from "./wire-scouts.ts";
@@ -900,7 +901,7 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  const services = bindRequestDialog(bindFixLoop(registry, a));
+  const services = bindReviewViews(bindRequestDialog(bindFixLoop(registry, a)));
   const scope = bindEffects(
     bindTimelines(
       bindChat(
