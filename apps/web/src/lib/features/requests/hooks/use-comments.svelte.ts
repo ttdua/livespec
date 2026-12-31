@@ -14,7 +14,7 @@ export interface Comments {
   focused(target: string): Attachment<HTMLElement>;
   /** Stores `comment` in the draft, unless locked. */
   write(comment: CommentView): void;
-  /** Call it when the editor of `target` loses the focus: a blank comment goes, unless locked. */
+  /** Call it when the editor of `target` loses the focus: a blank comment and its box go, unless locked. */
   left(target: string): void;
 }
 
@@ -63,7 +63,9 @@ class CommentsState implements Comments {
     if (this.#input.locked()) return;
     const draft = this.#input.draft();
     const kept = withoutBlankComments(draft.value.comments, target);
-    if (kept.length < draft.value.comments.length) draft.setComments(kept);
+    if (kept.length === draft.value.comments.length) return;
+    this.#opened.delete(target);
+    draft.setComments(kept);
   };
 }
 
