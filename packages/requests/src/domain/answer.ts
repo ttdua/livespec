@@ -38,12 +38,10 @@ export type AnswerContext = Readonly<{
 
 const OWN = "own";
 
-const MISPLACED_PROPOSAL = "only a Shaping review takes a proposal";
-
 function shapeProblem(input: AnswerInput, r: Request): string | undefined {
   if (input.optionId === undefined || input.optionId === "") return "an option is required";
   if (input.proposal !== undefined && r.kind !== "shaping-review") {
-    return MISPLACED_PROPOSAL;
+    return "only a Shaping review takes a proposal";
   }
   if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
     return "an own answer needs text";
@@ -99,10 +97,7 @@ export function decideAnswer(
   f: Facts,
 ): Decision {
   const problem = shapeProblem(input, r);
-  if (problem !== undefined) {
-    const details = problem === MISPLACED_PROPOSAL ? { reason: "proposal" } : undefined;
-    return refuse("invalid-answer", problem, details);
-  }
+  if (problem !== undefined) return refuse("invalid-answer", problem);
   const optionId = input.optionId ?? "";
   const open = requireOpen(r);
   if (!open.ok) return open;
