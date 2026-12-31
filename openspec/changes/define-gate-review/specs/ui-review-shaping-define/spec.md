@@ -30,7 +30,7 @@ While a Shaping review can be answered, the user SHALL be able to edit the name,
 
 #### Scenario: Rename and approve
 - **WHEN** the user renames `rate-limit` to `request-limit`, sets its priority to High and approves
-- **THEN** the review shows the approval and the change as `request-limit`, and the project's board lists the change `request-limit` with priority high
+- **THEN** the review shows the approval and the change as `request-limit` with priority high, and the project's board lists the change `request-limit`
 
 #### Scenario: Edits survive closing
 - **WHEN** the user renames a change, closes the dialog and opens the review again

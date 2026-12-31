@@ -69,6 +69,6 @@ Blocked by: 8
 
 Blocked by: 5, 9
 
-- [ ] 10.1 One replayed journey per user scenario, with recordings and the scenario ↔ journey matrix
-- [ ] 10.2 Design documents
-- [ ] 10.3 Full gate and the check of every case of #456
+- [x] 10.1 One replayed journey per user scenario, with recordings and the scenario ↔ journey matrix
+- [x] 10.2 Design documents
+- [x] 10.3 Full gate and the check of every case of #456

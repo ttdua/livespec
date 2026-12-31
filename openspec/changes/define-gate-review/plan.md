@@ -294,7 +294,7 @@ Copy of the views: `The spec was edited after the question was asked. You see th
 - Modify: `tests/journeys/request-read.journey.ts`, `.e2e/cache/**`, `docs/design/workbench/{10-user-and-web-ui,30-platform}.md`
 - Test: `tests/repo/journeys.test.ts` (unchanged, must pass)
 
-- [ ] **Step 1:** `review-shaping.journey.ts` and `review-define-gate.journey.ts`: the journeys marked S and G below, each an `agent.act` per user action followed by an `expect`. "Rename and approve" expects `request-limit` in the dialog after the answer, then opens the board and expects `request-limit` with priority high.
+- [ ] **Step 1:** `review-shaping.journey.ts` and `review-define-gate.journey.ts`: the journeys marked S and G below, each an `agent.act` per user action followed by an `expect`. "Rename and approve" expects `request-limit` in the dialog after the answer, with priority high, then opens the board and expects `request-limit`. The board row shows no priority (`ui-board`, "Board row content"); corrected during apply.
 - [ ] **Step 2:** `request-read.journey.ts` gains "Comments of an earlier round".
 - [ ] **Step 3:** `task e2e:journeys:record -- --workers 1`, `bun fmt --no-script .e2e/cache`, `task e2e:journeys:replay` → PASS. No native action is added without a recorded attempt that fails.
 - [ ] **Step 4:** `10-user-and-web-ui.md`: the Shaping review (what is editable), the Define gate (newest draft, comments by item) and "what is shown is what is answered". `30-platform.md` section 7: R3 names `AnswerUnits`; the table gets "Checks of a user's answer (`requests`) | R2 | follows".
