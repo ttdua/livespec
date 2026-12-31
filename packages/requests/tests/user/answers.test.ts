@@ -137,6 +137,23 @@ describe("answer", () => {
     expect(res.ok).toBe(true);
   });
 
+  test("Comments of an approval reach the asker", async () => {
+    const g = must(await h.service.open(gate("define-gate")));
+    const comments = [{ target: "requirement/d-1", label: "Per-IP cap", text: "Name the limit" }];
+    must(
+      await user.answer(g.id, {
+        optionId: "approve",
+        notes: "Good",
+        comments,
+        contentVersion: await versionOf(g.id),
+      }),
+    );
+    await h.runInputs();
+    expect(h.inputs.inputs.map((i) => [i.sessionId, i.class, i.text])).toEqual([
+      [S1, "answer", "Chose: Approve\nNotes: Good\nPer-IP cap (requirement/d-1): Name the limit"],
+    ]);
+  });
+
   test("a refused answer keeps the draft", async () => {
     const r = must(await h.service.open(question()));
     expect(codeOf(await user.answer(r.id, { optionId: "zzz", contentVersion: "x" }))).toBe(

@@ -16,4 +16,11 @@ describe("Inline comments", () => {
     const comment = { target: "requirement/d-1", text: "Name the limit.\r\n\nAnd the window" };
     expect(commentLines([comment])).toEqual(["requirement/d-1: Name the limit. And the window"]);
   });
+
+  test("every kind of line break becomes a space", () => {
+    const text = "a\vb\fc\u0085d\u2028e\u2029f";
+    expect(commentLines([{ target: "requirement/d-1", text }])).toEqual([
+      "requirement/d-1: a b c d e f",
+    ]);
+  });
 });
