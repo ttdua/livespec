@@ -55,8 +55,8 @@ Blocked by: 6
 
 Blocked by: 7
 
-- [ ] 8.1 View of the brief and preview of its names, with their queries
-- [ ] 8.2 Editable proposed changes, dependency graph, findings and comments, registered for the Shaping review
+- [x] 8.1 View of the brief and preview of its names, with their queries
+- [x] 8.2 Editable proposed changes, dependency graph, findings and comments, registered for the Shaping review
 
 ## 9. Dev fixture and technical checks
 
