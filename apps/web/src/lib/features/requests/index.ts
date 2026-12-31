@@ -1,3 +1,5 @@
+export { default as CommentBox } from "./components/CommentBox.svelte";
+export { default as LostComments } from "./components/LostComments.svelte";
 export { requestKind, requestKindViews } from "./kinds.ts";
 export {
   registerRequestViews,

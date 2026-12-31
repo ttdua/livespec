@@ -13,6 +13,12 @@ const EMPTY_DRAFT: AnswerDraft = { choice: null, ownAnswer: "", notes: "", comme
 /** The key of the stored draft of request `id`. */
 export const answerDraftKey = (id: string): string => `request:${id}`;
 
+/** `draft` with `edits`; `undefined` drops the key, because a draft is stored as JSON. */
+export function withEdits(draft: AnswerDraft, edits: unknown): AnswerDraft {
+  const { edits: _, ...rest } = draft;
+  return edits === undefined ? rest : { ...rest, edits };
+}
+
 /** The draft without a choice the content no longer offers; the texts and comments stay. */
 export function offeredDraft(draft: AnswerDraft, mode: AnswerMode): AnswerDraft {
   const choice = draft.choice === null ? undefined : parseChoice(draft.choice);

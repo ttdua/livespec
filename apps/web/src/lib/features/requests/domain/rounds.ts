@@ -13,11 +13,11 @@ export const earlierRounds = (r: RequestView): readonly EarlierRound[] =>
     .filter(isClosed)
     .filter((round) => round.round < r.round)
     .toSorted((a, b) => a.round - b.round)
-    .map(({ round, content, outcome, notes }) => ({
+    .map(({ round, content, outcome, notes, comments }) => ({
       round,
       ask: content.ask,
       whyNow: content.whyNow,
       evidence: shownEvidence(content.evidence),
       options: optionViews(content.options),
-      outcome: { kind: outcome, notes: notes ?? "" },
+      outcome: { kind: outcome, notes: notes ?? "", comments: comments ?? [] },
     }));

@@ -19,10 +19,15 @@ export type OptionView = Readonly<{
   requiresNotes: boolean;
 }>;
 
+/** A comment on an item of a request; `target` names the item and `label` is what a person reads. */
+export type CommentView = Readonly<{ target: string; label?: string; text: string }>;
+
+type Comments = readonly CommentView[];
+
 export type RequestOutcome =
-  | Readonly<{ kind: "answered"; text: string; notes: string; at: string }>
+  | Readonly<{ kind: "answered"; text: string; notes: string; comments: Comments; at: string }>
   | Readonly<{ kind: "withdrawn"; reason: string; at: string }>
-  | Readonly<{ kind: "changes-requested"; notes: string; at: string }>;
+  | Readonly<{ kind: "changes-requested"; notes: string; comments: Comments; at: string }>;
 
 export type AnswerMode =
   | Readonly<{
@@ -32,12 +37,13 @@ export type AnswerMode =
       requestChanges: boolean;
       later: boolean;
     }>
-  | Readonly<{ kind: "awaiting"; notes: string }>
+  | Readonly<{ kind: "awaiting"; notes: string; comments: Comments }>
   | Readonly<{ kind: "closed"; outcome: RequestOutcome }>;
 
 export type RoundOutcome = Readonly<{
   kind: "answered" | "changes-requested" | "withdrawn";
   notes: string;
+  comments: Comments;
 }>;
 
 export type EarlierRound = Readonly<{
@@ -109,5 +115,7 @@ export type AnswerDraft = Readonly<{
   choice: string | null;
   ownAnswer: string;
   notes: string;
-  comments: readonly Readonly<{ target: string; text: string }>[];
+  comments: Comments;
+  /** What a main view lets the user change, in its own shape. */
+  edits?: unknown;
 }>;

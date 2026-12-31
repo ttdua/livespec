@@ -143,7 +143,7 @@ describe("request content", () => {
           requiresNotes: false,
         },
       ],
-      outcome: { kind: "changes-requested", notes: "Split the scenario" },
+      outcome: { kind: "changes-requested", notes: "Split the scenario", comments: [] },
     });
     expect(earlier[1]).toMatchObject({ ask: "Second ask", evidence: [{ sessionId: "s-99" }] });
   });

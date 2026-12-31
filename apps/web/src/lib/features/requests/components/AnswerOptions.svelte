@@ -8,9 +8,11 @@
   import * as RadioGroup from "#lib/shared/components/ui/radio-group/index.ts";
   import { Textarea } from "#lib/shared/components/ui/textarea/index.ts";
   import { answerChoices, type AnswerMode, type RequestDialogView } from "../domain.ts";
+  import { requestView } from "../request-views.ts";
   import type { AnswerDraftHook } from "../requests.types.ts";
   import { useAnswerForm } from "../hooks/use-answer-form.svelte.ts";
   import { useRefusalFocus } from "../hooks/use-refusal-focus.svelte.ts";
+  import type { ShownContentState } from "../hooks/use-shown-content.svelte.ts";
   import type { SubmitLock } from "../hooks/use-submit-lock.svelte.ts";
   import { useSubmitShortcut } from "../hooks/use-submit-shortcut.svelte.ts";
 
@@ -19,13 +21,14 @@
     mode: Extract<AnswerMode, { kind: "form" }>;
     draft: AnswerDraftHook;
     lock: SubmitLock;
+    shown: ShownContentState;
     stale: boolean;
     itemVersion: string;
     dialogKey: string;
     top: boolean;
   }
 
-  let { view, mode, draft, lock, stale, itemVersion, dialogKey, top }: Props = $props();
+  let { view, mode, draft, lock, shown, stale, itemVersion, dialogKey, top }: Props = $props();
   const uid = $props.id();
   const dialogs = getDialogStack();
   let element = $state<HTMLFormElement | null>(null);
@@ -35,6 +38,8 @@
     view: () => view,
     draft: untrack(() => draft),
     lock: untrack(() => lock),
+    shown: untrack(() => shown),
+    hasMain: () => requestView(view.kind)?.Main !== undefined,
     stale: () => stale,
     itemVersion: () => itemVersion,
     instance: uid,
@@ -63,11 +68,15 @@
   <input {...fields.ownAnswer.as("hidden", draft.value.ownAnswer)} />
   <input {...fields.notes.as("hidden", draft.value.notes)} />
   <input {...fields.contentVersion.as("hidden", view.contentVersion)} />
-  {#each draft.value.comments as comment, i (i)}
+  <input {...fields.proposal.as("hidden", answer.additions.proposal)} />
+  {#each answer.additions.comments as comment, i (i)}
     {const field = $derived(fields.comments[i])}
     {#if field !== undefined}
       <input {...field.target.as("hidden", comment.target)} />
       <input {...field.text.as("hidden", comment.text)} />
+      {#if comment.label !== undefined}
+        <input {...field.label.as("hidden", comment.label)} />
+      {/if}
     {/if}
   {/each}
 
@@ -151,6 +160,11 @@
     {#each answer.formIssues as message (message)}<p>{message}</p>{/each}
   </div>
 
+  <div id="{uid}-content" role="status" class="shrink-0 text-xs text-muted-foreground empty:-mt-2">
+    {#if answer.block !== undefined}<p>{answer.block}</p>{/if}
+    {#if answer.hint !== undefined}<p>{answer.hint}</p>{/if}
+  </div>
+
   <div class="flex shrink-0 items-center justify-between gap-2">
     <div class="flex min-w-0 items-center gap-2">
       {#if mode.later}
@@ -172,9 +186,9 @@
     </div>
     <Button
       type="submit"
-      aria-describedby="{uid}-version"
+      aria-describedby="{uid}-version {uid}-content"
       aria-disabled={answer.blocked}
-      disabled={answer.outdated && !answer.sending}
+      disabled={(answer.outdated || answer.block !== undefined) && !answer.sending}
       class="aria-disabled:opacity-50"
     >
       Submit answer

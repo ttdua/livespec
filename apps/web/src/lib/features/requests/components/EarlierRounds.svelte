@@ -5,6 +5,7 @@
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
   import * as Collapsible from "#lib/shared/components/ui/collapsible/index.ts";
   import { outcomeLabel, type EarlierRound } from "../domain.ts";
+  import CommentList from "./CommentList.svelte";
   import EvidenceList from "./EvidenceList.svelte";
 
   interface Props {
@@ -51,6 +52,11 @@
           <span class="font-medium">{outcomeLabel(round.outcome.kind)}</span>
           <RichText {projectId} text={round.outcome.notes} />
         </p>
+        <CommentList
+          {projectId}
+          comments={round.outcome.comments}
+          label="Round {round.round} comments"
+        />
       </section>
     {/each}
   </Collapsible.Content>
