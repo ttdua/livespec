@@ -5,3 +5,4 @@ export { default as ShapingLabel } from "./components/ShapingLabel.svelte";
 export { resolveForgeItem, resolveRef } from "./remote/references.remote.ts";
 export { useReferenceChip } from "./hooks/use-reference-chip.svelte.ts";
 export { default as LiveChip } from "./components/LiveChip.svelte";
+export { default as TextDiff } from "./components/TextDiff.svelte";
