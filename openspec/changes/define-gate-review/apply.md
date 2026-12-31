@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `define-gate-review`
-**Iteration**: `1`
-**Applied at**: `2026-12-31 21:03`
+**Iteration**: `2`
+**Applied at**: `2026-12-31 23:35`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task and final review: `superspec.task-reviewer`)
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `d5251323..0dd30d21` (the commit of this receipt follows it)
-- **Count**: `53`, lane merges included
+- **Range**: `d5251323..23877c10` (the commit of this receipt follows it); iteration 2 is `efb2a521..23877c10`
+- **Count**: `60`, lane merges included
 - Nothing is pushed.
 
 ---
@@ -33,16 +33,26 @@
 
 ## Checks
 
-All on `0dd30d21`, one after the other under `caffeinate`. After it only documents changed.
+All on `23877c10`, one after the other under `caffeinate`. After it only documents changed.
 
 | Check | Result |
 |---|---|
-| `task check` | exit 0; 14053 pass, 4 skip, 0 fail |
+| `task check` | exit 201; 14068 pass, 4 skip, 1 fail, see below |
 | `task test:os` | exit 0 |
-| `task e2e:technical:replay` | exit 0; 345 of 345 |
+| `task e2e:technical:replay` | exit 0; 349 of 349 |
 | `task e2e:journeys:replay` | exit 0; 320 of 320 |
 
+- The one failure is `tests/repo/lint-skip.test.ts` "a killed lint runs again: lint:ts". It does not come from this change: the test, its stubs and `Taskfile.yml` are the same as on `main` (#474). Alone it passed 6 of 6 times; with every core busy it failed 1 of 25. The cause was not found.
 - On a loaded machine "Merged on the forge during a push" (squash, rebase) reached its 5 s limit several times in the lanes, also on the unchanged base. It passed in the run above.
+
+### Iteration 2
+
+The first verify failed (`91ebdba1`): the raw text of a Define gate left out a file in which only the target or version of a reference changed.
+
+- **Root cause:** `raw-files.ts` replaced each reference by its label before it compared the texts. It came from a ruling of the parent in Task 7, made to keep ids off the screen.
+- **Fix:** the stored texts are compared; labels are put in only for showing, and a line that reads the same says `reference changed`. No id reaches the page.
+- With it: the three notices of a gate are asserted on the screen, the remote tests send a request of another kind, "Approval without words" is asserted on the created change, one JSDoc, one sentence of `design.md` and one scenario were corrected.
+- The pairing of lines was quadratic: a rewritten block of 3000 lines took over 12 s. It is linear now.
 
 ### Run with a real agent
 
@@ -100,10 +110,12 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 
 **Internal**, listed in `plan.md`
 - `inAnswerUnit`, `ApprovalInput`, `GateContentSources.docs`, `CommentBox.closed`, `CapabilityGroup.key`, the two view tokens.
+- `RawSpecFile` is `{ path, blocks: { lines: TextDiff; referenceChanged: boolean }[] }`; `textLines` is new in `features/references` (iteration 2).
 - `getShapingReview` reads again when the request version moves, not only the content version, because an approval leaves the latter as it is.
 
 **Spec changes made during apply**
 - `change-lifecycle` "Creating a change": the context package may hold notes; the code already took them.
+- `ui-review-shaping-define` "Differences of changed items": a line whose reference changed says so, with the scenario "Only a reference changes"; `ui-request-frame` "Small and large delta" names the one more batch its requirement allows (iteration 2).
 - `ui-review-shaping-define` "Rename and approve": the priority is checked in the review, the board lists the name. The row of the board is fixed by `ui-board` "Board row content" and shows no priority. Decided on the owner's instruction to follow the business rules.
 
 ---
@@ -122,6 +134,7 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 | 8 | `define-gate-review--task-8` | `487552cf..1747bf72` | PASS after 1 fix round | `fcf0939a` |
 | 9 | `define-gate-review--task-9` | `681396f6..87b0301c` | PASS after 1 fix round | `95542361` |
 | 10 | `define-gate-review--task-10` | `a86146b0..f77bed30` | CHANGES_REQUESTED for the priority on the board only; settled by the spec change above | `dd2d3a64` |
+| Iteration 2 | `define-gate-review--iter-2` | `efb2a521..41461bfc` | PASS; `41461bfc` read by the parent only | `23877c10` |
 | Final review | `define-gate-review--fixes` | `d5251323..dd2d3a64`, fixes `57471a61..99ad58fd` | PASS, fixes PASS | `0dd30d21` |
 
 - Read by the parent only: `c1b15105` (it restores `packages/requests` to the reviewed state), `2879f046` and `f77bed30` (small findings of passed reviews).
@@ -133,7 +146,7 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 
 - A comment is about the base name of the brief as submitted, also after a rename.
 - Invalid edits stop an approval, not Request changes; they are then not sent, and the view says so.
-- The raw spec text shows the label of a reference, not its id.
+- The raw spec text shows the label of a reference, not its id, and says when only the reference changed.
 - A scenario of the living spec that the agent removes stays visible as `Removed` and keeps its comment box; only one that existed in the draft alone is listed as gone.
 - Recordings that show the prompt set version were recorded again.
 
@@ -143,6 +156,8 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 
 - An answer covers the living items a delta changes only while the app fixes `specConcurrency` to `lock`. When `detect` becomes selectable, their versions have to count (design D12).
 - A requirement whose scenarios only changed their order reads `Changed` with every scenario unchanged; the raw text shows it.
+- Raw text: a line that moved and changed its reference at the same time reads as moved only; it is still shown as removed and added.
+- Entries: a reference that changed only its version shows as two chips that read the same, one removed and one added.
 - The stored text of a replaced brief can show the id of a change that does not exist. It was so before.
 - A blank comment can stay in the draft when the dialog closes while its box has the focus; it is never sent.
 - Issues cited only inside spec texts cause one refresh request; the budget allows it, no check covers it.
