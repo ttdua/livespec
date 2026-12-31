@@ -42,9 +42,11 @@ test("Name taken before the approval", async ({ agent, screen }) => {
 });
 
 test("Failed name preview is tried again", async ({ agent, context, screen }) => {
-  await openShaping(screen);
+  const { drive } = await openShaping(screen);
   await chooseAnswer(agent, screen, "Approve");
   await expect(submitButton(screen)).toBeEnabled();
+  // Taken before the preview, so only a read that succeeds can show the suffix.
+  await drive({ kind: "take-name", name: "request-limit" });
   await failNext(context, "previewNames");
   await agent.act("Replace the Name of the proposed change rate-limit with {name}", {
     params: { name: "request-limit" },
@@ -53,6 +55,8 @@ test("Failed name preview is tried again", async ({ agent, context, screen }) =>
   await expect(submitButton(screen)).toBeDisabled();
   await agent.act("Click the Try again button");
   await expect(alert(screen, UNREAD)).toHaveCount(0);
-  await expect(change(screen, "request-limit")).toBeVisible();
+  await expect(change(screen, "request-limit-2")).toContainText(
+    "Will be named request-limit-2, because request-limit is taken.",
+  );
   await expect(submitButton(screen)).toBeEnabled();
 });

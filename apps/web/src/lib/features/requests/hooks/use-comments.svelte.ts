@@ -61,11 +61,10 @@ class CommentsState implements Comments {
 
   left = (target: string): void => {
     if (this.#input.locked()) return;
+    if (this.text(target).trim() === "") this.#opened.delete(target);
     const draft = this.#input.draft();
     const kept = withoutBlankComments(draft.value.comments, target);
-    if (kept.length === draft.value.comments.length) return;
-    this.#opened.delete(target);
-    draft.setComments(kept);
+    if (kept.length < draft.value.comments.length) draft.setComments(kept);
   };
 }
 

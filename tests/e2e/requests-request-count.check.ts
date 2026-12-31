@@ -190,6 +190,8 @@ test("Small and large delta", async ({ launch, screen }) => {
   expect(large.count("getDefineGate")).toBe(1);
   // The chips inside the texts may add one reference batch and one forge batch to the frame's.
   for (const batch of ["resolveRef", "resolveForgeItem"]) {
+    expect(small.batches[batch], batch).toBeLessThanOrEqual(1);
+    expect(large.batches[batch], batch).toBeLessThanOrEqual(2);
     expect((large.batches[batch] ?? 0) - (small.batches[batch] ?? 0), batch).toBeLessThanOrEqual(1);
   }
   // Only the large delta cites issues; their copies are fresh, so no refresh is due.

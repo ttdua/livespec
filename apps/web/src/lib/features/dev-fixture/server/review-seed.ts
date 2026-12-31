@@ -14,6 +14,7 @@ import {
   unwrap,
   type StepContext,
 } from "./board-seed-steps.ts";
+import type { RequestScenario } from "../schemas/request-seed.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
 import { requirement, scenario } from "./specs-seed.ts";
 
@@ -140,10 +141,9 @@ export async function draftEvidence(
   ];
 }
 
-export type ShapingScenario =
-  "shaping-review" | "shaping-review-taken" | "shaping-review-no-change";
+export type ShapingScenario = Extract<RequestScenario, `shaping-review${string}`>;
 
-export const isShapingScenario = (name: string): name is ShapingScenario =>
+export const isShapingScenario = (name: RequestScenario): name is ShapingScenario =>
   name.startsWith("shaping-review");
 
 /** The brief of "Brief is shown in full". */

@@ -9,6 +9,7 @@ import { quietFor } from "./support/quiet-window.ts";
 import {
   answerGroup,
   banner,
+  notesBox,
   openRequest,
   region,
   submitButton,
@@ -66,6 +67,8 @@ test("Edited while open", async ({ agent, screen }) => {
   await expect(changedEntry(screen)).not.toContainText(EDITED_TEXT);
   await drive({ kind: "edit-draft", edit: "text" });
   await expect(banner(screen)).toBeVisible();
+  await quietFor(NOTHING_HAPPENS_MS, "the shown spec waits for the reload");
+  await expect(changedEntry(screen)).toContainText(ASKED_TEXT);
   await expect(changedEntry(screen)).not.toContainText(EDITED_TEXT);
   await reloadDialog(agent, screen);
   await expect(changedEntry(screen)).toContainText(EDITED_TEXT);
@@ -219,4 +222,12 @@ test("Blank comment is removed", async ({ agent, screen }) => {
   await expect(commentButton(screen, "Per-IP cap")).toBeVisible();
   await expect(commentBox(screen, "Per-IP cap")).toHaveCount(0);
   await expect.poll(() => getDraft(screen, `request:${id}`)).toMatchObject({ comments: [] });
+  // The typed note gives the step an effect to record: the box opens and closes within it.
+  await agent.act(
+    "Click the Comment on Retry after button, type nothing in the box it opens, then type {text} into the Notes field. That box is expected to close again by itself; report the step as done",
+    { params: { text: "no comment" } },
+  );
+  await expect(notesBox(screen)).toHaveValue("no comment");
+  await expect(commentButton(screen, "Retry after")).toBeVisible();
+  await expect(commentBox(screen, "Retry after")).toHaveCount(0);
 });
