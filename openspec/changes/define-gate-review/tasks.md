@@ -18,8 +18,8 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 3.1 Storage-free entry that checks and applies a proposal
-- [ ] 3.2 Edited fields as comments
+- [x] 3.1 Storage-free entry that checks and applies a proposal
+- [x] 3.2 Edited fields as comments
 
 ## 4. Approval of what the user saw
 
