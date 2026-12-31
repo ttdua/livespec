@@ -137,3 +137,41 @@ describe("spec entries", () => {
     expect(fields(superseded("gone"))?.at(-1)).toEqual(["Superseded by", "a decision"]);
   });
 });
+
+describe("a requirement of a removed capability", () => {
+  const living = [
+    items.capability("a", capability("alpha")),
+    items.capability("z", capability("zeta")),
+    items.requirement("r1", requirement("a", "One", 1)),
+    items.requirement("r2", requirement("a", "Two", 2)),
+  ];
+
+  test("is changed when moved out of it and removed when changed inside it", () => {
+    const changes = specChanges(living, [
+      ops.requirement("r1", "change", requirement("z", "One", 1)),
+      ops.requirement("r2", "change", requirement("a", "Two", 2, "Other.")),
+      ops.capability("a", "remove", null),
+    ]);
+    expect(
+      changes.capabilities.map((group) => [group.name, group.requirements.map(summary)]),
+    ).toEqual([
+      ["alpha", [["removed", "Two"]]],
+      ["zeta", [["changed", "One"]]],
+    ]);
+  });
+});
+
+describe("an operation under a removed capability", () => {
+  test("an added requirement still has its entry", () => {
+    const changes = specChanges(
+      [items.capability("a", capability("alpha"))],
+      [
+        ops.capability("a", "remove", null),
+        ops.requirement("r1", "add", requirement("a", "Orphan", 1)),
+      ],
+    );
+    expect(changes.capabilities.map((group) => group.requirements.map(summary))).toEqual([
+      [["new", "Orphan"]],
+    ]);
+  });
+});

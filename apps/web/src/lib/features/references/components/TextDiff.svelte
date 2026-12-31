@@ -18,9 +18,9 @@
 <span class="break-words whitespace-pre-wrap">
   {#each diff as part, i (i)}
     {#if part.kind === "added"}<ins class="bg-emerald-500/20 underline"
-        ><span class="sr-only">added </span>{@render words(part.text)}</ins
+        ><span class="sr-only">added&nbsp;</span>{@render words(part.text)}</ins
       >{:else if part.kind === "removed"}<del class="bg-destructive/15 line-through"
-        ><span class="sr-only">removed </span>{@render words(part.text)}</del
+        ><span class="sr-only">removed&nbsp;</span>{@render words(part.text)}</del
       >{:else}{@render words(part.text)}{/if}
   {/each}
 </span>

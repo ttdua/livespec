@@ -133,13 +133,13 @@ const removedCapabilities = (ops: readonly DeltaOp[]): ReadonlySet<DocId> =>
  */
 function touchedBy(living: ReadonlyMap<DocId, DocItem>, ops: readonly DeltaOp[]): Touched[] {
   const gone = removedCapabilities(ops);
-  const orphaned = (item: DocItem | undefined): boolean =>
+  const orphaned = (item: StoredTagged | undefined): boolean =>
     item?.kind === "requirement" && gone.has(item.content.capabilityId);
   const own = ops.flatMap((o): Touched[] => {
     const before = living.get(o.itemId);
-    const removed = o.op === "remove" || (before !== undefined && orphaned(before));
     if (o.op !== "add" && before === undefined) return [];
-    const after = removed ? undefined : written(o);
+    const next = o.op === "remove" ? undefined : written(o);
+    const after = before !== undefined && orphaned(next) ? undefined : next;
     const touched = { id: o.itemId, seq: o.seq, ...(after === undefined ? {} : { after }) };
     return [before === undefined ? touched : { ...touched, before }];
   });
