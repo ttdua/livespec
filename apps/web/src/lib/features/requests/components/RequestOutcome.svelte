@@ -3,6 +3,7 @@
   import { RichText } from "#lib/features/references/index.ts";
   import { messageTime } from "#lib/shared/domain/message-time.ts";
   import type { AnswerMode } from "../domain.ts";
+  import CommentList from "./CommentList.svelte";
 
   interface Props {
     projectId: string;
@@ -28,6 +29,7 @@
   {#if mode.kind === "awaiting"}
     <h3 id={uid} class="font-medium">Waiting for a revision</h3>
     <p class="break-words"><RichText {projectId} text={mode.notes} /></p>
+    <CommentList {projectId} comments={mode.comments} label="Comments" />
   {:else}
     {const outcome = $derived(mode.outcome)}
     <div class="flex items-center gap-2">
@@ -48,6 +50,7 @@
           <p class="break-words"><RichText {projectId} text={outcome.notes} /></p>
         </div>
       {/if}
+      <CommentList {projectId} comments={outcome.comments} label="Comments" />
     {/if}
   {/if}
 </section>

@@ -1,6 +1,6 @@
 import type { RequestKind } from "@livespec/contracts";
 import type { Component } from "svelte";
-import type { RequestDialogView } from "./domain.ts";
+import type { RequestDialogView, ShownContent } from "./domain.ts";
 import type { AnswerDraftHook } from "./requests.types.ts";
 
 /**
@@ -14,6 +14,14 @@ export type RequestViewProps = {
   draft: AnswerDraftHook;
   /** "Content changed" is shown. */
   stale: boolean;
+  /** An answer is on its way; comments and edits must not change. */
+  sending: boolean;
+  shown: {
+    /** Call it whenever what the view shows or adds to an answer changes. */
+    report(content: ShownContent): void;
+    /** Rises with each refused answer: what was read besides the content may be old. */
+    readonly refusals: number;
+  };
 };
 
 /** What a request kind adds to the common frame; a kind that needs no view omits `Main`. */

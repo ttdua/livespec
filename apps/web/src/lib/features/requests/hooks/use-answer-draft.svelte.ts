@@ -22,6 +22,7 @@ export function useAnswerDraft(
     setOwnAnswer: (ownAnswer) => edit({ ownAnswer }),
     setNotes: (notes) => edit({ notes }),
     setComments: (comments) => edit({ comments }),
+    setEdits: (edits) => edit({ edits }),
     clear: () => draft.clear(),
   };
 }

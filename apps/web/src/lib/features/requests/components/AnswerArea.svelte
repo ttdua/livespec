@@ -2,6 +2,7 @@
   import type { RequestDialogView } from "../domain.ts";
   import type { AnswerDraftHook } from "../requests.types.ts";
   import { useOutcomeFocus } from "../hooks/use-outcome-focus.svelte.ts";
+  import type { ShownContentState } from "../hooks/use-shown-content.svelte.ts";
   import type { SubmitLock } from "../hooks/use-submit-lock.svelte.ts";
   import AnswerOptions from "./AnswerOptions.svelte";
   import RequestOutcome from "./RequestOutcome.svelte";
@@ -10,13 +11,14 @@
     view: RequestDialogView;
     draft: AnswerDraftHook;
     lock: SubmitLock;
+    shown: ShownContentState;
     stale: boolean;
     itemVersion: string;
     dialogKey: string;
     top: boolean;
   }
 
-  let { view, draft, lock, stale, itemVersion, dialogKey, top }: Props = $props();
+  let { view, draft, lock, shown, stale, itemVersion, dialogKey, top }: Props = $props();
   const focus = useOutcomeFocus();
 </script>
 
@@ -28,6 +30,7 @@
         mode={view.answer}
         {draft}
         {lock}
+        {shown}
         {stale}
         {itemVersion}
         {dialogKey}

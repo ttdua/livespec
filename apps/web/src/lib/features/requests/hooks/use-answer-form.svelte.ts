@@ -3,9 +3,13 @@ import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
 import { activeWatches, dialogMutations } from "#lib/features/dialogs/index.ts";
 import {
+  answerAdditions,
+  approvalHint,
   isAnswerOutdated,
   REFUSAL_COPY,
+  submitBlock,
   submitWithStack,
+  type AnswerDraft,
   type AnswerField,
   type RequestDialogView,
 } from "../domain.ts";
@@ -13,6 +17,7 @@ import { answerRequest } from "../remote/requests.remote.ts";
 import { answerFailures, answerPreflightSchema } from "../schemas/answer.schema.ts";
 import type { AnswerDraftHook } from "../requests.types.ts";
 import { usePreflightIssues } from "./use-preflight-issues.svelte.ts";
+import type { ShownContentState } from "./use-shown-content.svelte.ts";
 import type { SubmitLock } from "./use-submit-lock.svelte.ts";
 
 export type AnswerFormHandle = ReturnType<typeof answerRequest.for>;
@@ -20,7 +25,8 @@ export type AnswerFormHandle = ReturnType<typeof answerRequest.for>;
 export interface AnswerForm {
   /**
    * The form to spread on the `<form>`. Its fields `id`, `choice`, `ownAnswer`, `notes`,
-   * `contentVersion` and `comments` are hidden inputs filled from the view and the draft.
+   * `contentVersion`, `comments` and `proposal` are hidden inputs filled from the view, the draft
+   * and `additions`.
    */
   readonly form: AnswerFormHandle;
   /** On the `<form>` too: it notes what each submit is missing. */
@@ -29,7 +35,13 @@ export interface AnswerForm {
   readonly sending: boolean;
   /** The content is stale or the view behind the item; Reload is what helps. */
   readonly outdated: boolean;
-  /** Submitting does nothing now: outdated, or a submit on its way. */
+  /** What the main view adds to the draft: the `proposal` and `comments` inputs. */
+  readonly additions: Readonly<{ proposal: string; comments: AnswerDraft["comments"] }>;
+  /** Why the content on screen cannot be answered now. */
+  readonly block: string | undefined;
+  /** What the main view says about an approval, shown at the submit. */
+  readonly hint: string | undefined;
+  /** Submitting does nothing now: outdated, `block`, or a submit on its way. */
   readonly blocked: boolean;
   /** Why the answer as a whole was refused or not sent; gone once other content is shown. */
   readonly error: string | undefined;
@@ -42,6 +54,10 @@ export interface AnswerForm {
 type AnswerFormInput = Readonly<{
   view: () => RequestDialogView;
   draft: AnswerDraftHook;
+  /** What the main view reported. */
+  shown: ShownContentState;
+  /** The kind registered a main view. */
+  hasMain: () => boolean;
   /** Shared with the message box of the dialog. */
   lock: SubmitLock;
   /** "Content changed" is shown. */
@@ -94,8 +110,25 @@ class AnswerFormState implements AnswerForm {
     });
   }
 
+  get additions(): AnswerForm["additions"] {
+    const { shown, draft } = this.#input;
+    return answerAdditions(shown.content, draft.value.choice, draft.value.comments);
+  }
+
+  get block(): string | undefined {
+    return submitBlock(this.#input.shown.content, {
+      hasMain: this.#input.hasMain(),
+      contentVersion: this.#input.view().contentVersion,
+      choice: this.#input.draft.value.choice,
+    });
+  }
+
+  get hint(): string | undefined {
+    return approvalHint(this.#input.shown.content, this.#input.draft.value.choice);
+  }
+
   get blocked(): boolean {
-    return this.outdated || this.#input.lock.sending !== undefined;
+    return this.outdated || this.block !== undefined || this.#input.lock.sending !== undefined;
   }
 
   get error(): string | undefined {
@@ -133,6 +166,7 @@ class AnswerFormState implements AnswerForm {
     );
     if (outcome === "failed") this.#failedAt = version;
     if (outcome === "refused") {
+      this.#input.shown.refused();
       await tick();
       this.#input.refused();
     }
