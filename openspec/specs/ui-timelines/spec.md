@@ -336,3 +336,10 @@ Opening a change, Shaping or session dialog SHALL make the same number of remote
 #### Scenario: Small and large timeline
 - **WHEN** the dialog of a change with 3 steps and 1 unit is opened, and the dialog of a change with 60 steps, 20 units, 40 reviews and 10 sessions
 - **THEN** both make the same number of remote requests and of service reads
+
+### Requirement: Agent progress rows
+A `progress` step of a change SHALL read `Progress`, `Ready` or `Blocked` by its mark, with the agent's text as its note, and a `document-written` step SHALL read `Change document written`.
+
+#### Scenario: Progress of the main agent
+- **WHEN** the user opens the dialog of a change whose agent reported `spec drafted` as progress and then `waiting for the approval` as ready
+- **THEN** the timeline ends with a row `Progress` noting `spec drafted` and a row `Ready` noting `waiting for the approval`

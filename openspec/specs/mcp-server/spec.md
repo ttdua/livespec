@@ -7,7 +7,7 @@ Defines `@livespec/mcp` and the livespec MCP server: one transport-free tool reg
 ## Requirements
 
 ### Requirement: MCP package
-The workspace SHALL contain `@livespec/mcp` at `packages/mcp`. Its root entry SHALL hold the tool registry, the session tokens, the call dispatcher, the shared read tools, the Shaping agent tools, the scout tools and their ports (`StatusReader`, `ProjectForge`, `AuditLog`, `ShapingStates`, `ShapingWrites`, `ShapingQuestions`, `ScoutSessions`, `MessageAcknowledgements`, `ScoutSurveys`). Its `./server` entry SHALL hold the audit migrations, the SQLite audit log and the MCP HTTP handler. Its `./testing` entry SHALL hold an in-memory status reader, a fake project forge, a recording audit log and in-memory fakes of the Shaping agent ports and of the scout ports.
+The workspace SHALL contain `@livespec/mcp` at `packages/mcp`. Its root entry SHALL hold the tool registry, the session tokens, the call dispatcher, the shared read tools, the Shaping agent tools, the main agent tools, the scout tools and their ports (`StatusReader`, `ProjectForge`, `AuditLog`, `ShapingStates`, `ShapingWrites`, `ShapingQuestions`, `ScoutSessions`, `MessageAcknowledgements`, `RequestReplies`, `ChangeStates`, `ChangeDrafts`, `ChangeRequests`, `ChangeMessages`, `ScoutSurveys`). Its `./server` entry SHALL hold the audit migrations, the SQLite audit log and the MCP HTTP handler. Its `./testing` entry SHALL hold an in-memory status reader, a fake project forge, a recording audit log and in-memory fakes of the Shaping agent ports, of the main agent ports and of the scout ports.
 
 #### Scenario: Entries resolve
 - **WHEN** the root, `./server` and `./testing` entries of `@livespec/mcp` are imported
@@ -28,11 +28,11 @@ A module SHALL register a tool with a name, a description, the session roles all
 - **THEN** the registry lists it for the roles `shaping` and `main` with a JSON Schema of type `object` holding property `text` and `additionalProperties: false`
 
 ### Requirement: Registration checks
-The registry MUST refuse, by throwing an error that names the tool and the reason, a tool whose name does not match `^[a-z][a-z0-9_]{0,63}$`, whose name is already registered, whose role list is empty or names an unknown role, whose argument schema is not an object schema, or whose argument schema allows unknown keys: the top-level schema and every object schema nested in it (object properties, array items and union members) MUST refuse unknown keys, that is generate `additionalProperties: false`. A refused tool MUST NOT change the registry. A call with an argument key the schema does not name SHALL therefore answer `invalid`.
+The registry MUST refuse, by throwing an error that names the tool and the reason, a tool whose name does not match `^[a-z][a-z0-9_]{0,63}$`, whose name is already registered for one of its roles, whose role list is empty or names an unknown role, whose argument schema is not an object schema, or whose argument schema allows unknown keys: the top-level schema and every object schema nested in it (object properties, array items and union members) MUST refuse unknown keys, that is generate `additionalProperties: false`. A refused tool MUST NOT change the registry. A call with an argument key the schema does not name SHALL therefore answer `invalid`.
 
 #### Scenario: Duplicate name is refused
-- **WHEN** a second tool named `report_progress` is registered
-- **THEN** registration throws an error naming `report_progress`, and the first tool is unchanged
+- **WHEN** a tool named `report_progress` for the roles `shaping` and `main` is registered, and then another one of that name for `main`
+- **THEN** the second registration throws an error naming `report_progress`, and the first tool is unchanged
 
 #### Scenario: Invalid name or roles are refused
 - **WHEN** tools named `Report-Progress`, `x` with an empty role list, and `y` with role `admin` are registered
@@ -45,6 +45,10 @@ The registry MUST refuse, by throwing an error that names the tool and the reaso
 #### Scenario: Unknown key is invalid
 - **WHEN** a tool registered with `v.strictObject({ text: v.string() })` is called with `{ text: "a", projectId: "p2" }`
 - **THEN** the result is `invalid` with an issue naming `projectId`, and neither the state check nor the handler runs
+
+#### Scenario: Same name for another role
+- **WHEN** a tool `ask_question` is registered for `shaping` and another one for `main`
+- **THEN** both are registered, and each role lists and calls only its own
 
 ### Requirement: No decision parameters
 No tool SHALL take a parameter through which an agent answers, approves or sets an outcome. The registry MUST refuse a tool when any property key of its argument JSON Schema, at any depth, contains one of the words `answer`, `answers`, `approve`, `approved`, `approval` or `outcome`. Keys are split into lowercased words at `_`, `-` and lower-to-upper case changes; the depth covers object properties, array items, unions and additional properties.
@@ -205,7 +209,7 @@ The package SHALL provide the tools `get_status`, `read_item`, `search_project` 
 - **THEN** `read_item` answers `ok` with status `missing`, and `search_project` answers `ok` with no result for it
 
 ### Requirement: Status tool
-`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now. For a project subject the status SHALL hold the project as subject, an empty phase and status, its open requests, and as units its changes that are not closed and its open Shapings with their derived statuses and, when they have any, their issue numbers. A port error MUST be answered as `failed` with its code.
+`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now, and for a change or a Shaping the fields "Status of a change" and "Status of a Shaping" (`mcp-tools-change`) define. For a project subject the status SHALL hold the project as subject, an empty phase and status, its open requests, and as units its changes that are not closed and its open Shapings with their derived statuses and, when they have any, their issue numbers. A port error MUST be answered as `failed` with its code.
 
 #### Scenario: Status of the bound subject
 - **WHEN** a `main` session bound to change `c1` calls `get_status` and the in-memory status reader holds a status for `c1`
