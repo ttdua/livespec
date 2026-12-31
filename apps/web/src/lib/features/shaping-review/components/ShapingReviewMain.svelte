@@ -4,6 +4,7 @@
   import { CommentBox, LostComments, type RequestViewProps } from "#lib/features/requests/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { changeNameIn } from "../domain/change-cards.ts";
+  import { APPROVAL_COPY } from "../domain/proposal-edits.ts";
   import { useShapingReview } from "../hooks/use-shaping-review.svelte.ts";
   import BriefFindings from "./BriefFindings.svelte";
   import DependencyGraph from "./DependencyGraph.svelte";
@@ -53,9 +54,7 @@
       <h3 id="{uid}-none" class="font-medium">No change</h3>
       <p class="break-words"><RichText {projectId} text={brief.noChangeReason} /></p>
       {#if review.noChangeNotice}
-        <p class="text-muted-foreground">
-          No change receives your notes. They stay on this review.
-        </p>
+        <p class="text-muted-foreground">{APPROVAL_COPY.noChange}</p>
       {/if}
     </section>
   {/if}
@@ -64,7 +63,7 @@
       <h3 id="{uid}-changes" class="font-medium">Proposed changes</h3>
       {#if review.names.failed}
         <div role="alert" class="flex items-center gap-2">
-          <p>The final names could not be read.</p>
+          <p>{APPROVAL_COPY.unread}</p>
           <Button variant="outline" size="xs" onclick={() => review.names.retry()}>Try again</Button
           >
         </div>

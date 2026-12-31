@@ -38,7 +38,8 @@ export function fittingEdits(brief: Brief, stored: unknown): readonly ProposalEd
   return fits ? read.output : ownEdits(brief);
 }
 
-const COPY = {
+/** What the review says about an approval, at the submit and at the brief. */
+export const APPROVAL_COPY = {
   invalid: "Correct the proposed changes before approving.",
   reading: "Reading the final names…",
   unread: "The final names could not be read.",
@@ -58,10 +59,11 @@ type Report = Pick<Extract<ShownContent, { state: "shown" }>, "approval" | "chan
 
 function approvalOf({ brief, edits, names, namesFailed }: Reviewed, invalid: boolean) {
   if (brief.changes.length === 0) {
-    return brief.noChangeReason === undefined ? {} : { hint: COPY.noChange };
+    return brief.noChangeReason === undefined ? {} : { hint: APPROVAL_COPY.noChange };
   }
-  if (invalid) return { blocked: COPY.invalid };
-  if (names === undefined) return { blocked: namesFailed ? COPY.unread : COPY.reading };
+  if (invalid) return { blocked: APPROVAL_COPY.invalid };
+  if (names === undefined)
+    return { blocked: namesFailed ? APPROVAL_COPY.unread : APPROVAL_COPY.reading };
   return { proposal: JSON.stringify(edits.map((edit, i) => ({ ...edit, name: names[i] }))) };
 }
 
