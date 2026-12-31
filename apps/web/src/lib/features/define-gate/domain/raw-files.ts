@@ -1,11 +1,14 @@
 import { applyDelta, render, type DeltaOp, type DocItem } from "@livespec/durable-docs";
-import { diffLines } from "#lib/features/references/domain.ts";
+import { diffLines, plainText } from "#lib/features/references/domain.ts";
 import type { RawSpecFile } from "./types.ts";
 
 const filesOf = (docs: readonly DocItem[]): ReadonlyMap<string, string> =>
-  new Map(render(docs).map(({ path, content }) => [path, content]));
+  new Map(render(docs).map(({ path, content }) => [path, plainText(content)]));
 
-/** The spec files the delta touches, each as a line difference, sorted by path. */
+/**
+ * The spec files the delta touches, each as a line difference, sorted by path. A reference chip
+ * reads as its label, so a file whose chips changed only their target or version is left out.
+ */
 export function rawFiles(
   living: readonly DocItem[],
   ops: readonly DeltaOp[],

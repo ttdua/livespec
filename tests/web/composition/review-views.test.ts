@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type DocId } from "@livespec/contracts";
 import {
   DefineGateToken,
   DurableDocsToken,
@@ -18,14 +18,27 @@ import {
 const harness = agentHarness();
 afterEach(() => harness.cleanUp());
 
-/** A gate whose delta adds a term, adds a requirement and removes a living capability. */
+const cap = (capabilityId: DocId) => ({
+  capabilityId,
+  name: "Per-IP cap",
+  text: "Each IP SHALL be capped.",
+  // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
+  scenarios: [{ name: "Over cap", when: ["a client floods"], then: ["it is refused"] }],
+});
+
+/**
+ * A gate whose delta adds a term, a capability and a requirement with a scenario, and removes a
+ * living capability.
+ */
 async function gated() {
   const w = await harness.started();
   const old = await livingItem(w, "capability", { name: "legacy", purpose: "Old.", paths: [] });
+  const host = await livingItem(w, "capability", { name: "api", purpose: "Serves.", paths: [] });
   await writeDrafts(w);
   const edited = await changeDraftsOf(w.app).editDelta(callerOf(w), [
     { op: "remove", item: old },
     { op: "add", kind: "capability", content: { name: "limits", purpose: "Caps.", paths: [] } },
+    { op: "add", kind: "requirement", content: cap(host) },
   ]);
   if (!edited.ok || edited.value.refused.length > 0) throw new Error("delta not edited");
   const gate = await requestedGate(w);
@@ -49,6 +62,21 @@ describe("review views through the composition", () => {
     expect(entries.map((entry) => entry.key).toSorted()).toEqual(
       operations.map((operation) => operation.itemId).toSorted(),
     );
+    const added = view.delta.capabilities.find((group) => group.name === "api")?.requirements;
+    expect(added).toMatchObject([
+      {
+        mark: "new",
+        label: "Per-IP cap",
+        scenarios: [
+          {
+            name: "Over cap",
+            state: "new",
+            whenLines: [[{ kind: "same", text: "a client floods" }]],
+            thenLines: [[{ kind: "same", text: "it is refused" }]],
+          },
+        ],
+      },
+    ]);
     expect([view.editedSinceAsked, view.newerThanAnswer]).toEqual([false, false]);
     const answered = await w.app.resolve(UserAnswersToken).answer(requestId, {
       optionId: "approve",
@@ -68,6 +96,11 @@ describe("review views through the composition", () => {
     expect(view?.contentVersion).not.toBe(before?.contentVersion);
     if (view?.delta.kind !== "shown") throw new Error("no delta");
     expect(view.delta.others).toHaveLength(2);
+    const answered = await w.app.resolve(UserAnswersToken).answer(requestId, {
+      optionId: "approve",
+      contentVersion: view.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
   });
 
   test("Request of another kind", async () => {

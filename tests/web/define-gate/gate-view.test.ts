@@ -1,9 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import { formatChip } from "@livespec/references";
 import {
   gateView,
   type GateSources,
 } from "../../../apps/web/src/lib/features/define-gate/domain/gate-view.ts";
-import { AT, draftOf, LATER, mergedChange, request, rewrite, sources } from "./gate-sources.ts";
+import {
+  AT,
+  draftOf,
+  LATER,
+  mergedChange,
+  request,
+  rewrite,
+  sources,
+  living,
+} from "./gate-sources.ts";
+import { items, requirement } from "./docs.ts";
 
 const answered: GateSources["request"] = {
   ...request,
@@ -29,6 +40,26 @@ describe("gate view", () => {
       { kind: "removed", text: "It SHALL cap.\n" },
       { kind: "added", text: "It SHALL cap harder.\n" },
     ]);
+  });
+
+  test("the raw text shows the label of a chip and no id", () => {
+    const chip = (version: number) =>
+      formatChip("Per-IP cap", { kind: "requirement", id: "doc_r9", version });
+    const draft = { ...draftOf(), ops: [rewrite(`It SHALL follow ${chip(1)}.`)] };
+    const { delta } = gateView({ ...sources, draft }, AT);
+    if (delta.kind !== "shown") throw new Error(delta.kind);
+    const raw = delta.files.flatMap((file) => file.lines.map((part) => part.text)).join("");
+    expect(raw).toContain("It SHALL follow Per-IP cap.");
+    expect(raw).not.toContain("doc_r9");
+
+    const cited = items.requirement("r1", requirement("a", "Cap", 1, `See ${chip(1)}.`));
+    const moved = { ...draftOf(), ops: [rewrite(`See ${chip(2)}.`)] };
+    const bumped = gateView(
+      { ...sources, living: [...living.slice(0, 1), cited], draft: moved },
+      AT,
+    ).delta;
+    if (bumped.kind !== "shown") throw new Error(bumped.kind);
+    expect(bumped.files).toEqual([]);
   });
 
   test("Drafts gone after the merge", () => {
