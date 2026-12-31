@@ -3,6 +3,8 @@ import { idOf, type DocId } from "@livespec/contracts";
 import {
   DefineGateToken,
   DurableDocsToken,
+  ShapingReviewToken,
+  ShapingsToken,
   UserAnswersToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { changeDraftsOf } from "../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
@@ -119,5 +121,82 @@ describe("review views through the composition", () => {
     const { requestId } = JSON.parse(JSON.stringify(asked.data)) as { requestId: string };
     expect(await viewOf(w, idOf("request", requestId))).toBeUndefined();
     expect(await viewOf(w, idOf("request", "request_nope"))).toBeUndefined();
+  });
+});
+
+const proposed = (base: string, over: Record<string, unknown> = {}) => ({
+  base,
+  intent: `Intent of ${base}`,
+  scope: "api",
+  outOfScope: "ui",
+  ...over,
+});
+
+/** A Shaping with a submitted brief whose second change depends on the first. */
+async function inReview() {
+  const w = await harness.started();
+  const shapings = w.app.resolve(ShapingsToken);
+  const shaping = await shapings.open(
+    {
+      projectId: w.projectId,
+      title: "Cap bursts",
+      sources: [{ kind: "message", messageId: "m1", version: "v1" }],
+    },
+    "user",
+  );
+  if (!shaping.ok) throw new Error(shaping.error.code);
+  const submitted = await shapings.submitBrief(
+    shaping.value.id,
+    {
+      decisions: ["cap it"],
+      changes: [proposed("rate-limit"), proposed("route-cap", { dependsOn: [{ proposed: 0 }] })],
+    },
+    "agent",
+  );
+  if (!submitted.ok) throw new Error(submitted.error.code);
+  const { state } = submitted.value;
+  if (state.stage !== "active" || state.review === undefined) throw new Error("not in review");
+  return { w, requestId: state.review.requestId };
+}
+
+describe("Shaping review view through the composition", () => {
+  test("Rename and approve", async () => {
+    const { w, requestId } = await inReview();
+    const reviews = w.app.resolve(ShapingReviewToken);
+    const view = await reviews.view(requestId);
+    if (view?.content.kind !== "brief") throw new Error("no brief");
+    expect(view.content.names).toEqual(["rate-limit", "route-cap"]);
+    const edits = view.content.brief.changes.map(({ base, priority, dependsOn }) => ({
+      base,
+      priority,
+      dependsOn,
+    }));
+    const renamed = [{ ...edits[0]!, base: "request-limit", priority: "high" as const }, edits[1]!];
+    const names = await reviews.previewNames(requestId, renamed);
+    expect(names).toEqual(["request-limit", "route-cap"]);
+
+    const answered = await w.app.resolve(UserAnswersToken).answer(requestId, {
+      optionId: "approve",
+      proposal: renamed.map((edit, i) => ({ ...edit, name: names?.[i] })),
+      contentVersion: view.contentVersion,
+    });
+
+    expect(answered.ok).toBe(true);
+    const after = await reviews.view(requestId);
+    expect(after?.content).toMatchObject({
+      closed: true,
+      names: ["request-limit", "route-cap"],
+      brief: { changes: [{ base: "request-limit", priority: "high" }, { base: "route-cap" }] },
+    });
+  });
+
+  test("previewNames answers null for a cycle", async () => {
+    const { w, requestId } = await inReview();
+    const edit = { priority: "normal" as const };
+    const cycle = [
+      { ...edit, base: "rate-limit", dependsOn: [{ proposed: 1 }] },
+      { ...edit, base: "route-cap", dependsOn: [{ proposed: 0 }] },
+    ];
+    expect(await w.app.resolve(ShapingReviewToken).previewNames(requestId, cycle)).toBeNull();
   });
 });
