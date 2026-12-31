@@ -10,6 +10,7 @@ import {
   type Facts,
   type PlannedInput,
 } from "./decision.ts";
+import { commentLines } from "./comments.ts";
 import { requestTrigger } from "./milestone.ts";
 import { gateFindingsRefusal, gateReview } from "./findings.ts";
 import type { AnswerRecord, FindingsReport, InlineComment, Request } from "./request.ts";
@@ -62,12 +63,16 @@ function choiceText(r: Request, optionId: string, own: string | undefined): stri
 /** The `answer` Input of an answer; a Shaping review has none, its approval ends the session. */
 function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[] {
   if (r.kind === "shaping-review") return [];
-  const notes = answer.notes === "" ? "" : `\nNotes: ${answer.notes}`;
+  const text = [
+    choiceText(r, answer.optionId, answer.ownAnswer),
+    ...(answer.notes === "" ? [] : [`Notes: ${answer.notes}`]),
+    ...commentLines(answer.comments),
+  ].join("\n");
   return [
     {
       class: "answer",
       key: `${DISCUSSION_KEY_PREFIX}${r.id}:answer`,
-      text: `${choiceText(r, answer.optionId, answer.ownAnswer)}${notes}`,
+      text,
       ...triggerOf(requestTrigger(r, r.round, "answered")),
     },
   ];

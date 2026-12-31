@@ -313,3 +313,22 @@ describe("decideAnswer on a Shaping review", () => {
     expect(d.ok ? "ok" : d.error.code).toBe("request-closed");
   });
 });
+
+test("Comments of an approval reach the asker", () => {
+  const comments = [{ target: "requirement/d-1", label: "Per-IP cap", text: "Name the limit" }];
+  const d = decideAnswer(
+    openRequest({
+      kind: "define-gate",
+      content: {
+        ...content,
+        options: [{ id: "approve", label: "Approve", consequence: "c", recommended: false }],
+      },
+    }),
+    { optionId: "approve", notes: "Good", comments, contentVersion: CV },
+    { contentVersion: CV, findings: { ran: false, findings: [] }, conditions: undefined },
+    facts(),
+  );
+  expect(d.ok && d.value.inputs.map((i) => i.text)).toEqual([
+    "Chose: Approve\nNotes: Good\nPer-IP cap (requirement/d-1): Name the limit",
+  ]);
+});

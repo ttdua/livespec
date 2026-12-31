@@ -36,7 +36,8 @@ import {
   type RequestsTables,
 } from "../../src/store/index.ts";
 import type { RequestUnit, UserAnswersDeps } from "../../src/server/deps.ts";
-import { raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
+import { openInUnit, raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
+import { validateNewRequest } from "../../src/validate/validate-request.ts";
 import { INPUT_EFFECT, requestEffectHandlers } from "../../src/server/input-effect.ts";
 import type { RequestRepositoryFactory } from "../../src/server/ports.ts";
 import { createRequestsService, type IterationStuck } from "../../src/server/requests-service.ts";
@@ -257,6 +258,20 @@ export function shapingReview(
     key: "shaping:s-1:review:1",
     ...over,
   };
+}
+
+/** Stores `shapingReview(over, content)` as its Shaping does, inside a unit, and publishes. */
+export async function openedReview(
+  h: Harness,
+  over: Record<string, unknown> = {},
+  content: Record<string, unknown> = {},
+): Promise<Request> {
+  const valid = must(validateNewRequest(shapingReview(over, content)));
+  const { value, events } = await transact(h.store.db, h.clock, (unit: RequestUnit) =>
+    openInUnit(h.deps, unit, valid),
+  );
+  await publishAfterCommit(h.bus, events, h.logger);
+  return must(value);
 }
 
 /** Stores an answer directly; the user entry (Task 6) is not part of the service. */

@@ -18,6 +18,7 @@ import {
   doc,
   gate,
   must,
+  openedReview,
   present,
   question,
   raiseStuckStored,
@@ -405,7 +406,7 @@ test("Successor replies", async () => {
 test("Reply on a Shaping review", async () => {
   h.mainSessions.setShaping(idOf("shaping", "s-1"), idOf("session", "sh-1"));
   h.mainSessions.setShaping(idOf("shaping", "s-2"), idOf("session", "sh-9"));
-  const r = must(await h.service.open(shapingReview()));
+  const r = await openedReview(h);
   const reply = must(await h.service.reply(r.id, idOf("session", "sh-1"), "because"));
   const other = await h.service.reply(r.id, idOf("session", "sh-9"), "not mine");
   expect(codeOf(other)).toBe("not-the-asker");
@@ -541,5 +542,47 @@ describe("finding decision", () => {
     expect(decided.inputs[0]).toMatchObject({
       trigger: { kind: "answer", id: `request:${first.id}:answer` },
     });
+  });
+});
+
+describe("a Shaping review belongs to its Shaping", () => {
+  test("Shaping review is not opened by the service", async () => {
+    const review = await openedReview(h);
+    const published = h.bus.published.length;
+    const results = [
+      await h.service.open(shapingReview({ key: undefined })),
+      await h.service.open(shapingReview()),
+      await h.service.open({ kind: "shaping-review" }),
+    ];
+    expect(results.map(codeOf)).toEqual([
+      "owned-by-shaping",
+      "owned-by-shaping",
+      "owned-by-shaping",
+    ]);
+    expect(await h.repo().listWaiting(P1)).toEqual([review]);
+    expect(h.bus.published).toHaveLength(published);
+  });
+
+  test("Shaping review is not revised", async () => {
+    const review = await openedReview(h);
+    const results = [
+      await h.service.revise(review.id, review.content, { application: true }),
+      await h.service.revise(review.id, review.content, { sessionId: S1 }),
+      await h.service.revise(review.id, {}, { application: true }),
+    ];
+    expect(results.map(codeOf)).toEqual([
+      "owned-by-shaping",
+      "owned-by-shaping",
+      "owned-by-shaping",
+    ]);
+    expect(await h.repo().get(review.id)).toEqual(review);
+  });
+
+  test("Shaping review is not withdrawn alone", async () => {
+    const review = await openedReview(h);
+    const published = h.bus.published.length;
+    expect(codeOf(await h.service.withdraw(review.id, "not needed"))).toBe("owned-by-shaping");
+    expect(await h.repo().get(review.id)).toEqual(review);
+    expect(h.bus.published).toHaveLength(published);
   });
 });

@@ -51,7 +51,8 @@ export function distinctReferences(content: RequestContent): readonly Reference[
   return [...new Map(all.map((ref) => [formatReference(ref), ref])).values()];
 }
 
-export type InlineComment = Readonly<{ target: string; text: string }>;
+/** `target` names what the comment is about; `label` is what a person reads for it. */
+export type InlineComment = Readonly<{ target: string; text: string; label?: string }>;
 
 export type AnswerRecord = Readonly<{
   optionId: string;
@@ -116,7 +117,8 @@ export type RequestErrorCode =
   | "stale"
   | "not-the-asker"
   | "no-asker"
-  | "shaping-refused";
+  | "shaping-refused"
+  | "owned-by-shaping";
 
 export type RequestError = DomainError<RequestErrorCode>;
 

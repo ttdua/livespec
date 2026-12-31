@@ -8,9 +8,11 @@ import {
   S1,
   codeOf,
   must,
+  openedReview,
   present,
   setupRequests,
   shapingReview,
+  withdrawStored,
   type Harness,
 } from "../server/test-support.ts";
 
@@ -23,7 +25,7 @@ let review: Request;
 beforeEach(async () => {
   h = await setupRequests();
   user = createUserAnswers(h.deps);
-  review = must(await h.service.open(shapingReview()));
+  review = await openedReview(h);
 });
 afterEach(() => h.dispose());
 
@@ -202,7 +204,7 @@ describe("refused before the Shaping is asked", () => {
 
   test("a closed review never reaches the Shaping", async () => {
     const [approve, change] = [await approval(), await changes()];
-    must(await h.service.withdraw(review.id, "not needed"));
+    await withdrawStored(h, review.id);
     expect(codeOf(await user.answer(review.id, approve))).toBe("request-closed");
     expect(codeOf(await user.requestChanges(review.id, change))).toBe("request-closed");
     expect(h.reviewedShapings.decisions).toEqual([]);
@@ -245,9 +247,9 @@ describe("Request changes on a Shaping review", () => {
     expect(later).toEqual({
       answer: "request-closed",
       requestChanges: "request-closed",
-      revise: "request-closed",
+      revise: "owned-by-shaping",
       discuss: "request-closed",
-      withdraw: "request-closed",
+      withdraw: "owned-by-shaping",
     });
     expect(h.reviewedShapings.decisions).toHaveLength(1);
   });
@@ -268,13 +270,10 @@ describe("Request changes on a Shaping review", () => {
 
   test("Shaping review answer carries gate", async () => {
     const other = idOf("shaping", "s-2");
-    const approved = must(
-      await h.service.open(
-        shapingReview(
-          { subject: { kind: "shaping", shapingId: other }, key: "shaping:s-2:review:1" },
-          { evidence: [{ kind: "shaping", id: other, version: 1 }] },
-        ),
-      ),
+    const approved = await openedReview(
+      h,
+      { subject: { kind: "shaping", shapingId: other }, key: "shaping:s-2:review:1" },
+      { evidence: [{ kind: "shaping", id: other, version: 1 }] },
     );
     h.mainSessions.setShaping(SHAPING, idOf("session", "sh-1"));
     h.mainSessions.setShaping(other, idOf("session", "sh-2"));

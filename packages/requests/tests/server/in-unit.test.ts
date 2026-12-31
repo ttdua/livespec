@@ -19,6 +19,7 @@ import {
   codeOf,
   gate,
   must,
+  openedReview,
   present,
   question,
   raiseStuckStored,
@@ -219,7 +220,7 @@ describe("withdrawInUnit", () => {
     inUnit((unit) => withdrawInUnit(h.deps, unit, id, "not needed"));
 
   test("Withdrawal commits with the caller", async () => {
-    const review = must(await h.service.open(shapingReview()));
+    const review = await openedReview(h);
     const asked = must(await h.service.open(question()));
 
     const { events } = await withdraw(review.id);
