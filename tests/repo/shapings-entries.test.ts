@@ -18,6 +18,26 @@ describe("@livespec/shapings entries", () => {
       "shapingVersionInUnit",
     ]);
   });
+  test("proposal entry is importable", async () => {
+    expect(Object.keys(await import("@livespec/shapings/proposal")).toSorted()).toEqual([
+      "applyProposal",
+      "approvalOrder",
+      "editBrief",
+      "proposalComments",
+      "proposedTarget",
+    ]);
+  });
+  test("proposal entry reaches neither kysely nor the store", async () => {
+    const built = await Bun.build({
+      entrypoints: [resolve(ROOT, "packages/shapings/src/proposal/index.ts")],
+      target: "bun",
+      metafile: true,
+    });
+    const inputs = Object.keys(built.metafile?.inputs ?? {});
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.filter((p) => p.includes("node_modules/kysely/"))).toEqual([]);
+    expect(inputs.filter((p) => p.startsWith("packages/store/"))).toEqual([]);
+  });
   test("the service neither approves nor requests changes", async () => {
     const h = await setupShapings();
     try {
