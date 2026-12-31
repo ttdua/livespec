@@ -38,10 +38,10 @@ Blocked by: none
 
 Blocked by: 4
 
-- [ ] 6.1 A main view reports what it shows; the submit waits for it and is locked while sending
-- [ ] 6.2 Edits in the draft and in the answer form; refusals for names
-- [ ] 6.3 Comments in outcomes and earlier rounds, and the comment box
-- [ ] 6.4 Content read together with its version
+- [x] 6.1 A main view reports what it shows; the submit waits for it and is locked while sending
+- [x] 6.2 Edits in the draft and in the answer form; refusals for names
+- [x] 6.3 Comments in outcomes and earlier rounds, and the comment box
+- [x] 6.4 Content read together with its version
 
 ## 7. Define gate view
 
