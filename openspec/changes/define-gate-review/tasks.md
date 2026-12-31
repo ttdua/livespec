@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Only the Shaping opens, revises or withdraws its review
-- [ ] 2.2 Comments with a label, sent with every answer and listed in the status of a change
-- [ ] 2.3 Answers and Request changes run in one transaction with their checks, wired in the app
+- [x] 2.1 Only the Shaping opens, revises or withdraws its review
+- [x] 2.2 Comments with a label, sent with every answer and listed in the status of a change
+- [x] 2.3 Answers and Request changes run in one transaction with their checks, wired in the app
 
 ## 3. Shapings: rules of a reviewed proposal
 
