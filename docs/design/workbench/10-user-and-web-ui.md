@@ -184,7 +184,9 @@ opens a review screen that follows these rules:
 4. **Live staleness.** If what the screen shows changes while it is open (new
    commit, edited document), the screen says "Content changed" at once and
    disables the answer buttons until the user reloads. An answer is also checked
-   on submit against the version the user saw.
+   on submit against the version the user saw. **What is shown is what is
+   answered:** the submit waits until the main view shows that version, and a
+   Shaping approval carries the final names on screen.
 5. Notes may include **inline comments** on spec or diff lines; they go to the
    worker together with the answer.
 6. Keyboard shortcuts for the main actions; earlier answers to the same request
@@ -215,8 +217,12 @@ requirement is a block labelled **New**, **Changed** or **Removed**. A Changed
 block expands to a word-level diff of that block. Scenarios are shown as
 WHEN/THEN cards. A toggle shows the raw `spec.md` diff instead.
 
-Inline comments attach to a requirement or a scenario (by its name), not to a
-line number, so they survive a revision of the file.
+The gate always shows the **newest draft** and says so when the spec was edited
+after the question was asked or after the answer.
+
+Inline comments attach **by item** (a requirement, or a scenario by its name),
+not to a line number, so they survive a revision of the file. A comment whose
+item is gone stays listed, and comments of earlier rounds show at their item.
 
 **UI quality bar:** friendly to a non-expert reader. Plain-language labels,
 clear visual hierarchy (what changed stands out, unchanged context is muted),
@@ -355,6 +361,20 @@ changes in dependency order. No sub-issues are created. After a merge the
 application closes the issue with one comment when every other linked change is
 merged or abandoned; until then it stays open without a comment. A decline adds
 one comment with the reason and leaves the issue open for the user.
+
+## Review screen: Shaping review
+
+Question for the user: **is this the right set of changes?**
+
+Content: the user's decisions, each proposed change (intent, scope, out of
+scope, constraints, open questions, affected items, covered issues,
+dependencies), amendments or the reason for no change, findings with their
+evidence, and a dependency graph.
+
+Editable while the review is open: the **name, priority and dependencies** of
+each proposed change, plus one comment per change. The other texts are read
+only. An invalid or repeated name or a dependency cycle stops the approval.
+Request changes sends the edits to the Shaping agent as comments.
 
 ## Other review screens
 
