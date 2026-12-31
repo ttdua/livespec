@@ -84,7 +84,7 @@
 | `CommentBox` `closed`, `CapabilityGroup.key`, `DefineGateToken`, `ShapingReviewToken` | new | a closed gate shows earlier comments without an editor; a stable list key; the services of the two views; internal, added during apply | no |
 | `getDefineGate`, `getShapingReview` | new | `query(requestIdSchema)`; 404 for an unknown request or another kind | no |
 | `previewNames` | new | `query({ requestId, edits: ProposalEdit[] })` → `readonly string[] \| null`: names in brief order, `null` when the edits do not fit the brief or break a rule | no |
-| Fixture `REQUEST_SCENARIOS`, drive steps | modified | `+ "define-gate" \| "define-gate-large" \| "define-gate-round-2" \| "plan-gate" \| "shaping-review" \| "shaping-review-taken" \| "shaping-review-no-change"`; `+ { kind: "edit-draft"; edit: "text" \| "rename" \| "remove-scenario" }`, `+ { kind: "take-name"; name: string }` | no |
+| Fixture `REQUEST_SCENARIOS`, drive steps | modified | `+ "define-gate" \| "define-gate-large" \| "define-gate-round-2" \| "plan-gate" \| "shaping-review" \| "shaping-review-taken" \| "shaping-review-no-change"`; `+ { kind: "edit-draft"; edit: "text" \| "rename" \| "remove-scenario" }`, `+ { kind: "take-name"; name: string }`, and from iteration 2 `empty-draft`, `retarget-reference`, `merge` | no |
 
 `version` of both views is `RequestDialogView.version` of the request they were read with, so `useLiveRefresh` finds them current and reads once per opening.
 
@@ -360,6 +360,7 @@ Files: AN `packages/requests/tests/user/answers.test.ts` · RA `packages/request
 - Changed words are marked → `tests/web/references/text-diff.test.ts`, DC
 - Very long text → `tests/web/references/text-diff.test.ts`
 - Only a reference changes → `tests/web/define-gate/raw-files.test.ts`, DC
+- Moved line with another reference → `tests/web/define-gate/raw-files.test.ts`
 - Edited after the question → `tests/web/define-gate/gate-view.test.ts`, DC
 - Edited while open · Comment survives a revision · Commented item is gone → DC
 - Edit during the read → `tests/web/define-gate/define-gate.service.test.ts`

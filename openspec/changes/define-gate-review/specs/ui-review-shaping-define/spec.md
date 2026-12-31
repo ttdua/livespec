@@ -103,7 +103,7 @@ A gate whose spec delta holds no operation SHALL say what became of it instead o
 - **THEN** it says that the shown text is newer than the answer
 
 ### Requirement: Differences of changed items
-A changed entry SHALL show every text field that differs, its name included, with the removed and added words marked, not by colour alone, and its scenarios each as unchanged, new, changed or removed, matched by name; a changed scenario marks the words of its lines. A toggle SHALL show the raw spec text of every touched file as a line diff instead, and back; a line whose reference changed while its text reads the same SHALL say so.
+A changed entry SHALL show every text field that differs, its name included, with the removed and added words marked, not by colour alone, and its scenarios each as unchanged, new, changed or removed, matched by name; a changed scenario marks the words of its lines. A toggle SHALL show the raw spec text of every touched file as a line diff instead, and back; a line whose reference changed while its text reads the same SHALL say so, also when it moved within the shown files.
 
 #### Scenario: Changed words are marked
 - **WHEN** a requirement's text changes from `Requests SHALL be capped.` to `Requests per IP SHALL be capped.`
@@ -120,6 +120,10 @@ A changed entry SHALL show every text field that differs, its name included, wit
 #### Scenario: Only a reference changes
 - **WHEN** the agent changes a requirement only in which item a reference in its text points to, its label staying the same, and the gate is shown as raw text
 - **THEN** the spec file is listed with that line removed and added, the added line says that its reference changed, and no id is shown
+
+#### Scenario: Moved line with another reference
+- **WHEN** the raw text of a delta is built in which one line moved past an unchanged one and now points to another item, a second line only moved, and a capability was renamed while a reference in its text changed
+- **THEN** the added line of the first and of the third says that its reference changed, and the second does not
 
 #### Scenario: Very long text
 - **WHEN** the difference of two texts of 20000 words without a common word is built
