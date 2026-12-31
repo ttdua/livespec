@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T09:06:13.799Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"Be precise\" into textbox \"Notes\" in \"Approve the spec of the per-IP cap?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Approve the spec of the per-IP cap?"
+        },
+        "value": "Be precise"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Submit answer\" in \"Approve the spec of the per-IP cap?\"",
+        "target": {
+          "role": "button",
+          "name": "Submit answer",
+          "within": "Approve the spec of the per-IP cap?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/review-define-gate.check.ts::Commented%20item%20is%20gone",
+      "targetId": "technical",
+      "instructionDigest": "6b8de05c4b7a8b8c5c6fac8f451815294add0a5583b42c6ec0d6048e593a590d",
+      "paramsDigest": "b24d437dd21edf869e378c082daa9596dabc2180585736cfe066d5514387ba08",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered “Be precise” in Notes and clicked Submit answer. The request is now in “Waiting for a revision,” showing the submitted note and the Burst comment.",
+    "startPath": "/?d=request:01a2cb59-38ab-74b0-90c6-7c23d3643aba",
+    "endPath": "/?d=request:01a2cb59-38ab-74b0-90c6-7c23d3643aba",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Waiting for a revision"
+      },
+      {
+        "text": "Be precise"
+      },
+      {
+        "text": "How long is a burst?"
+      },
+      {
+        "role": "region",
+        "name": "Waiting for a revision"
+      },
+      {
+        "role": "list",
+        "name": "Comments"
+      },
+      {
+        "role": "listitem",
+        "name": "Burst How long is a burst?"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Comment on Per-IP cap"
+      },
+      {
+        "role": "button",
+        "name": "Comment on Per-IP cap holds"
+      },
+      {
+        "role": "button",
+        "name": "Comment on Socket fallback"
+      },
+      {
+        "role": "button",
+        "name": "Comment on Socket fallback holds"
+      },
+      {
+        "role": "button",
+        "name": "Comment on Retry after"
+      },
+      {
+        "role": "button",
+        "name": "Comment on Retry after holds"
+      },
+      {
+        "role": "heading",
+        "name": "About something that is no longer there"
+      },
+      {
+        "role": "textbox",
+        "name": "Comment on Burst",
+        "value": "How long is a burst?"
+      }
+    ],
+    "endWaitMs": 12510,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

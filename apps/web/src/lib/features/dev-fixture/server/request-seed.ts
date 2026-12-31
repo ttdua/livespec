@@ -1,9 +1,19 @@
 import { idOf, type ChangeId, type ProjectId, type RequestId } from "@livespec/contracts";
 import { formatReference, type Reference } from "@livespec/references";
-import type { NewRequest } from "@livespec/requests";
+import type { InlineComment, NewRequest } from "@livespec/requests";
+import { requirementTarget } from "#lib/features/define-gate/domain.ts";
 import type { RequestScenario } from "../schemas/request-seed.ts";
-import { createChange, moveTo, unwrap } from "./board-seed-steps.ts";
+import { createChange, moveTo, unwrap, type StepContext } from "./board-seed-steps.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
+import {
+  draftEvidence,
+  isShapingScenario,
+  REMOVED_REQUIREMENT,
+  seedShapingReview,
+  writeGateDrafts,
+  writeLargeDrafts,
+  type ShapingScenario,
+} from "./review-seed.ts";
 import { seedSpecs } from "./specs-seed.ts";
 
 export type SeededRequest = { projectId: ProjectId; ids: Record<string, string> };
@@ -159,11 +169,36 @@ async function seedNeedsNotes(ctx: Ctx): Promise<RequestId> {
   });
 }
 
-async function seedGate(ctx: Ctx): Promise<RequestId> {
+type WriteDrafts = (ctx: Ctx) => Promise<void>;
+
+const smallDrafts: WriteDrafts = ({ ports, projectId, changeId }) =>
+  writeGateDrafts(ports, { projectId, changeId }, CITED_REQUIREMENT);
+
+/** Nothing admits the references inside the texts, so their forge items are copied here. */
+const largeDrafts: WriteDrafts = async (ctx) => {
+  const cited: number[] = [];
+  const chips = {
+    cited: await citedReference(ctx),
+    issue: (number: number) => {
+      cited.push(number);
+      return issueReference(ctx, number);
+    },
+  };
+  await writeLargeDrafts(ctx.ports, ctx, chips);
+  await ctx.ports.items.load(
+    ctx.projectId,
+    cited.map((number) => ({ kind: "issue", number })),
+    "now",
+  );
+};
+
+async function seedGate(ctx: Ctx, writeDrafts: WriteDrafts = smallDrafts): Promise<RequestId> {
+  await writeDrafts(ctx);
+  const drafts = await draftEvidence(ctx.ports, ctx);
   return openRequest(ctx, "define-gate", {
     ask: "Approve the spec of the per-IP cap?",
     whyNow: "The plan starts from it",
-    evidence: [await citedReference(ctx)],
+    evidence: [await citedReference(ctx), ...drafts],
     ifNotAnswered: { blocking: true, onLater: "The change waits" },
   });
 }
@@ -178,17 +213,30 @@ async function seedPlanGate(ctx: Ctx): Promise<RequestId> {
   });
 }
 
-async function seedGateAwaiting(ctx: Ctx): Promise<RequestId> {
+type GateComments = (ctx: Ctx) => Promise<InlineComment[]>;
+
+const noComments: GateComments = async () => [];
+
+const citedComment: GateComments = async (ctx) => {
+  const { id } = await citedRequirement(ctx.ports, ctx.projectId);
+  return [{ target: requirementTarget(id), label: CITED_REQUIREMENT, text: "Name the limit" }];
+};
+
+async function seedGateAwaiting(ctx: Ctx, comments = noComments): Promise<RequestId> {
   const id = await seedGate(ctx);
   const { contentVersion } = unwrap(await ctx.ports.requests.get(id));
   unwrap(
-    await ctx.ports.answers.requestChanges(id, { notes: "Split the scenario", contentVersion }),
+    await ctx.ports.answers.requestChanges(id, {
+      notes: "Split the scenario",
+      comments: await comments(ctx),
+      contentVersion,
+    }),
   );
   return id;
 }
 
-async function seedGateRevised(ctx: Ctx): Promise<RequestId> {
-  const id = await seedGateAwaiting(ctx);
+async function seedGateRevised(ctx: Ctx, comments = noComments): Promise<RequestId> {
+  const id = await seedGateAwaiting(ctx, comments);
   const { content } = unwrap(await ctx.ports.requests.get(id));
   unwrap(await ctx.ports.requests.revise(id, content, { sessionId: ASKER }));
   return id;
@@ -247,13 +295,18 @@ async function seedLarge(ctx: Ctx): Promise<RequestId> {
   return id;
 }
 
-const SEEDS: Record<RequestScenario, { phase: "define" | "plan" | "build"; seed: Seed }> = {
+type ChangeScenario = Exclude<RequestScenario, ShapingScenario>;
+
+const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build"; seed: Seed }> = {
   question: { phase: "build", seed: (ctx) => seedQuestion(ctx) },
   "not-blocking": { phase: "build", seed: (ctx) => seedQuestion(ctx, false) },
   "needs-notes": { phase: "build", seed: seedNeedsNotes },
-  gate: { phase: "define", seed: seedGate },
-  "gate-awaiting": { phase: "define", seed: seedGateAwaiting },
-  "gate-round-2": { phase: "define", seed: seedGateRevised },
+  gate: { phase: "define", seed: (ctx) => seedGate(ctx) },
+  "gate-awaiting": { phase: "define", seed: (ctx) => seedGateAwaiting(ctx) },
+  "gate-round-2": { phase: "define", seed: (ctx) => seedGateRevised(ctx) },
+  "define-gate": { phase: "define", seed: (ctx) => seedGate(ctx) },
+  "define-gate-large": { phase: "define", seed: (ctx) => seedGate(ctx, largeDrafts) },
+  "define-gate-round-2": { phase: "define", seed: (ctx) => seedGateRevised(ctx, citedComment) },
   answered: { phase: "build", seed: seedAnswered },
   withdrawn: { phase: "build", seed: seedWithdrawn },
   small: { phase: "build", seed: seedSmall },
@@ -263,32 +316,44 @@ const SEEDS: Record<RequestScenario, { phase: "define" | "plan" | "build"; seed:
 
 /** The specs of `seedSpecs` with every delta applied, so the cited requirement is not locked. */
 async function seedCitableSpecs(ports: RequestSeedPorts, projectId: ProjectId): Promise<void> {
-  await seedSpecs(ports.specs, projectId);
+  await seedSpecs(ports.specs, projectId, [REMOVED_REQUIREMENT]);
   const changes = await ports.changes.listChanges(projectId);
   const pending = changes.find((change) => change.name === PENDING_SPEC_CHANGE);
   if (pending === undefined) throw new Error(`seed: no change named ${PENDING_SPEC_CHANGE}`);
   unwrap(await ports.specs.docs.applyOnMerge(projectId, pending.id));
 }
 
+/** Seeds the change `per-ip-cap` with the specs it is about, and the request of `scenario`. */
+async function seedAboutChange(
+  ports: RequestSeedPorts,
+  { projectId, scenario: repo }: StepContext,
+  { scenario, account }: { scenario: ChangeScenario; account: string },
+): Promise<Record<string, string>> {
+  await seedCitableSpecs(ports, projectId);
+  const changeId = await createChange({ ports: ports.steps, projectId, scenario: repo }, CHANGE);
+  const { phase, seed } = SEEDS[scenario];
+  await moveTo({ ports: ports.steps, projectId, scenario: repo }, changeId, phase);
+  const request = await seed({ ports, projectId, changeId, account: { ref: account, repo } });
+  return { request, [CHANGE]: changeId };
+}
+
 /**
- * Seeds one request scenario into the project `acme/requests-<scenario>` through the requests
- * services, with the specs of `seedSpecs` (all applied) and the change `per-ip-cap` it is about;
- * returns the ids `request` and `per-ip-cap`. Seeding the same scenario again needs
- * `resetFixture` first.
+ * Seeds one request scenario into the project `acme/requests-<scenario>`. A request of a change
+ * comes with the specs of `seedSpecs` (all applied) and returns the ids `request` and
+ * `per-ip-cap`; a Shaping review returns `request`, `shaping` and `add-login`. Seeding the same
+ * scenario again needs `resetFixture` first.
  */
 export async function seedRequestScenario(
   ports: RequestSeedPorts,
   scenario: RequestScenario,
 ): Promise<SeededRequest> {
   const repo = `requests-${scenario}`;
-  const ref = await ports.forge.connect(repo);
-  const projectId = await ports.projects.ensure(repo, ref);
-  await seedCitableSpecs(ports, projectId);
+  const account = await ports.forge.connect(repo);
+  const projectId = await ports.projects.ensure(repo, account);
   const step = { ports: ports.steps, projectId, scenario: repo };
-  const changeId = await createChange(step, CHANGE);
-  const { phase, seed } = SEEDS[scenario];
-  await moveTo(step, changeId, phase);
-  const request = await seed({ ports, projectId, changeId, account: { ref, repo } });
+  const ids = isShapingScenario(scenario)
+    ? await seedShapingReview(ports, step, scenario)
+    : await seedAboutChange(ports, step, { scenario, account });
   await ports.runEffects();
-  return { projectId, ids: { request, [CHANGE]: changeId } };
+  return { projectId, ids };
 }

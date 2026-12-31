@@ -135,9 +135,10 @@ describe("comments of Request changes", () => {
 });
 
 test("reverting a cycle does not close another one with a valid edit", () => {
-  const three = { ...brief, changes: [proposed("a"), proposed("b"), proposed("c")] };
-  const chained = { ...three, changes: [proposed("a", { dependsOn: [{ proposed: 1 }] })] };
-  chained.changes.push(proposed("b"), proposed("c"));
+  const chained = {
+    ...brief,
+    changes: [proposed("a", { dependsOn: [{ proposed: 1 }] }), proposed("b"), proposed("c")],
+  };
   const edit = (base: string, on: number) => ({
     base,
     priority: "normal" as const,
