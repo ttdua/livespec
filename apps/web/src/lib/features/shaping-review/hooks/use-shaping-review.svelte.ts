@@ -148,7 +148,13 @@ class ShapingReviewState implements ShapingReview {
       return undefined;
     }
     const { brief, names } = open;
-    return { requestId: this.#request().id, brief, edits: this.edits.value, seed: names };
+    return {
+      requestId: this.#request().id,
+      contentVersion: this.content?.contentVersion ?? "",
+      brief,
+      edits: this.edits.value,
+      seed: names,
+    };
   }
 
   #report(): ShownContent {

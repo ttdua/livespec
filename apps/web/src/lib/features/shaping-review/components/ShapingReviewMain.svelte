@@ -1,6 +1,6 @@
 <script lang="ts">
   import { RichText } from "#lib/features/references/index.ts";
-  import { earlierComments } from "#lib/features/requests/domain.ts";
+  import { CONTENT_COPY, earlierComments } from "#lib/features/requests/domain.ts";
   import { CommentBox, LostComments, type RequestViewProps } from "#lib/features/requests/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { changeNameIn } from "../domain/change-cards.ts";
@@ -107,6 +107,6 @@
   {/if}
 {:else if !answerable}
   <p class="text-sm text-muted-foreground">
-    {review.failed ? "The content could not be read." : "Loading the content…"}
+    {review.failed ? CONTENT_COPY.failed : CONTENT_COPY.loading}
   </p>
 {/if}

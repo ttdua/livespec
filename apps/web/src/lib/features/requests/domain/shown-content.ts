@@ -15,7 +15,8 @@ export type ShownContent =
       changesComments?: AnswerDraft["comments"];
     }>;
 
-const COPY = {
+/** What a dialog says while the content of a main view is not shown. */
+export const CONTENT_COPY = {
   loading: "Loading the content…",
   failed: "The content could not be read.",
 } as const;
@@ -34,9 +35,9 @@ export function submitBlock(
   answer: Readonly<{ hasMain: boolean; contentVersion: string; choice: string | null }>,
 ): string | undefined {
   if (!answer.hasMain) return undefined;
-  if (content?.state === "failed") return COPY.failed;
+  if (content?.state === "failed") return CONTENT_COPY.failed;
   if (content?.state !== "shown" || content.contentVersion !== answer.contentVersion) {
-    return COPY.loading;
+    return CONTENT_COPY.loading;
   }
   return approvalOf(content, answer.choice)?.blocked;
 }

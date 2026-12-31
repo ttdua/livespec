@@ -9,6 +9,7 @@ export {
 export {
   answerAdditions,
   approvalHint,
+  CONTENT_COPY,
   submitBlock,
   type ShownContent,
 } from "./domain/shown-content.ts";

@@ -68,14 +68,14 @@ function approvalOf({ brief, edits, names, namesFailed }: Reviewed, invalid: boo
 }
 
 /**
- * What an answer takes from the edits: the proposal of an approval, or why it cannot be given, and
- * the comments of Request changes, which leave out every invalid value.
+ * `edits` with each value that has an issue put back to the brief's, again until none has one: a
+ * value put back can clash with a valid edit.
  */
-export function reportOf(reviewed: Reviewed): Report {
-  const { brief, edits, nameOf } = reviewed;
+function withoutIssues(brief: Brief, edits: readonly ProposalEdit[]): readonly ProposalEdit[] {
   const issues = editIssues(brief, edits);
+  if (issues.size === 0) return edits;
   const own = ownEdits(brief);
-  const valid = edits.map((edit, i) => ({
+  const reverted = edits.map((edit, i) => ({
     base: issues.get(i)?.name === undefined ? edit.base : (own[i]?.base ?? edit.base),
     priority: edit.priority,
     dependsOn:
@@ -83,9 +83,18 @@ export function reportOf(reviewed: Reviewed): Report {
         ? edit.dependsOn
         : (own[i]?.dependsOn ?? edit.dependsOn),
   }));
+  return withoutIssues(brief, reverted);
+}
+
+/**
+ * What an answer takes from the edits: the proposal of an approval, or why it cannot be given, and
+ * the comments of Request changes, which leave out every invalid value.
+ */
+export function reportOf(reviewed: Reviewed): Report {
+  const { brief, edits, nameOf } = reviewed;
   return {
-    approval: approvalOf(reviewed, issues.size > 0),
-    changesComments: proposalComments(brief, valid, nameOf),
+    approval: approvalOf(reviewed, editIssues(brief, edits).size > 0),
+    changesComments: proposalComments(brief, withoutIssues(brief, edits), nameOf),
   };
 }
 

@@ -2,15 +2,48 @@ import { describe, expect, test } from "bun:test";
 import { domainError, err, idOf, ok } from "@livespec/contracts";
 import type { RequestView } from "@livespec/requests";
 import type { ShapingDetail } from "@livespec/shapings";
+import { itemVersion } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { requestVersion } from "../../../apps/web/src/lib/features/requests/domain.ts";
 import { createShapingReview } from "../../../apps/web/src/lib/features/shaping-review/server/shaping-review.service.ts";
+import { digestOf } from "../../../apps/web/src/lib/server/digest.ts";
 import { brief, own } from "./briefs.ts";
 
 const ID = idOf("request", "request_1");
 const SHAPING = idOf("shaping", "shaping_1");
 
-function review({ kind = "shaping-review" }: { kind?: RequestView["kind"] } = {}) {
+const ANSWER = {
+  optionId: "approve",
+  notes: "",
+  comments: [],
+  at: new Date(1),
+  actor: "user",
+} as const;
+
+const APPROVED = {
+  ...brief,
+  changes: brief.changes.map((change) => ({ ...change, base: `new-${change.base}` })),
+};
+
+const APPROVED_STATE: ShapingDetail["state"] = {
+  stage: "approved",
+  activatedAt: new Date(0),
+  closedAt: new Date(1),
+  outcome: {
+    created: APPROVED.changes.map(({ base }, index) => ({
+      id: idOf("change", `change_${index}`),
+      name: base,
+      index,
+    })),
+    amended: [],
+  },
+};
+
+function review({
+  kind = "shaping-review",
+  approvedDuringRead = false,
+}: { kind?: RequestView["kind"]; approvedDuringRead?: boolean } = {}) {
   const asked: (readonly string[])[] = [];
-  const view: RequestView = {
+  let view: RequestView = {
     id: ID,
     projectId: idOf("project", "p"),
     kind,
@@ -36,7 +69,7 @@ function review({ kind = "shaping-review" }: { kind?: RequestView["kind"] } = {}
     evidence: [],
     claims: [],
   };
-  const shaping: ShapingDetail = {
+  let shaping: ShapingDetail = {
     id: SHAPING,
     projectId: idOf("project", "p"),
     title: "Cap",
@@ -53,12 +86,21 @@ function review({ kind = "shaping-review" }: { kind?: RequestView["kind"] } = {}
     status: "waiting-for-you",
     referenceVersion: 1,
   };
+  /** The user's answer: a new request `version` with the same `contentVersion`. */
+  const approve = () => {
+    view = { ...view, version: 2, state: { stage: "answered", answer: ANSWER } };
+    shaping = { ...shaping, brief: APPROVED, state: APPROVED_STATE };
+  };
   const service = createShapingReview({
     requests: {
       get: async (id) => (id === ID ? ok(view) : err(domainError("request-not-found", "no"))),
     },
     shapings: {
-      get: async () => ok(shaping),
+      get: async () => {
+        const read = shaping;
+        if (approvedDuringRead && view.version === 1) approve();
+        return ok(read);
+      },
       timeline: async () => [
         {
           shapingId: SHAPING,
@@ -79,7 +121,7 @@ function review({ kind = "shaping-review" }: { kind?: RequestView["kind"] } = {}
       },
     },
   });
-  return { service, asked };
+  return { service, asked, request: () => view };
 }
 
 describe("shaping review service", () => {
@@ -93,6 +135,18 @@ describe("shaping review service", () => {
     ];
     expect(await service.previewNames(ID, reversed)).toEqual(["rate-limit-2", "per-ip-cap-1"]);
     expect(asked.at(-1)).toEqual(["per-ip-cap", "rate-limit"]);
+  });
+
+  test("a review answered between the reads is read again", async () => {
+    const { service, request } = review({ approvedDuringRead: true });
+    const view = await service.view(ID);
+    expect(view?.content).toMatchObject({
+      closed: true,
+      brief: APPROVED,
+      names: ["new-rate-limit", "new-per-ip-cap"],
+    });
+    expect(view?.version).toBe(itemVersion(requestVersion(request(), digestOf)));
+    expect(view?.contentVersion).toBe("1|shaping@1");
   });
 
   test("no names for edits that break a rule or do not fit the brief", async () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type DocId } from "@livespec/contracts";
 import {
+  ChangesToken,
   DefineGateToken,
   DurableDocsToken,
   ShapingReviewToken,
@@ -182,6 +183,9 @@ describe("Shaping review view through the composition", () => {
     });
 
     expect(answered.ok).toBe(true);
+    expect(await w.app.resolve(ChangesToken).listChanges(w.projectId)).toContainEqual(
+      expect.objectContaining({ name: "request-limit", priority: "high" }),
+    );
     const after = await reviews.view(requestId);
     expect(after?.content).toMatchObject({
       closed: true,

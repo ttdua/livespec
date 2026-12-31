@@ -2,7 +2,14 @@ import type { Brief } from "@livespec/shapings";
 import type { ProposalEdit } from "@livespec/shapings/proposal";
 import { untrack } from "svelte";
 import { afterTimeout, type After } from "#lib/shared/domain/after-timeout.ts";
-import { namesKey, seededNames } from "../domain/proposal-edits.ts";
+import {
+  createNamePreview,
+  namesIn,
+  previewKey,
+  type NameAnswer,
+  type NamePreview,
+} from "../domain/name-preview.ts";
+import { seededNames } from "../domain/proposal-edits.ts";
 import { previewNames } from "../remote/shaping-review.remote.ts";
 
 export interface FinalNames {
@@ -16,6 +23,7 @@ export interface FinalNames {
 /** Edits whose names are wanted; `seed` holds the names read with the content. */
 export type WantedNames = Readonly<{
   requestId: string;
+  contentVersion: string;
   brief: Brief;
   edits: readonly ProposalEdit[];
   seed: readonly string[];
@@ -27,63 +35,53 @@ type FinalNamesInput = Readonly<{
   refusals: () => number;
 }>;
 
-const DEBOUNCE_MS = 250;
-
 class FinalNamesState implements FinalNames {
   readonly #input: FinalNamesInput;
-  readonly #after: After;
+  readonly #preview: NamePreview<WantedNames>;
   readonly #key: string | undefined;
-  #answer = $state.raw<Readonly<{ key: string; names: readonly string[] }> | undefined>();
-  #failedKey = $state<string | undefined>();
-  /** Counts the reads, so that the answer of an outdated one is dropped. */
-  #asked = 0;
+  #answer = $state.raw<NameAnswer | undefined>();
 
   constructor(input: FinalNamesInput, after: After) {
     this.#input = input;
-    this.#after = after;
+    this.#preview = createNamePreview({
+      read,
+      after,
+      answered: (answer) => {
+        this.#answer = answer;
+      },
+    });
     this.#key = $derived.by(() => {
       const wanted = input.wanted();
-      return wanted === undefined ? undefined : namesKey(wanted.edits, input.refusals());
+      return wanted === undefined ? undefined : previewKey(wanted, input.refusals());
     });
     $effect(() => {
       const key = this.#key;
-      return key === undefined ? undefined : untrack(() => this.#schedule(key));
+      untrack(() => this.#want(key));
+      return () => this.#preview.drop();
     });
   }
 
   get names(): readonly string[] | undefined {
     const wanted = this.#input.wanted();
     if (wanted === undefined) return undefined;
-    const answered = this.#answer?.key === this.#key ? this.#answer?.names : undefined;
-    return answered ?? seededNames({ ...wanted, refusals: this.#input.refusals() });
+    const seeded = seededNames({ ...wanted, refusals: this.#input.refusals() });
+    return namesIn(this.#answer, this.#key, seeded);
   }
 
   get failed(): boolean {
-    return this.#key !== undefined && this.#failedKey === this.#key;
+    return this.#answer?.key === this.#key && this.#answer?.names === null;
   }
 
   retry = (): void => {
-    if (this.#key !== undefined) void this.#ask(this.#key);
+    const wanted = this.#input.wanted();
+    if (this.#key !== undefined && wanted !== undefined) this.#preview.retry(this.#key, wanted);
   };
 
-  #schedule(key: string): (() => void) | undefined {
-    if (this.names !== undefined) return undefined;
-    const cancel = this.#after(DEBOUNCE_MS, () => void this.#ask(key));
-    return () => {
-      cancel();
-      this.#asked += 1;
-    };
-  }
-
-  async #ask(key: string): Promise<void> {
+  #want(key: string | undefined): void {
     const wanted = this.#input.wanted();
-    if (wanted === undefined) return;
-    const asked = ++this.#asked;
-    this.#failedKey = undefined;
-    const names = await read(wanted).catch(() => null);
-    if (asked !== this.#asked) return;
-    if (names === null) this.#failedKey = key;
-    else this.#answer = { key, names };
+    if (key !== undefined && wanted !== undefined) {
+      this.#preview.want(key, wanted, this.names !== undefined);
+    }
   }
 }
 

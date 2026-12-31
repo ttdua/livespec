@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CommentBox, LostComments, type RequestViewProps } from "#lib/features/requests/index.ts";
-  import { earlierComments } from "#lib/features/requests/domain.ts";
+  import { CONTENT_COPY, earlierComments } from "#lib/features/requests/domain.ts";
   import { useDefineGate } from "../hooks/use-define-gate.svelte.ts";
   import ChangeDocument from "./ChangeDocument.svelte";
   import SpecDelta from "./SpecDelta.svelte";
@@ -39,6 +39,6 @@
   {/if}
 {:else if !answerable}
   <p class="text-sm text-muted-foreground">
-    {gate.failed ? "The content could not be read." : "Loading the content…"}
+    {gate.failed ? CONTENT_COPY.failed : CONTENT_COPY.loading}
   </p>
 {/if}

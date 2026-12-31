@@ -8,7 +8,7 @@ import {
   withName,
   withPriority,
 } from "../../../apps/web/src/lib/features/shaping-review/domain/proposal-edits.ts";
-import { brief, LOGIN, noChange, own } from "./briefs.ts";
+import { brief, LOGIN, noChange, own, proposed } from "./briefs.ts";
 
 const nameOf = () => "add-login";
 
@@ -112,4 +112,45 @@ describe("changing edits", () => {
     expect(namesKey(withDependency(own, 1, { proposed: 0 }, false), 0)).not.toBe(key);
     expect(namesKey(own, 1)).not.toBe(key);
   });
+});
+
+describe("comments of Request changes", () => {
+  test("reverting one value does not leave a clash with another", () => {
+    const edits = [
+      { ...own[0]!, base: "Rate Limit" },
+      { ...own[1]!, base: "rate-limit", priority: "high" as const },
+    ];
+    expect(report(edits, undefined).changesComments?.map((c) => c.text)).toEqual([
+      "Priority: high",
+    ]);
+  });
+
+  test("reverting a dependency does not leave a cycle", () => {
+    const edits = [
+      { ...own[0]!, dependsOn: [{ proposed: 1 }] },
+      { ...own[1]!, dependsOn: [{ proposed: 0 }, { change: LOGIN }] },
+    ];
+    expect(report(edits, undefined).changesComments).toEqual([]);
+  });
+});
+
+test("reverting a cycle does not close another one with a valid edit", () => {
+  const three = { ...brief, changes: [proposed("a"), proposed("b"), proposed("c")] };
+  const chained = { ...three, changes: [proposed("a", { dependsOn: [{ proposed: 1 }] })] };
+  chained.changes.push(proposed("b"), proposed("c"));
+  const edit = (base: string, on: number) => ({
+    base,
+    priority: "normal" as const,
+    dependsOn: [{ proposed: on }],
+  });
+  // a and c form a cycle; a's own dependency on b then closes one with b's valid edit.
+  const edits = [edit("a", 2), edit("b", 0), edit("c", 0)];
+  const { changesComments } = reportOf({
+    brief: chained,
+    edits,
+    names: undefined,
+    namesFailed: false,
+    nameOf,
+  });
+  expect(changesComments).toEqual([]);
 });
