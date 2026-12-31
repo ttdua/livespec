@@ -2,6 +2,7 @@ import { ok, type ChangeId, type RequestId, type SessionId, type Span } from "@l
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { requireOpen } from "../domain/decision.ts";
+import { requireNotShapingOwned } from "../domain/ownership.ts";
 import { decideRevise, decideWithdraw, type Reviser } from "../domain/rounds.ts";
 import type { Request, ThreadMessage } from "../domain/request.ts";
 import { decideReply } from "../domain/thread.ts";
@@ -24,8 +25,12 @@ async function insertNew(
   return value;
 }
 
+/** The kind a raw input names, if it names one. */
+const rawKindOf = (raw: unknown): unknown =>
+  typeof raw === "object" && raw !== null && "kind" in raw ? raw.kind : undefined;
+
 /**
- * Validates, checks the key and the gates of the origin, runs the port checks outside the unit,
+ * Refuses a Shaping review, then validates, checks the key and the gates of the origin, runs the port checks outside the unit,
  * then inserts.
  */
 export async function open(
@@ -33,6 +38,8 @@ export async function open(
   span: Span,
   raw: unknown,
 ): Promise<RequestResult<Request>> {
+  const owned = requireNotShapingOwned(rawKindOf(raw));
+  if (!owned.ok) return owned;
   const valid = validateNewRequest(raw);
   if (!valid.ok) return valid;
   span.setAttribute("project.id", valid.value.projectId);
@@ -77,6 +84,8 @@ export async function revise(
 ): Promise<RequestResult<Request>> {
   const ran = await runCommand(deps, span, id, {
     gather: async (read) => {
+      const owned = requireNotShapingOwned(read.kind);
+      if (!owned.ok) return owned;
       const valid = validateNewRequest(revisedInput(read, content));
       if (!valid.ok) return valid;
       const asking = await askerHolderOf(deps, read);
@@ -134,7 +143,10 @@ export async function withdrawOpenOf(
   return withdrawn;
 }
 
-/** Withdraws one request; an answered or withdrawn request is refused as closed. */
+/**
+ * Withdraws one request. Refusal order: a Shaping review, then an answered or withdrawn request
+ * as closed.
+ */
 export async function withdraw(
   deps: RequestsServiceDeps,
   span: Span,
@@ -142,7 +154,7 @@ export async function withdraw(
   reason: string,
 ): Promise<RequestResult<Request>> {
   const ran = await runCommand(deps, span, id, {
-    gather: noFacts,
+    gather: async (read) => requireNotShapingOwned(read.kind),
     decide: (r, _facts, f) => {
       const state = requireOpen(r);
       return state.ok ? decideWithdraw(r, reason, f) : state;

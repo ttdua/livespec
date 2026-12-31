@@ -439,6 +439,24 @@ describe("Allowed actions and requested changes in a status", () => {
     }
   });
 
+  test("Comment of Request changes", async () => {
+    const w = await harness.started();
+    await writeDrafts(w);
+    const gate = await requestedGate(w);
+    const comment = { target: "requirement/d-1", label: "Per-IP cap", text: "Name the limit" };
+    const { contentVersion } = await userAnswers(w.app).view(gate.requestId);
+    const sent = await w.app
+      .resolve(UserAnswersToken)
+      .requestChanges(idOf("request", gate.requestId), {
+        notes: "Split the scenario",
+        comments: [comment],
+        contentVersion,
+      });
+    expect(sent.ok).toBe(true);
+    const status = await mainStatus(w, w.changeId, w.s1);
+    expect(status.openRequests.map((r) => r.requestedChanges?.comments)).toEqual([[comment]]);
+  });
+
   test("Notes of Request changes", async () => {
     const w = await harness.started();
     await writeDrafts(w);

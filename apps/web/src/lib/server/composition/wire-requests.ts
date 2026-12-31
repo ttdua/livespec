@@ -10,13 +10,14 @@ import {
 } from "@livespec/requests";
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
 import { createRoleHolders, sqliteSessionRepository } from "@livespec/session-pool/server";
+import { answerUnitsOf } from "./answer-checks.ts";
 import { changeUnitsOf } from "./change-units.ts";
-import { defineGateConditionsOf } from "./define-gate-content.ts";
 import { mainSessionReaderOf } from "./main-sessions-reader.ts";
 import { openWorkOf } from "./open-work.ts";
 import {
   answerDraftsOf,
   evidenceResolverOf,
+  evidenceVersionsOf,
   gateStatusOf,
   mainSessionOf,
   openRequestSignalsOf,
@@ -28,7 +29,6 @@ import { reviewedShapingsOf, shapingSessionOf } from "./reviewed-shapings.ts";
 import {
   ClockToken,
   DialogDraftsToken,
-  DurableDocsToken,
   EventBusToken,
   ForgeItemsToken,
   IdGeneratorToken,
@@ -39,6 +39,7 @@ import {
   RequestsToken,
   SessionPoolToken,
   StoreToken,
+  TracerToken,
   UserAnswersToken,
 } from "./tokens.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
@@ -55,10 +56,7 @@ const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
  * from the changes service, and the sessions of askers and Shapings from the session repository:
  * changes and Shapings depend on requests, never the other way, so there is no cycle.
  */
-function requestsDeps(
-  r: Resolver,
-  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
-): RequestsServiceDeps {
+function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): RequestsServiceDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   const holders = createRoleHolders(sqliteSessionRepository(store));
@@ -66,20 +64,10 @@ function requestsDeps(
     ...requestUnitDepsOf(r),
     db: store,
     evidence: evidenceResolverOf(
-      changes,
-      r.resolve(ReferenceSearchToken),
+      evidenceVersionsOf(changes, r.resolve(ReferenceSearchToken)),
       r.resolve(ForgeItemsToken),
     ),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
-    conditions:
-      a.gateConditions ??
-      defineGateConditionsOf({
-        documents: changes,
-        docs: {
-          draft: (p, c) => r.resolve(DurableDocsToken).draft(p, c),
-          validate: (p, c) => r.resolve(DurableDocsToken).validate(p, c),
-        },
-      }),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     askers: { holderOf: async (asker) => (await holders.of(asker))?.id ?? asker },
     mainSessions: {
@@ -92,10 +80,20 @@ function requestsDeps(
   };
 }
 
-/** Only the user answers decide a Shaping, so only they take the Shapings deps. */
-function userAnswersDeps(r: Resolver): UserAnswersDeps {
+/** Only the user answers store answers and decide a Shaping, so only they take these ports. */
+function userAnswersDeps(
+  r: Resolver,
+  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
+): UserAnswersDeps {
   return {
     ...r.resolve(RequestsDepsToken),
+    answerUnits: answerUnitsOf({
+      store: r.resolve(StoreToken),
+      clock: r.resolve(ClockToken),
+      tracer: r.resolve(TracerToken),
+      ...(a.reviewFindings === undefined ? {} : { reviewFindings: a.reviewFindings }),
+      ...(a.gateConditions === undefined ? {} : { gateConditions: a.gateConditions }),
+    }),
     reviewedShapings: reviewedShapingsOf({
       store: r.resolve(StoreToken),
       clock: r.resolve(ClockToken),
@@ -120,7 +118,7 @@ export function bindRequests(
     )
     .bind(
       UserAnswersToken,
-      singleton((r) => createUserAnswers(userAnswersDeps(r))),
+      singleton((r) => createUserAnswers(userAnswersDeps(r, a))),
     )
     .bind(
       RequestLifecycleToken,

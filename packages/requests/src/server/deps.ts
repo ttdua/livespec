@@ -5,8 +5,8 @@ import type { Facts } from "../domain/decision.ts";
 import type { RequestsTables } from "../store/schema.ts";
 import type {
   AnswerDrafts,
+  AnswerUnits,
   AskerSessions,
-  DefineGateConditions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
@@ -24,7 +24,6 @@ export type RequestsServiceDeps = {
   readonly repos: RequestRepositoryFactory;
   readonly evidence: EvidenceResolver;
   readonly findings: ReviewFindings;
-  readonly conditions: DefineGateConditions;
   readonly inputs: RequestInputs;
   readonly askers: AskerSessions;
   readonly mainSessions: MainSessionOf;
@@ -37,7 +36,10 @@ export type RequestsServiceDeps = {
 };
 
 /** What the user's answers need; only they decide a Shaping. */
-export type UserAnswersDeps = RequestsServiceDeps & { readonly reviewedShapings: ReviewedShapings };
+export type UserAnswersDeps = RequestsServiceDeps & {
+  readonly answerUnits: AnswerUnits;
+  readonly reviewedShapings: ReviewedShapings;
+};
 
 /** What opening a request inside a caller's unit needs. */
 export type InUnitDeps = Pick<RequestsServiceDeps, "repos" | "clock" | "ids" | "tracer">;

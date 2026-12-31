@@ -26,7 +26,7 @@ import {
   type ThreadMessage,
 } from "../domain/request.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
-import type { ItemRef } from "./ports.ts";
+import type { EvidenceResolver, ItemRef, ReviewFindings } from "./ports.ts";
 
 export type RequestView = Request &
   Readonly<{
@@ -62,13 +62,10 @@ export type RequestRow = Readonly<{
 
 /** Resolutions of the distinct references, and those of the evidence in content order. */
 export async function resolveEvidence(
-  deps: RequestsServiceDeps,
+  reader: Pick<EvidenceResolver, "resolveMany">,
   request: Request,
 ): Promise<{ all: readonly EvidenceResolution[]; evidence: readonly EvidenceResolution[] }> {
-  const all = await deps.evidence.resolveMany(
-    request.projectId,
-    distinctReferences(request.content),
-  );
+  const all = await reader.resolveMany(request.projectId, distinctReferences(request.content));
   const byKey = new Map(all.map((r) => [formatReference(r.reference), r]));
   const evidence = request.content.evidence.map(
     (ref): EvidenceResolution =>
@@ -79,11 +76,11 @@ export async function resolveEvidence(
 
 /** The review report of a Define or Plan gate; `undefined` for other kinds. */
 export async function gateReport(
-  deps: RequestsServiceDeps,
+  findings: ReviewFindings,
   request: Request,
 ): Promise<FindingsReport | undefined> {
   const query = gateReviewQuery(request);
-  return query === undefined ? undefined : deps.findings.ofPhase(query);
+  return query === undefined ? undefined : findings.ofPhase(query);
 }
 
 /** Every finding of a Define or Plan gate's review; `undefined` for other kinds. */
@@ -91,7 +88,7 @@ export async function gateFindings(
   deps: RequestsServiceDeps,
   request: Request,
 ): Promise<readonly ReviewFinding[] | undefined> {
-  return (await gateReport(deps, request))?.findings;
+  return (await gateReport(deps.findings, request))?.findings;
 }
 
 export async function getRequest(
@@ -108,7 +105,7 @@ export async function getRequest(
   const [rounds, thread, resolved, findings] = await Promise.all([
     repo.rounds(id),
     repo.thread(id),
-    resolveEvidence(deps, request),
+    resolveEvidence(deps.evidence, request),
     gateFindings(deps, request),
   ]);
   return ok({

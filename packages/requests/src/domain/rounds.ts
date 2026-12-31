@@ -1,4 +1,5 @@
 import { ok, type SessionId } from "@livespec/contracts";
+import { commentLines } from "./comments.ts";
 import {
   DISCUSSION_KEY_PREFIX,
   advance,
@@ -49,7 +50,6 @@ export function decideRequestChanges(
       ? { stage: "changes-requested", at: f.now }
       : { stage: "open", awaitingRevision: true },
   });
-  const lines = comments.map((c) => `${c.target}: ${c.text}`);
   return ok({
     request,
     rounds: [
@@ -69,7 +69,7 @@ export function decideRequestChanges(
       {
         class: "answer",
         key: `${DISCUSSION_KEY_PREFIX}${r.id}:round:${r.round}`,
-        text: [`Changes requested: ${input.notes}`, ...lines].join("\n"),
+        text: [`Changes requested: ${input.notes}`, ...commentLines(comments)].join("\n"),
         ...triggerOf(requestTrigger(r, r.round, "changes-requested")),
       },
     ],

@@ -16,6 +16,7 @@ import {
   type RequestsTables,
 } from "../../src/store/index.ts";
 import {
+  FakeAnswerUnits,
   FakeAskerSessions,
   FakeDefineGateConditions,
   FakeEvidenceResolver,
@@ -40,12 +41,17 @@ async function setupIndexed() {
   const { db } = store;
   attachProjectors(db, [createReferencesProjector<DB>([requestItemSource], (x) => x)]);
   const clock = new ManualClock(new Date("2026-12-21T10:00:00Z"));
-  const deps = {
-    db,
-    repos: sqliteRequestRepositories,
+  const checks = {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     conditions: new FakeDefineGateConditions(),
+  };
+  const deps = {
+    db,
+    repos: sqliteRequestRepositories,
+    evidence: checks.evidence,
+    findings: checks.findings,
+    answerUnits: new FakeAnswerUnits(db, clock, checks),
     inputs: new RecordingRequestInputs(),
     askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),

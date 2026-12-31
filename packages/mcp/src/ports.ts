@@ -40,7 +40,7 @@ export type OpenRequestStatus = Readonly<{
   /** What the user asked for in the last round closed with Request changes. */
   requestedChanges?: {
     notes: string;
-    comments: readonly { target: string; text: string }[];
+    comments: readonly { target: string; text: string; label?: string }[];
   };
 }>;
 

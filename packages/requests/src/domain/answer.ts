@@ -10,6 +10,7 @@ import {
   type Facts,
   type PlannedInput,
 } from "./decision.ts";
+import { commentLines } from "./comments.ts";
 import { requestTrigger } from "./milestone.ts";
 import { gateFindingsRefusal, gateReview } from "./findings.ts";
 import type { AnswerRecord, FindingsReport, InlineComment, Request } from "./request.ts";
@@ -19,6 +20,8 @@ export type AnswerInput = Readonly<{
   ownAnswer?: string;
   notes?: string;
   comments?: readonly InlineComment[];
+  /** The reviewed proposal of a Shaping review, unread. */
+  proposal?: unknown;
   contentVersion: string;
 }>;
 
@@ -37,6 +40,9 @@ const OWN = "own";
 
 function shapeProblem(input: AnswerInput, r: Request): string | undefined {
   if (input.optionId === undefined || input.optionId === "") return "an option is required";
+  if (input.proposal !== undefined && r.kind !== "shaping-review") {
+    return "only a Shaping review takes a proposal";
+  }
   if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
     return "an own answer needs text";
   }
@@ -62,12 +68,16 @@ function choiceText(r: Request, optionId: string, own: string | undefined): stri
 /** The `answer` Input of an answer; a Shaping review has none, its approval ends the session. */
 function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[] {
   if (r.kind === "shaping-review") return [];
-  const notes = answer.notes === "" ? "" : `\nNotes: ${answer.notes}`;
+  const text = [
+    choiceText(r, answer.optionId, answer.ownAnswer),
+    ...(answer.notes === "" ? [] : [`Notes: ${answer.notes}`]),
+    ...commentLines(answer.comments),
+  ].join("\n");
   return [
     {
       class: "answer",
       key: `${DISCUSSION_KEY_PREFIX}${r.id}:answer`,
-      text: `${choiceText(r, answer.optionId, answer.ownAnswer)}${notes}`,
+      text,
       ...triggerOf(requestTrigger(r, r.round, "answered")),
     },
   ];
@@ -79,7 +89,7 @@ const conditionsRefusal = ({ code, message, details }: DomainError<string>) =>
     ...(details === undefined ? {} : { details }),
   });
 
-/** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
+/** Refusal order: invalid-answer (incl. missing notes and a proposal on another kind), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
 export function decideAnswer(
   r: Request,
   input: AnswerInput,

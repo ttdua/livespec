@@ -151,6 +151,18 @@ export function describeRequestRepositoryContract(label: string, setup: Setup): 
       expect(rounds[2]?.outcome).toBe("answered");
     });
 
+    test("Comment stored before labels", async () => {
+      const request = requestOf("a");
+      await repo.insert(request, roundOf());
+      const comments = [
+        { target: "requirement/d-1", text: "Name the limit" },
+        { target: "requirement/d-2", label: "Per-IP cap", text: "Say the window" },
+      ];
+      await repo.putRound(request.id, roundOf(1, { outcome: "changes-requested", comments }));
+      const [round] = await repo.rounds(request.id);
+      expect(round?.comments).toStrictEqual(comments);
+    });
+
     test("appendMessage numbers 1..n per request", async () => {
       const a = requestOf("a");
       const b = requestOf("b");

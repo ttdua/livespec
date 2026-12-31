@@ -173,3 +173,19 @@ describe("Request changes on a Shaping review", () => {
     expect(d.ok && d.value.request.state).toEqual({ stage: "open", awaitingRevision: true });
   });
 });
+
+test("Labelled comment in an Input", () => {
+  const d = decideRequestChanges(
+    openRequest({ kind: "define-gate" }),
+    {
+      notes: "Split it",
+      comments: [{ target: "requirement/d-1", label: "Per-IP cap", text: "Name the limit" }],
+      contentVersion: ctx.contentVersion,
+    },
+    ctx,
+    facts(),
+  );
+  expect(d.ok && d.value.inputs.map((i) => i.text)).toEqual([
+    "Changes requested: Split it\nPer-IP cap (requirement/d-1): Name the limit",
+  ]);
+});

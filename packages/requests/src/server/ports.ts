@@ -149,4 +149,22 @@ export type ReviewedShapings = {
   ): Promise<TransactResult<T, DomainEvent>>;
 };
 
+/** The reads an answer is checked with, bound to the transaction that stores it. */
+export type AnswerChecks = Readonly<{
+  evidence: Pick<EvidenceResolver, "resolveMany">;
+  findings: ReviewFindings;
+  conditions: DefineGateConditions;
+}>;
+
+/** Checks and stores an answer to any request but a Shaping review. */
+export type AnswerUnits = {
+  /**
+   * Opens one transaction and runs `work` in it; it may read and write only through `unit` and
+   * `checks`. The caller publishes the returned events.
+   */
+  transact<T>(
+    work: (unit: RequestUnit, checks: AnswerChecks) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
+};
+
 export type AnswerDrafts = { clear(key: string): Promise<void> };

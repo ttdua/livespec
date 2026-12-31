@@ -10,7 +10,7 @@ import {
   present,
   question,
   setupRequests,
-  shapingReview,
+  openedReview,
   type Harness,
 } from "../../../packages/requests/tests/server/test-support.ts";
 import { digestOf } from "../../../apps/web/src/lib/server/digest.ts";
@@ -170,7 +170,7 @@ describe("answering", () => {
   });
 
   test("Refused Shaping review", async () => {
-    const id = await open(shapingReview());
+    const { id } = await openedReview(h);
     const data = await formData(id, "option:approve");
     h.reviewedShapings.refuse("brief-invalid", "The brief names no change");
 
