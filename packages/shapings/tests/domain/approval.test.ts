@@ -31,16 +31,23 @@ describe("decideApproved", () => {
     created: [{ id: cid("c1"), name: "rate-limit", index: 0 }],
     amended: [],
   };
+  const approvedBrief = brief({ changes: [proposed("request-limit")] });
+  test("stores the approved brief", () => {
+    const d = decideApproved(inReview(), approvedBrief, outcome, facts());
+    expect(d.ok && d.value.shaping.brief).toEqual(approvedBrief);
+  });
   test("approves from review with created ids on the event", () => {
-    const d = decideApproved(inReview(), outcome, facts());
+    const d = decideApproved(inReview(), approvedBrief, outcome, facts());
     expect(d.ok && d.value.shaping.state).toMatchObject({ stage: "approved", outcome });
     expect(d.ok && d.value.events[0]?.payload).toEqual({ shapingId: sid, changeIds: [cid("c1")] });
     expect(d.ok && types(d.value.events)).toEqual(["shaping.approved"]);
   });
   test("refusals", () => {
     const code = (d: ReturnType<typeof decideApproved>) => (d.ok ? "ok" : d.error.code);
-    expect(code(decideApproved(inReview(), outcome, facts("agent")))).toBe("actor-not-allowed");
-    expect(code(decideApproved(active(), outcome, facts()))).toBe("not-in-review");
+    expect(code(decideApproved(inReview(), approvedBrief, outcome, facts("agent")))).toBe(
+      "actor-not-allowed",
+    );
+    expect(code(decideApproved(active(), approvedBrief, outcome, facts()))).toBe("not-in-review");
   });
 });
 

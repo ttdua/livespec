@@ -132,6 +132,7 @@ export type ShapingErrorCode =
   | "actor-not-allowed"
   | "review-unavailable"
   | "amend-not-allowed"
+  | "names-changed"
   | "change-refused"
   | "project-not-found"
   | "pack-not-installed";

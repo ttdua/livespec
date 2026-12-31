@@ -21,7 +21,10 @@ function boundTo(
     version: (id) => shapingVersionInUnit(shapings, unit, id),
     approve: async (req) => {
       const approved = await approveInUnit(shapings, unit, { ...req, limit });
-      return approved.ok ? ok(undefined) : approved;
+      if (approved.ok) return { kind: "approved" };
+      return approved.error.code === "names-changed"
+        ? { kind: "names-changed" }
+        : { kind: "refused", error: approved.error };
     },
     requestChanges: async (req) => {
       const requested = await requestChangesInUnit(shapings, unit, { ...req, limit });

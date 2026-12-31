@@ -1,7 +1,7 @@
 import { ok } from "@livespec/contracts";
 import { advance, makeEvent, makeStep, refuse, type Decision, type Facts } from "./decision.ts";
 import { checkReviewDecision } from "./review-guard.ts";
-import type { ProposedChange, Shaping, ShapingOutcome } from "./shaping.ts";
+import type { Brief, ProposedChange, Shaping, ShapingOutcome } from "./shaping.ts";
 
 /**
  * Indexes of the proposed changes so each comes after those it depends on;
@@ -28,12 +28,21 @@ export function approvalOrder(changes: readonly ProposedChange[]): readonly numb
   return order;
 }
 
-/** The approved Shaping with its outcome; `shaping.approved` names the created changes. */
-export function decideApproved(shaping: Shaping, outcome: ShapingOutcome, f: Facts): Decision {
+/**
+ * The approved Shaping with its outcome and `brief`, the one that was approved;
+ * `shaping.approved` names the created changes.
+ */
+export function decideApproved(
+  shaping: Shaping,
+  brief: Brief,
+  outcome: ShapingOutcome,
+  f: Facts,
+): Decision {
   const guard = checkReviewDecision(shaping, f.actor, "approve");
   if (!guard.ok) return guard;
   if (shaping.state.stage !== "active") return refuse("shaping-closed", "the shaping is closed");
   const next = advance(shaping, f, {
+    brief,
     state: {
       stage: "approved",
       activatedAt: shaping.state.activatedAt,
