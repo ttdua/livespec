@@ -186,4 +186,11 @@ describe("core skills", () => {
     }
     expect(textOf("livespec-shaping")).toContain("A source added later arrives as an Input");
   });
+
+  test("Shaping skill covers the review", () => {
+    const shaping = textOf("livespec-shaping");
+    for (const word of ["in review", "Changes requested", "submit_shaping_brief", "edited"]) {
+      expect(shaping).toContain(word);
+    }
+  });
 });
