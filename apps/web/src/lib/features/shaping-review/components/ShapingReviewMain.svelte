@@ -1,7 +1,11 @@
 <script lang="ts">
   import { RichText } from "#lib/features/references/index.ts";
-  import { CONTENT_COPY, earlierComments } from "#lib/features/requests/domain.ts";
-  import { CommentBox, LostComments, type RequestViewProps } from "#lib/features/requests/index.ts";
+  import { CONTENT_COPY } from "#lib/features/requests/domain.ts";
+  import {
+    LostComments,
+    ReviewComment,
+    type RequestViewProps,
+  } from "#lib/features/requests/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { changeNameIn } from "../domain/change-cards.ts";
   import { APPROVAL_COPY } from "../domain/proposal-edits.ts";
@@ -23,14 +27,7 @@
 </script>
 
 {#snippet comment(target: string, label: string)}
-  <CommentBox
-    {target}
-    {label}
-    {draft}
-    locked={sending}
-    closed={!answerable}
-    earlier={earlierComments(view.earlier, target)}
-  />
+  <ReviewComment {target} {label} {view} {draft} {sending} />
 {/snippet}
 
 {#if review.content?.content.kind === "replaced"}

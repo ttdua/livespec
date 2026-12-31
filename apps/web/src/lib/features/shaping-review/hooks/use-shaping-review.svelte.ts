@@ -1,10 +1,10 @@
-import { useLiveRefresh } from "#lib/features/dialogs/index.ts";
+import { parseChoice, type RequestDialogView } from "#lib/features/requests/domain.ts";
 import {
-  parseChoice,
-  type RequestDialogView,
-  type ShownContent,
-} from "#lib/features/requests/domain.ts";
-import type { RequestViewProps } from "#lib/features/requests/index.ts";
+  useReviewContent,
+  type ContentAdditions,
+  type RequestViewProps,
+  type ReviewContent,
+} from "#lib/features/requests/index.ts";
 import {
   changeCards,
   changeNameIn,
@@ -21,11 +21,7 @@ import { useProposalEdits, type ProposalEdits } from "./use-proposal-edits.svelt
 
 type BriefContent = Extract<ReviewContentView, { kind: "brief" }>;
 
-export interface ShapingReview {
-  /** `undefined` until loaded; a failed refresh keeps the shown one. */
-  readonly content: ShapingReviewView | undefined;
-  /** The content of the shown request could not be read. */
-  readonly failed: boolean;
+export interface ShapingReview extends ReviewContent<ShapingReviewView> {
   readonly cards: readonly ChangeCard[];
   readonly graph: readonly (readonly GraphNode[])[];
   /** What stops an approval, per index of a proposed change. */
@@ -49,7 +45,7 @@ type ShapingReviewInput = Readonly<{
 class ShapingReviewState implements ShapingReview {
   readonly #request: () => RequestDialogView;
   readonly #draft: () => RequestViewProps["draft"];
-  readonly #query: ReturnType<typeof getShapingReview>;
+  readonly #review: ReviewContent<ShapingReviewView>;
   readonly edits: ProposalEdits;
   readonly names: FinalNames;
   readonly #issues: ReadonlyMap<number, ChangeIssues>;
@@ -58,13 +54,11 @@ class ShapingReviewState implements ShapingReview {
   constructor({ request, draft, sending, shown }: ShapingReviewInput) {
     this.#request = request;
     this.#draft = draft;
-    const id = $derived(request().id);
-    this.#query = $derived(getShapingReview(id));
-    useLiveRefresh({
-      subject: () => id,
-      query: () => getShapingReview(id),
-      latest: () => request().version,
-      shown: () => this.content?.version,
+    this.#review = useReviewContent({
+      request,
+      shown,
+      query: getShapingReview,
+      additions: () => this.#additions(),
     });
     this.edits = useProposalEdits({
       brief: () => this.#open()?.brief,
@@ -83,16 +77,14 @@ class ShapingReviewState implements ShapingReview {
       const brief = this.#brief();
       return brief === undefined ? [] : changeCards(this.#shownChanges(brief));
     });
-    const report = $derived(this.#report());
-    $effect(() => shown().report(report));
   }
 
   get content(): ShapingReviewView | undefined {
-    return this.#query.current;
+    return this.#review.content;
   }
 
   get failed(): boolean {
-    return this.#query.error !== undefined && this.content?.version !== this.#request().version;
+    return this.#review.failed;
   }
 
   get noChangeNotice(): boolean {
@@ -157,29 +149,21 @@ class ShapingReviewState implements ShapingReview {
     };
   }
 
-  #report(): ShownContent {
-    if (this.failed) return { state: "failed" };
-    const content = this.content;
-    if (content === undefined || content.version !== this.#request().version) {
-      return { state: "loading" };
-    }
-    const shown: ShownContent = { state: "shown", contentVersion: content.contentVersion };
+  #additions(): ContentAdditions {
     const open = this.#open();
-    if (open === undefined) return shown;
-    const additions = reportOf({
+    if (open === undefined) return {};
+    return reportOf({
       brief: open.brief,
       edits: this.edits.value,
       names: this.names.names,
       namesFailed: this.names.failed,
       nameOf: changeNameIn(open.changeNames),
     });
-    return { ...shown, ...additions };
   }
 }
 
 /**
- * The content of a Shaping review with the user's edits, read again when the version of the shown
- * request moves, and reported to the frame.
+ * The content of a Shaping review with the user's edits, followed as the content of a review.
  */
 export function useShapingReview(input: ShapingReviewInput): ShapingReview {
   return new ShapingReviewState(input);

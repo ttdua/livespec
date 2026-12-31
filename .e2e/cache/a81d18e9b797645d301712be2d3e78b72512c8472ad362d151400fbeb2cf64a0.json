@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T12:58:09.924Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "check radio \"Approve\" in \"Approve the brief of Shaping \\\"Rate limi…\"",
+        "target": {
+          "role": "radio",
+          "name": "Approve",
+          "within": "Approve the brief of Shaping \"Rate limits\"?"
+        },
+        "checked": true
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/review-shaping.check.ts::Locked%20while%20sending",
+      "targetId": "technical",
+      "instructionDigest": "3d3d9bb2a4296535ac735f64b40ab681e74af38fc12f340054a5097a9e35f720",
+      "paramsDigest": "dd72b70fda138d4afb695a6fa76da4073e87a087cee741b589f4a5300da22b78",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the Approve radio button only; no button was clicked.",
+    "startPath": "/?d=request:01a2cc2d-98b3-7755-8eb8-75e7f339f775",
+    "endPath": "/?d=request:01a2cc2d-98b3-7755-8eb8-75e7f339f775",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "Approve",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "radio",
+        "name": "Approve"
+      }
+    ],
+    "endWaitMs": 12527,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
