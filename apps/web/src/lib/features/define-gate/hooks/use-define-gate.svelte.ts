@@ -1,14 +1,13 @@
-import { useLiveRefresh } from "#lib/features/dialogs/index.ts";
-import type { RequestDialogView, ShownContent } from "#lib/features/requests/domain.ts";
-import type { RequestViewProps } from "#lib/features/requests/index.ts";
+import type { RequestDialogView } from "#lib/features/requests/domain.ts";
+import {
+  useReviewContent,
+  type RequestViewProps,
+  type ReviewContent,
+} from "#lib/features/requests/index.ts";
 import { commentTargets, type DefineGateView } from "../domain.ts";
 import { getDefineGate } from "../remote/define-gate.remote.ts";
 
-export interface DefineGate {
-  /** `undefined` until loaded; a failed refresh keeps the shown one. */
-  readonly content: DefineGateView | undefined;
-  /** The content of the shown request could not be read. */
-  readonly failed: boolean;
+export interface DefineGate extends ReviewContent<DefineGateView> {
   /** The targets of the shown items; `undefined` until loaded. */
   readonly targets: ReadonlySet<string> | undefined;
 }
@@ -20,29 +19,18 @@ type DefineGateInput = Readonly<{
 }>;
 
 class DefineGateState implements DefineGate {
-  readonly #request: () => RequestDialogView;
-  readonly #query: ReturnType<typeof getDefineGate>;
+  readonly #review: ReviewContent<DefineGateView>;
 
   constructor({ request, shown }: DefineGateInput) {
-    this.#request = request;
-    const id = $derived(request().id);
-    this.#query = $derived(getDefineGate(id));
-    useLiveRefresh({
-      subject: () => id,
-      query: () => getDefineGate(id),
-      latest: () => request().version,
-      shown: () => this.content?.version,
-    });
-    const report = $derived(this.#report());
-    $effect(() => shown().report(report));
+    this.#review = useReviewContent({ request, shown, query: getDefineGate });
   }
 
   get content(): DefineGateView | undefined {
-    return this.#query.current;
+    return this.#review.content;
   }
 
   get failed(): boolean {
-    return this.#query.error !== undefined && this.content?.version !== this.#request().version;
+    return this.#review.failed;
   }
 
   get targets(): ReadonlySet<string> | undefined {
@@ -50,20 +38,9 @@ class DefineGateState implements DefineGate {
     if (delta === undefined) return undefined;
     return delta.kind === "shown" ? commentTargets(delta) : new Set();
   }
-
-  #report(): ShownContent {
-    if (this.failed) return { state: "failed" };
-    const content = this.content;
-    return content === undefined || content.version !== this.#request().version
-      ? { state: "loading" }
-      : { state: "shown", contentVersion: content.contentVersion };
-  }
 }
 
-/**
- * The content of a Define gate, read again when the version of the shown request moves, and
- * reported to the frame.
- */
+/** The content of a Define gate, followed as the content of a review. */
 export function useDefineGate(input: DefineGateInput): DefineGate {
   return new DefineGateState(input);
 }

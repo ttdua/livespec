@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { CommentBox, LostComments, type RequestViewProps } from "#lib/features/requests/index.ts";
-  import { CONTENT_COPY, earlierComments } from "#lib/features/requests/domain.ts";
+  import {
+    LostComments,
+    ReviewComment,
+    type RequestViewProps,
+  } from "#lib/features/requests/index.ts";
+  import { CONTENT_COPY } from "#lib/features/requests/domain.ts";
   import { useDefineGate } from "../hooks/use-define-gate.svelte.ts";
   import ChangeDocument from "./ChangeDocument.svelte";
   import SpecDelta from "./SpecDelta.svelte";
@@ -11,14 +15,7 @@
 </script>
 
 {#snippet comment(target: string, label: string)}
-  <CommentBox
-    {target}
-    {label}
-    {draft}
-    locked={sending}
-    closed={!answerable}
-    earlier={earlierComments(view.earlier, target)}
-  />
+  <ReviewComment {target} {label} {view} {draft} {sending} />
 {/snippet}
 
 {#if gate.content !== undefined}
