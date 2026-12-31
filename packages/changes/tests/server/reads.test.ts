@@ -400,3 +400,36 @@ describe("Open change list read", () => {
     expect(await h.service.listOpenChanges(idOf("project", "nobody"))).toEqual([]);
   });
 });
+
+describe("Preview of change names", () => {
+  test("Names in creation order", async () => {
+    const h = await setup();
+    await create(h, "rate-limit");
+    const previewed = await h.service.previewNames(P1, ["rate-limit", "per-ip-cap", "rate-limit"]);
+    expect(previewed).toEqual(["rate-limit-2", "per-ip-cap", "rate-limit-3"]);
+    const created = [
+      await create(h, "rate-limit"),
+      await create(h, "per-ip-cap"),
+      await create(h, "rate-limit"),
+    ];
+    expect(created.map((c) => c.name)).toEqual([...previewed]);
+  });
+
+  test("Preview reserves nothing", async () => {
+    const h = await setup();
+    expect(await h.service.previewNames(P1, ["audit-log"])).toEqual(["audit-log"]);
+    expect(await h.service.previewNames(P1, ["audit-log"])).toEqual(["audit-log"]);
+    expect(await h.service.listChanges(P1)).toEqual([]);
+  });
+
+  test("a 41-character base used twice gets a cut suffix", async () => {
+    const h = await setup();
+    const base = "a".repeat(20) + "-" + "b".repeat(20);
+    expect(base).toHaveLength(41);
+    await create(h, base);
+    const [first, second] = await h.service.previewNames(P1, [base, base]);
+    expect(first).toBe(base.slice(0, 39).replace(/-+$/, "") + "-2");
+    expect(second?.endsWith("-3")).toBe(true);
+    expect((second ?? "").length).toBeLessThanOrEqual(41);
+  });
+});

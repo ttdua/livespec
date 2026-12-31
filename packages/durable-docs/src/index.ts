@@ -28,6 +28,8 @@ export {
 export {
   applyDeltaInUnit,
   discardDeltaInUnit,
+  docIssuesInUnit,
+  draftInUnit,
   hasDeltaInUnit,
   writeDeltaInUnit,
   type DocsInUnitDeps,

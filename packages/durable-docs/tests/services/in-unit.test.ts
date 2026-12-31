@@ -12,6 +12,8 @@ import { createTestStore } from "@livespec/store/testing";
 import type { SpecConcurrency } from "../../src/domain/records.ts";
 import {
   applyDeltaInUnit,
+  docIssuesInUnit,
+  draftInUnit,
   createDocsRepository,
   createDurableDocs,
   discardDeltaInUnit,
@@ -282,5 +284,75 @@ describe("hasDeltaInUnit", () => {
     });
 
     expect(value).toEqual([false, true, false]);
+  });
+});
+
+describe("draftInUnit and docIssuesInUnit", () => {
+  test("Unit sees its own write", async () => {
+    const capability = unwrap(
+      await h.docs.writeDelta({
+        projectId: P,
+        changeId: A,
+        op: "add",
+        kind: "capability",
+        content: content.capability(),
+      }),
+    ).itemId;
+    const revisionBefore = (await h.docs.draft(P, A))?.revision ?? 0;
+
+    const { value: result } = await h.inUnit(async (unit) => {
+      const written = unwrap(
+        await writeDeltaInUnit(h, unit, {
+          projectId: P,
+          changeId: A,
+          op: "add",
+          kind: "requirement",
+          content: { ...content.requirement(capability), scenarios: [] },
+        }),
+      );
+      return {
+        value: {
+          draft: await draftInUnit(unit, P, A),
+          issues: await docIssuesInUnit(unit, P, A),
+        },
+        requirement: written.itemId,
+      };
+    });
+
+    const { value, requirement } = result;
+    expect(value.draft?.revision).toBe(revisionBefore + 1);
+    expect(value.draft?.ops).toHaveLength(2);
+    expect(value.issues).toEqual([
+      expect.objectContaining({ code: "no-scenario", itemId: requirement }),
+    ]);
+  });
+
+  test("Same answer as the service", async () => {
+    const capability = unwrap(
+      await h.docs.writeDelta({
+        projectId: P,
+        changeId: A,
+        op: "add",
+        kind: "capability",
+        content: content.capability(),
+      }),
+    ).itemId;
+    unwrap(
+      await h.docs.writeDelta({
+        projectId: P,
+        changeId: A,
+        op: "add",
+        kind: "requirement",
+        content: { ...content.requirement(capability), scenarios: [] },
+      }),
+    );
+
+    const { value } = await h.inUnit(async (unit) => ({
+      draft: await draftInUnit(unit, P, A),
+      issues: await docIssuesInUnit(unit, P, A),
+    }));
+
+    expect(value.draft).toEqual(await h.docs.draft(P, A));
+    expect(value.issues).toEqual(await h.docs.validate(P, A));
   });
 });

@@ -1,5 +1,6 @@
 import { ok, type Async, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { Change, ScopeState, StatusReason, TimelineStep } from "../domain/change.ts";
+import { allocateName } from "../domain/names.ts";
 import { scopeState } from "../domain/scope.ts";
 import { slotOrder as orderSlots } from "../domain/slot-order.ts";
 import { deriveStatus, type StatusContext } from "../domain/status.ts";
@@ -126,6 +127,20 @@ export const timeline = (
   deps: ChangesServiceDeps,
   id: ChangeId,
 ): Promise<readonly TimelineStep[]> => readRepo(deps).timeline(id);
+
+/** The names creating changes with `bases` in order would get now; an earlier base counts as taken. */
+export async function previewNames(
+  deps: ChangesServiceDeps,
+  projectId: ProjectId,
+  bases: readonly string[],
+): Promise<readonly string[]> {
+  const taken = new Set(await readRepo(deps).names(projectId));
+  return bases.map((base) => {
+    const name = allocateName(base, taken);
+    taken.add(name);
+    return name;
+  });
+}
 
 export const boardVersion = (deps: ChangesServiceDeps, projectId: ProjectId): Promise<number> =>
   readRepo(deps).board(projectId);
