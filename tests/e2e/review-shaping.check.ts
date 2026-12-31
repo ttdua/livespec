@@ -1,0 +1,58 @@
+import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
+import { expect } from "e2e";
+import { banner, notesBox, region, submitButton } from "./support/requests-dialog.ts";
+import { resetFixture } from "./support/reset-fixture.ts";
+import { chooseAnswer, openReview } from "./support/review-dialog.ts";
+import { failNext, topDialog } from "./support/timelines-dialog.ts";
+
+const TAKEN = "A name was taken in the meantime. Check the new names and submit again.";
+const UNREAD = "The final names could not be read.";
+
+beforeEach(async ({ screen }) => {
+  await resetFixture(screen);
+});
+
+const openShaping = (screen: WebScreen) => openReview(screen, "shaping-review", "Proposed changes");
+
+/** The card of a proposed change, titled with its final name. */
+const change = (screen: WebScreen, name: string) => region(screen, name);
+
+const alert = (screen: WebScreen, text: string) =>
+  topDialog(screen).getByRole("alert").filter({ hasText: text });
+
+test("Name taken before the approval", async ({ agent, screen }) => {
+  const { drive } = await openShaping(screen);
+  await expect(change(screen, "rate-limit")).toBeVisible();
+  await chooseAnswer(agent, screen, "Approve");
+  await agent.act("Type {text} into the Notes field", { params: { text: "keep it small" } });
+  await expect(notesBox(screen)).toHaveValue("keep it small");
+  await expect(submitButton(screen)).toBeEnabled();
+  await drive({ kind: "take-name", name: "rate-limit" });
+  await agent.act("Click the Submit answer button");
+  await expect(alert(screen, TAKEN)).toBeVisible();
+  await expect(change(screen, "rate-limit-2")).toContainText(
+    "Will be named rate-limit-2, because rate-limit is taken.",
+  );
+  await expect(banner(screen)).toHaveCount(0);
+  await expect(notesBox(screen)).toHaveValue("keep it small");
+  await expect(submitButton(screen)).toBeEnabled();
+  await agent.act("Click the Submit answer button again");
+  await expect(region(screen, "Answered")).toContainText("keep it small");
+  await expect(change(screen, "rate-limit-2")).toBeVisible();
+});
+
+test("Failed name preview is tried again", async ({ agent, context, screen }) => {
+  await openShaping(screen);
+  await chooseAnswer(agent, screen, "Approve");
+  await expect(submitButton(screen)).toBeEnabled();
+  await failNext(context, "previewNames");
+  await agent.act("Replace the Name of the proposed change rate-limit with {name}", {
+    params: { name: "request-limit" },
+  });
+  await expect(alert(screen, UNREAD)).toBeVisible();
+  await expect(submitButton(screen)).toBeDisabled();
+  await agent.act("Click the Try again button");
+  await expect(alert(screen, UNREAD)).toHaveCount(0);
+  await expect(change(screen, "request-limit")).toBeVisible();
+  await expect(submitButton(screen)).toBeEnabled();
+});

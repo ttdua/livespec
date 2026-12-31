@@ -142,3 +142,70 @@ test("Chip the page already held shows the current state", async ({ agent, conte
   const header = topDialog(screen).getByRole("group", { name: "Request header", exact: true });
   await expect(header.getByRole("button", /per-ip-cap/)).toContainText("merged");
 });
+
+/** Opens the review of `scenario` in a fresh session; returns what it asked for once quiet. */
+async function measureReview(
+  launch: WebFixtures["launch"],
+  setup: WebScreen,
+  scenario: "define-gate" | "define-gate-large" | "shaping-review",
+  ready: (screen: WebScreen) => Promise<void>,
+) {
+  const { ids } = await seedRequest(setup, scenario);
+  const before = (await chatCalls(setup)).resolveMany;
+  const session = await launch({ name: scenario });
+  try {
+    const tracker = await trackRemote(session);
+    const reads = ["getItem", "getRequest", "getDiscussion", "getDraft", "resolveRef"];
+    await openAnswered(session, session.screen, `/?d=request:${ids["request"] ?? ""}`, reads);
+    await ready(session.screen);
+    await untilQuiet(() => tracker.count);
+    const names = remoteNames(tracker);
+    const count = (wanted: string) => names.filter((name) => name === wanted).length;
+    return {
+      fixed: names.filter((name) => !BATCHES.includes(name)).toSorted(),
+      batches: Object.fromEntries(BATCHES.map((batch) => [batch, count(batch)])),
+      count,
+      resolveMany: (await chatCalls(setup)).resolveMany - before,
+    };
+  } finally {
+    await session.dispose();
+  }
+}
+
+const inDialog = (screen: WebScreen, name: string) =>
+  topDialog(screen).getByRole("region", { name, exact: true });
+
+test("Small and large delta", async ({ launch, screen }) => {
+  const small = await measureReview(launch, screen, "define-gate", async (page) => {
+    await expect(inDialog(page, "Per-IP cap")).toBeVisible();
+  });
+  const large = await measureReview(launch, screen, "define-gate-large", async (page) => {
+    await expect(inDialog(page, "Route 24 cap")).toBeVisible();
+    const spec = inDialog(page, "Spec changes");
+    await expect(spec.getByRole("link", /#208/)).toBeVisible();
+    await expect(spec.getByRole("button", /Per-IP cap/)).toHaveCount(5);
+  });
+  expect(large.fixed).toEqual(small.fixed);
+  expect(small.count("getDefineGate")).toBe(1);
+  expect(large.count("getDefineGate")).toBe(1);
+  // The chips inside the texts may add one reference batch and one forge batch to the frame's.
+  for (const batch of ["resolveRef", "resolveForgeItem"]) {
+    expect((large.batches[batch] ?? 0) - (small.batches[batch] ?? 0), batch).toBeLessThanOrEqual(1);
+  }
+  // Only the large delta cites issues; their copies are fresh, so no refresh is due.
+  expect(small.batches["refreshForgeItems"]).toBe(0);
+  expect(large.batches["refreshForgeItems"]).toBe(0);
+  expect(large.resolveMany - small.resolveMany).toBeLessThanOrEqual(1);
+});
+
+test("Shaping review reads its content once", async ({ launch, screen }) => {
+  const review = await measureReview(launch, screen, "shaping-review", async (page) => {
+    await expect(inDialog(page, "per-ip-cap")).toBeVisible();
+    await expect(inDialog(page, "Findings")).toBeVisible();
+  });
+  expect(review.count("getShapingReview")).toBe(1);
+  expect(review.count("previewNames")).toBeLessThanOrEqual(1);
+  for (const [batch, sent] of Object.entries(review.batches)) {
+    expect(sent, batch).toBeLessThanOrEqual(1);
+  }
+});
