@@ -71,6 +71,7 @@ describe("request that takes no answer", () => {
     expect(answerOf({ kind: "define-gate", state: awaiting, round: 2, rounds })).toEqual({
       kind: "awaiting",
       notes: "Split the scenario",
+      comments: [],
     });
   });
 
@@ -81,7 +82,13 @@ describe("request that takes no answer", () => {
 
     expect(answerOf({ state })).toEqual({
       kind: "closed",
-      outcome: { kind: "answered", text: "X-Real-IP", notes: "behind Nginx", at: at.toISOString() },
+      outcome: {
+        kind: "answered",
+        text: "X-Real-IP",
+        notes: "behind Nginx",
+        comments: [],
+        at: at.toISOString(),
+      },
     });
   });
 
@@ -108,7 +115,46 @@ describe("request that takes no answer", () => {
 
     expect(answerOf({ kind: "shaping-review", state, rounds })).toEqual({
       kind: "closed",
-      outcome: { kind: "changes-requested", notes: "Narrow the scope", at: at.toISOString() },
+      outcome: {
+        kind: "changes-requested",
+        notes: "Narrow the scope",
+        comments: [],
+        at: at.toISOString(),
+      },
     });
+  });
+});
+
+describe("comments of a request", () => {
+  const comments = [{ target: "scenario/s/Burst", label: "Burst", text: "Name the limit" }];
+  const rounds = [round(1, { comments })];
+
+  test("Comment on a scenario", () => {
+    expect(answerOf({ kind: "define-gate", state: awaiting, rounds })).toMatchObject({
+      kind: "awaiting",
+      comments,
+    });
+  });
+
+  test("Comment on a proposed change", () => {
+    const answer = { optionId: "approve", notes: "", comments, at, actor: "user" } as const;
+
+    expect(answerOf({ state: { stage: "answered", answer } })).toMatchObject({
+      outcome: { kind: "answered", comments },
+    });
+  });
+
+  test("a closing Request changes shows the comments of its round", () => {
+    const state = { stage: "changes-requested", at } as const;
+
+    expect(answerOf({ kind: "shaping-review", state, rounds })).toMatchObject({
+      outcome: { kind: "changes-requested", comments },
+    });
+  });
+
+  test("Comments of an earlier round", () => {
+    const view = requestDialogView(requestView({ round: 2, rounds }), (s) => s);
+
+    expect(view.earlier[0]?.outcome.comments).toEqual(comments);
   });
 });

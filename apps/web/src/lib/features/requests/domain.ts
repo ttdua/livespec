@@ -1,4 +1,12 @@
 export type * from "./domain/types.ts";
+export { commentLabel, earlierComments, lostComments, withComment } from "./domain/comments.ts";
+export {
+  answerAdditions,
+  approvalHint,
+  submitBlock,
+  type ShownContent,
+} from "./domain/shown-content.ts";
+export { requestIdSchema } from "./schemas/answer.schema.ts";
 export { answerChoices, type AnswerChoice } from "./domain/answer-choices.ts";
 export { answerDraftKey, offeredDraft, shownDraft } from "./domain/answer-draft.ts";
 export { isAnswerOutdated } from "./domain/answer-state.ts";

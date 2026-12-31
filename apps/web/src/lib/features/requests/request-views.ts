@@ -20,6 +20,8 @@ export type RequestViewProps = {
 export interface RequestKindView {
   readonly kind: RequestKind;
   readonly Main?: Component<RequestViewProps>;
+  /** The view shows the briefing itself, so the frame leaves out its own area. */
+  readonly showsBriefing?: true;
 }
 
 const views = new Map<RequestKind, RequestKindView>();
@@ -41,3 +43,7 @@ export function registerRequestViews(list: readonly RequestKindView[]): void {
 export function requestView(kind: RequestKind): RequestKindView | undefined {
   return views.get(kind);
 }
+
+/** The frame shows the area with the agent's briefing. */
+export const briefingShown = (view: RequestKindView | undefined, claims: number): boolean =>
+  view?.showsBriefing !== true && claims > 0;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  briefingShown,
   registerRequestViews,
   requestView,
   type RequestKindView,
@@ -28,5 +29,17 @@ describe("Registering a view", () => {
 
   test("a kind without an entry has none", () => {
     expect(requestView("stuck")).toBeUndefined();
+  });
+});
+
+describe("View that shows the briefing itself", () => {
+  test("the frame leaves the briefing to such a view", () => {
+    expect(briefingShown({ kind: "shaping-review", showsBriefing: true }, 1)).toBe(false);
+  });
+
+  test("any other request shows it when it has claims", () => {
+    expect(briefingShown({ kind: "define-gate" }, 1)).toBe(true);
+    expect(briefingShown(undefined, 1)).toBe(true);
+    expect(briefingShown(undefined, 0)).toBe(false);
   });
 });

@@ -44,6 +44,7 @@ async function formData(
     choice,
     ownAnswer: "",
     notes: "",
+    proposal: "",
     contentVersion: view.contentVersion,
     ...over,
   };
@@ -116,7 +117,11 @@ describe("answering", () => {
 
     must(await views.answer(await formData(id, "changes", { notes: "Split it", comments })));
 
-    expect((await views.view(id))?.answer).toEqual({ kind: "awaiting", notes: "Split it" });
+    expect((await views.view(id))?.answer).toEqual({
+      kind: "awaiting",
+      notes: "Split it",
+      comments,
+    });
     expect(await h.repo().rounds(id)).toMatchObject([
       { outcome: "changes-requested", notes: "Split it", comments },
     ]);
@@ -202,11 +207,80 @@ describe("answering", () => {
   });
 
   test("an unknown id is request-not-found", async () => {
-    const data = { id: unknown, choice: "option:a", ownAnswer: "", notes: "", contentVersion: "v" };
+    const data = {
+      id: unknown,
+      choice: "option:a",
+      ownAnswer: "",
+      notes: "",
+      proposal: "",
+      contentVersion: "v",
+    };
 
     expect(codeOf(await views.answer(data))).toBe("request-not-found");
     expect(codeOf(await views.answer({ ...data, choice: "" }))).toBe("request-not-found");
     expect(codeOf(await views.discuss({ id: unknown, text: "hi" }))).toBe("request-not-found");
+  });
+});
+
+describe("what a view adds", () => {
+  const proposal = [{ base: "rate-limit", name: "rate-limit", priority: "normal", dependsOn: [] }];
+
+  const spied = () => {
+    const answers = createUserAnswers(h.deps);
+    const calls: unknown[] = [];
+    const service = createRequestViews({
+      requests: h.service,
+      answers: {
+        ...answers,
+        answer: (id, input) => {
+          calls.push(input);
+          return answers.answer(id, input);
+        },
+        requestChanges: (id, input) => {
+          calls.push(input);
+          return answers.requestChanges(id, input);
+        },
+      },
+    });
+    return { service, calls };
+  };
+
+  test("the proposal of an approval arrives parsed", async () => {
+    const { id } = await openedReview(h);
+    const { service, calls } = spied();
+    const data = await formData(id, "option:approve", { proposal: JSON.stringify(proposal) });
+
+    must(await service.answer(data));
+
+    expect(calls).toMatchObject([{ optionId: "approve", proposal }]);
+  });
+
+  test("a proposal that is no JSON is invalid-answer", async () => {
+    const { id } = await openedReview(h);
+    const { service, calls } = spied();
+
+    const res = await service.answer(await formData(id, "option:approve", { proposal: "[" }));
+
+    expect(codeOf(res)).toBe("invalid-answer");
+    expect(calls).toEqual([]);
+    expect((await stored(id)).state.stage).toBe("open");
+  });
+
+  test("Request changes sends the comments and no proposal", async () => {
+    const id = await open(gate("define-gate"));
+    const { service, calls } = spied();
+    const labelled = [{ target: "scenario/s/Burst", label: "Burst", text: "Name the limit" }];
+    const data = await formData(id, "changes", {
+      notes: "Be precise",
+      comments: labelled,
+      proposal: "[]",
+    });
+
+    must(await service.answer(data));
+
+    expect(calls).toStrictEqual([
+      { notes: "Be precise", comments: labelled, contentVersion: data.contentVersion },
+    ]);
   });
 });
 

@@ -61,15 +61,30 @@ function itemOf(r: RequestView): ItemView {
   };
 }
 
-function send(deps: Deps, id: RequestId, choice: Choice, data: AnswerFormData) {
+/** The proposal of `text` for an answer: none for `""`, `undefined` when it is no JSON. */
+function proposalOf(text: string): Readonly<{ proposal?: unknown }> | undefined {
+  if (text === "") return {};
+  try {
+    return { proposal: JSON.parse(text) };
+  } catch {
+    return undefined;
+  }
+}
+
+async function send(deps: Deps, id: RequestId, choice: Choice, data: AnswerFormData) {
   const { notes, contentVersion, comments } = data;
   const input = { notes, contentVersion, ...(comments === undefined ? {} : { comments }) };
   if (choice.kind === "changes") return deps.answers.requestChanges(id, input);
+  const proposed = proposalOf(data.proposal);
+  if (proposed === undefined) {
+    return err(await refusedAnswer(deps, id, "the proposal is not JSON"));
+  }
+  const answered = { ...input, ...proposed };
   return deps.answers.answer(
     id,
     choice.kind === "own"
-      ? { ...input, optionId: "own", ownAnswer: data.ownAnswer }
-      : { ...input, optionId: choice.id },
+      ? { ...answered, optionId: "own", ownAnswer: data.ownAnswer }
+      : { ...answered, optionId: choice.id },
   );
 }
 
@@ -94,14 +109,15 @@ function reads(deps: Deps) {
   };
 }
 
-/** Why a choice that does not parse is refused; a request that does not exist comes first. */
-async function refusedChoice(
+/** Why an answer that cannot be read is refused; a request that does not exist comes first. */
+async function refusedAnswer(
   deps: Deps,
   id: RequestId,
+  problem: string,
 ): Promise<DomainError<"request-not-found" | "invalid-answer">> {
   return (await load(deps, id)) === undefined
     ? missing(id)
-    : domainError("invalid-answer", "an option is required");
+    : domainError("invalid-answer", problem);
 }
 
 export function createRequestViews(deps: Deps): RequestViewsService {
@@ -111,7 +127,9 @@ export function createRequestViews(deps: Deps): RequestViewsService {
       const id = parseId("request", data.id);
       if (!id.ok) return err(missing(data.id));
       const choice = parseChoice(data.choice);
-      if (choice === undefined) return err(await refusedChoice(deps, id.value));
+      if (choice === undefined) {
+        return err(await refusedAnswer(deps, id.value, "an option is required"));
+      }
       const sent = await send(deps, id.value, choice, data);
       return sent.ok ? ok({ projectId: sent.value.projectId }) : sent;
     },
