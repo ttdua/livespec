@@ -1,11 +1,11 @@
 import type { ChangeId, PhaseKind, UnitId } from "@livespec/contracts";
+import type { Kysely } from "kysely";
 import { evaluatePhase } from "../domain/clean.ts";
 import type { ReviewIssue } from "../domain/errors.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsDb, type ReviewsServiceDeps, type ReviewsUnit } from "./deps.ts";
 import type { ReviewRepository } from "./ports.ts";
-import type { Kysely } from "kysely";
 
 /** Structural match of `changes`' `PhaseExitCheck`. */
 export type ReviewsExitCheck = {

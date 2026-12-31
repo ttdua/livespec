@@ -300,8 +300,8 @@ describe("draftInUnit and docIssuesInUnit", () => {
     ).itemId;
     const revisionBefore = (await h.docs.draft(P, A))?.revision ?? 0;
 
-    const { value } = await h.inUnit(async (unit) => {
-      unwrap(
+    const { value: result } = await h.inUnit(async (unit) => {
+      const written = unwrap(
         await writeDeltaInUnit(h, unit, {
           projectId: P,
           changeId: A,
@@ -311,14 +311,20 @@ describe("draftInUnit and docIssuesInUnit", () => {
         }),
       );
       return {
-        draft: await draftInUnit(unit, P, A),
-        issues: await docIssuesInUnit(unit, P, A),
+        value: {
+          draft: await draftInUnit(unit, P, A),
+          issues: await docIssuesInUnit(unit, P, A),
+        },
+        requirement: written.itemId,
       };
     });
 
+    const { value, requirement } = result;
     expect(value.draft?.revision).toBe(revisionBefore + 1);
     expect(value.draft?.ops).toHaveLength(2);
-    expect(value.issues.map((i) => i.code)).toContain("no-scenario");
+    expect(value.issues).toEqual([
+      expect.objectContaining({ code: "no-scenario", itemId: requirement }),
+    ]);
   });
 
   test("Same answer as the service", async () => {

@@ -116,7 +116,11 @@ export type ChangesService = {
   listClosedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   timeline(id: ChangeId): Promise<readonly TimelineStep[]>;
   boardVersion(projectId: ProjectId): Promise<number>;
-  /** The names creating changes with `bases`, in that order, would get now; stores and reserves nothing. */
+  /**
+   * The names creating changes with `bases`, in that order, would get now; stores and reserves
+   * nothing. Each base must be a valid base name (pattern and length of "Change names"), else the
+   * answer is not a name a create would accept.
+   */
   previewNames(projectId: ProjectId, bases: readonly string[]): Promise<readonly string[]>;
   slotOrder(projectId: ProjectId): Promise<readonly ChangeId[]>;
   scopeOf(id: ChangeId): Async<ScopeState, "change-not-found">;

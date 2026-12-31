@@ -217,14 +217,25 @@ describe("findingsReportInUnit", () => {
     const { ids } = await round({}, [findingItem(), findingItem({ title: "Other" })]);
     must(
       await h.service.closeFindings(CHANGE, [
+        { findingId: ids[0], kind: "rejected", reason: "not real" },
         { findingId: ids[1], kind: "rejected", reason: "not real" },
       ]),
     );
+    const { round: running } = await round({}, [], false);
     const { value } = await transact(h.store.db, h.clock, (unit) =>
       findingsReportInUnit({ repos: h.deps.repos }, unit, phaseQuery),
     );
-    expect(value).toEqual(
-      await h.service.reviewFindings.ofPhase({ ...phaseQuery, iteration: 1, review: "plan" }),
+    const adapter = await h.service.reviewFindings.ofPhase({
+      ...phaseQuery,
+      iteration: 1,
+      review: "plan",
+    });
+    expect(value.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ids[0], disposition: "rejected", open: false }),
+        expect.objectContaining({ id: `round:${running.id}`, open: true }),
+      ]),
     );
+    expect(value).toEqual(adapter);
   });
 });
