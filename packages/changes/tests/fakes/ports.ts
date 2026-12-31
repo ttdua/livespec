@@ -316,20 +316,25 @@ export class FakeChangeClosing implements ChangeClosing {
   }
 }
 
-/** A real transaction; a rollback also restores both bound fakes. */
+/** A real transaction; a rollback also restores the fakes that write. */
 export class FakeChangeUnits implements ChangeUnits {
   constructor(
     private readonly db: Kysely<OutboxTables & ChangesTables>,
     private readonly clock: Clock,
-    private readonly stuck: FakeStuckRequests,
-    private readonly closing: FakeChangeClosing = new FakeChangeClosing(),
+    private readonly bound: Readonly<{
+      stuck: FakeStuckRequests;
+      closing?: FakeChangeClosing;
+      gates: BoundPorts["gates"];
+      deltas: BoundPorts["deltas"];
+    }>,
   ) {}
 
   async transact<T>(work: (unit: ChangeUnit, bound: BoundPorts) => Promise<T>) {
-    const restores = [this.stuck.checkpoint(), this.closing.checkpoint()];
+    const { stuck, gates, deltas, closing = new FakeChangeClosing() } = this.bound;
+    const restores = [stuck.checkpoint(), closing.checkpoint()];
     try {
       return await transact(this.db, this.clock, (uow: ChangeUnit) =>
-        work(uow, { stuck: this.stuck, closing: this.closing }),
+        work(uow, { stuck, closing, gates, deltas }),
       );
     } catch (error) {
       for (const restore of restores) restore();

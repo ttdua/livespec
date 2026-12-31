@@ -14,7 +14,10 @@ export type ExitFacts = Readonly<{
 }>;
 
 /** Whether the phase's gate must be approved before the change leaves it. */
-function gateRequired(phase: FlowPhase, facts: ExitFacts): boolean {
+export function gateRequired(
+  phase: FlowPhase,
+  facts: Pick<ExitFacts, "hasDelta" | "escalated" | "planGate">,
+): boolean {
   if (phase.kind === "specify" && !facts.hasDelta) return false;
   if (phase.gate === "human") return true;
   if (phase.gate === "self") return false;

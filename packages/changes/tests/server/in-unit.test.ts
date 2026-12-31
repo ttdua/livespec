@@ -68,20 +68,22 @@ async function setup() {
   const bus = new InMemoryEventBus();
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const stuck = new FakeStuckRequests();
+  const deltas = new FakeSpecDeltas();
+  const gates = new FakeGateStatus();
   const deps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
     flows: new FakePackFlows(),
     projects: new FakeProjectRules(),
-    deltas: new FakeSpecDeltas(),
-    gates: new FakeGateStatus(),
+    deltas,
+    gates,
     exitChecks: [],
     signals: [],
     sessions: new FakeMainSessions(),
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    units: new FakeChangeUnits(store.db, clock, stuck),
+    units: new FakeChangeUnits(store.db, clock, { stuck, gates, deltas }),
     stuck,
     clock,
     ids: new SequentialIdGenerator(),

@@ -1,7 +1,24 @@
-import type { Change, ChangeClosing, ChangeUnits, ExitIssue, StuckRaiser } from "@livespec/changes";
+import type {
+  BoundGates,
+  Change,
+  ChangeClosing,
+  ChangeUnits,
+  ExitIssue,
+  StuckRaiser,
+} from "@livespec/changes";
 import type { Clock, DomainError, IdGenerator } from "@livespec/contracts";
-import { applyDeltaInUnit, discardDeltaInUnit, type DocsInUnitDeps } from "@livespec/durable-docs";
-import { raiseIterationStuckInUnit, type InUnitDeps, type RequestOrigin } from "@livespec/requests";
+import {
+  applyDeltaInUnit,
+  discardDeltaInUnit,
+  hasDeltaInUnit,
+  type DocsInUnitDeps,
+} from "@livespec/durable-docs";
+import {
+  gateApprovedInUnit,
+  raiseIterationStuckInUnit,
+  type InUnitDeps,
+  type RequestOrigin,
+} from "@livespec/requests";
 import {
   shipmentAbandonedInUnit,
   shipmentMergedInUnit,
@@ -88,7 +105,15 @@ function closingIn(deps: DocsInUnitDeps, unit: AppUnit): ChangeClosing {
   };
 }
 
-/** Changes, their docs, shipments and Stuck requests in one transaction of the app database. */
+/** The approval of a gate as the unit sees it. */
+export function boundGatesOf(requests: InUnitDeps, unit: AppUnit): BoundGates {
+  return {
+    approved: (changeId, phaseId, iteration) =>
+      gateApprovedInUnit(requests, unit, changeId, phaseId, iteration),
+  };
+}
+
+/** Changes, their docs, gates, shipments and Stuck requests in one transaction of the app database. */
 export function changeUnitsOf(deps: {
   store: Store;
   clock: Clock;
@@ -101,6 +126,8 @@ export function changeUnitsOf(deps: {
         work(unit, {
           stuck: { raise: (req) => raiseForChange(deps.requests, unit, req) },
           closing: closingIn(deps, unit),
+          gates: boundGatesOf(deps.requests, unit),
+          deltas: { has: (changeId) => hasDeltaInUnit(unit, changeId) },
         }),
       ),
   };

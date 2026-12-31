@@ -4,6 +4,8 @@ import { withPanelVersion } from "#lib/features/dialogs/domain.ts";
 
 const DIALOG_EVENT_NAMES: ReadonlySet<EventType> = new Set([
   "doc.version-created",
+  "doc.delta-changed",
+  "change.step-recorded",
   "units.changed",
   "reviews.changed",
   "forge-item.changed",

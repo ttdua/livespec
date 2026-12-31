@@ -1,4 +1,4 @@
-import type { StepKind, TimelineStep } from "@livespec/changes";
+import type { ProgressMark, StepKind, TimelineStep } from "@livespec/changes";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
 import { phaseLabel } from "#lib/shared/domain/phase-label.ts";
@@ -25,9 +25,25 @@ const TITLES: Readonly<Record<StepKind, string>> = {
   "priority-changed": "Priority changed",
   "dependencies-changed": "Dependencies changed",
   "stuck-raised": "Stuck",
+  "document-written": "Change document written",
+  progress: "Progress",
   abandoned: "Abandoned",
   merged: "Merged",
 };
+
+const MARK_TITLES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    progress: "Progress",
+    ready: "Ready",
+    blocked: "Blocked",
+  } satisfies Record<ProgressMark, string>),
+);
+
+/** A `progress` step is named by its mark, every other step by its kind. */
+function titleOf(step: TimelineStep): string {
+  const marked = step.kind === "progress" ? MARK_TITLES.get(step.detail ?? "") : undefined;
+  return marked ?? TITLES[step.kind];
+}
 
 function noteOf(step: TimelineStep): string | undefined {
   if (step.reason !== undefined) return step.reason;
@@ -49,7 +65,7 @@ function stepRow(step: TimelineStep): TimelineRow {
   return {
     key: stepKey(step.seq),
     kind: "event",
-    title: TITLES[step.kind],
+    title: titleOf(step),
     ...(note === undefined ? {} : { note }),
     actor: rowActor(step.actor),
     at: step.at.toISOString(),

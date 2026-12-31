@@ -7,8 +7,10 @@ import { changesMigrations, type ChangesTables } from "../../src/store/index.ts"
 import {
   FakeChangeClosing,
   FakeChangeUnits,
+  FakeGateStatus,
   FakeInputSink,
   FakeMainSessions,
+  FakeSpecDeltas,
   FakeStuckRequests,
 } from "./ports.ts";
 
@@ -72,7 +74,12 @@ describe("FakeChangeUnits", () => {
     const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
     const requests = new FakeStuckRequests();
     const closings = new FakeChangeClosing();
-    const units = new FakeChangeUnits(store.db, clock, requests, closings);
+    const units = new FakeChangeUnits(store.db, clock, {
+      stuck: requests,
+      closing: closings,
+      gates: new FakeGateStatus(),
+      deltas: new FakeSpecDeltas(),
+    });
     const kept = await requests.raise({ changeId: a, iterations: 3, reason: "r" });
     await closings.returned({ projectId: project, changeId: a });
     const run = units.transact(async (_unit, { stuck, closing }) => {

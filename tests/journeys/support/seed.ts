@@ -300,6 +300,7 @@ export type TimelineScenario =
   | "units"
   | "paused"
   | "idle"
+  | "progress"
   | "activity"
   | "shaping"
   | "shaping-spec-source"

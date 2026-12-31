@@ -6,6 +6,8 @@ import { ROOT, packageJson, readJson } from "./helpers.ts";
 const PACKAGE = resolve(ROOT, "packages/durable-docs");
 const IMPORT = /^\s*(?:import|export)\b[^;]*?["'](\.{1,2}\/[^"']+)["']/gm;
 
+const PACKAGE_IMPORT = /^\s*(?:import|export)\b(?:[^;"']*?\bfrom\s+|\s*)["']([^."'][^"']*)["']/gm;
+
 const sourceOf = (path: string): Promise<string> => Bun.file(path).text();
 
 async function reachableFrom(entry: string): Promise<readonly string[]> {
@@ -33,6 +35,18 @@ describe("@livespec/durable-docs entries", () => {
     expect(typeof server.scenarioReferenceId).toBe("function");
     const testing = await import("@livespec/durable-docs/testing");
     expect(typeof testing.InMemoryDocsRepository).toBe("function");
+  });
+
+  test("Entry is storage-free", async () => {
+    const files = await reachableFrom("src/content/index.ts");
+    const packages = new Set<string>();
+    for (const file of files) {
+      for (const [, name] of (await sourceOf(file)).matchAll(PACKAGE_IMPORT)) {
+        packages.add(name ?? "");
+      }
+    }
+    expect(files.length).toBeGreaterThan(1);
+    expect([...packages].toSorted()).toEqual(["@livespec/contracts", "valibot"]);
   });
 
   test("runtime dependencies are the five allowed", async () => {

@@ -160,6 +160,23 @@ const forgeDeps = (c: AppConfig, knownTokens: KnownTokens): ForgeAdapters => ({
   giteaProbe: new FakeGiteaProbe(),
   knownTokens,
 });
+// Before the delta revisions migration (202701100000): the migrator refuses an older migration
+// once a newer one ran.
+const releasedDocs = {
+  module: docsMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(docsMigrations.migrations).filter(([name]) => name < "202701100000"),
+  ),
+};
+
+// Before the change document migration (202701100001), for the same reason as `releasedDocs`.
+const releasedChanges = {
+  module: changesMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(changesMigrations.migrations).filter(([name]) => name < "202701100001"),
+  ),
+};
+
 // The forge module as an older data directory had it, before the scope report migration.
 // The ack-line migration (202612260000) is newer than the other modules' tables, so older directories lack it.
 const releasedInputs = {
@@ -546,7 +563,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -872,7 +889,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -897,7 +914,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -920,7 +937,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -1049,7 +1066,7 @@ describe("composeApp", () => {
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsMigrations,
       decidersMigrations,
       usageMigrations,
@@ -1059,7 +1076,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
@@ -1112,7 +1129,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       releasedDeciders,
       usageMigrations,
@@ -1138,7 +1155,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
@@ -1148,7 +1165,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1164,7 +1181,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
@@ -1174,7 +1191,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeBrief,
       requestsMigrations,
     ]);
@@ -1192,7 +1209,7 @@ describe("composeApp", () => {
       projectsMigrations,
       inputsBeforeNamedIssues,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
@@ -1202,7 +1219,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeTurns,
       shapingsBeforeSourceContent,
       requestsMigrations,
@@ -1221,7 +1238,7 @@ describe("composeApp", () => {
       projectsMigrations,
       inputsBeforeNamedIssues,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
@@ -1231,7 +1248,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeTurns,
       shapingsBeforeChangeIssues,
       requestsMigrations,
@@ -1253,7 +1270,7 @@ describe("composeApp", () => {
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsMigrations,
       decidersMigrations,
       usageMigrations,
@@ -1263,7 +1280,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
@@ -1386,7 +1403,7 @@ describe("composeApp", () => {
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       forgeItemsMigrations,
       poolsMigrations,
       decidersMigrations,
@@ -1397,7 +1414,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       releasedSessions,
       shapingsMigrations,
       requestsMigrations,
@@ -1441,7 +1458,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
@@ -1451,7 +1468,7 @@ describe("composeApp", () => {
       mcpLibraryMigrations,
       dialogsMigrations,
       verifyMigrations,
-      changesMigrations,
+      releasedChanges,
       sessionsBeforeBrief,
     ]);
     await store.destroy();
@@ -1468,7 +1485,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
     ]);
     await store.destroy();
@@ -1560,7 +1577,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -1613,7 +1630,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
@@ -1646,7 +1663,7 @@ describe("composeApp", () => {
       projectsMigrations,
       releasedInputs,
       referencesMigrations,
-      docsMigrations,
+      releasedDocs,
       poolsBeforeProviders,
     ]);
     await store.destroy();

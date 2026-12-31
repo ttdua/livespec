@@ -174,6 +174,10 @@ While an open dialog shows a request that can be answered, a change of the reque
 - **WHEN** a question is answered in its dialog
 - **THEN** the dialog shows the answer without "Content changed"
 
+#### Scenario: Draft of a gate changes
+- **WHEN** the live version of an open Define gate is watched, and its change document and then its spec delta are edited
+- **THEN** the watch reports a new version after each edit
+
 ### Requirement: Shown content waits for the reload
 While "Content changed" is shown, the ask, briefing, options and rounds MUST NOT change before the reload. An evidence chip SHALL show its item's current state, so it tells what changed.
 
@@ -287,3 +291,10 @@ Opening a request dialog SHALL make the same number of remote requests and of re
 #### Scenario: Small and large request
 - **WHEN** a question with 1 evidence reference and no message is opened, and one with 20 references, 10 claims and 20 messages
 - **THEN** both openings make the same number of remote requests and of `resolveMany` calls
+
+### Requirement: Define gate that cannot be approved
+When the approval of a Define gate is refused with `gate-conditions-unmet`, the dialog SHALL say that the spec cannot be approved as it is and that changes can be requested, keep the input, and leave the gate open. It MUST NOT show item ids.
+
+#### Scenario: Approval of an incomplete spec
+- **WHEN** the refusal `gate-conditions-unmet` of an approval is shown
+- **THEN** the message is `The spec cannot be approved as it is. Request changes to have it fixed.`

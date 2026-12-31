@@ -32,6 +32,16 @@ export interface ChangeStepTable {
   detail: string | null;
 }
 
+export interface ChangeDocumentTable {
+  change_id: string;
+  problem: string | null;
+  scope: string | null;
+  out_of_scope: string | null;
+  design: string | null;
+  version: number;
+  updated_at: number;
+}
+
 export interface ChangeBoardTable {
   project_id: string;
   version: number;
@@ -45,4 +55,5 @@ export interface ChangesTables {
   change_dependency: ChangeDependencyTable;
   change_step: ChangeStepTable;
   change_board: ChangeBoardTable;
+  change_document: ChangeDocumentTable;
 }

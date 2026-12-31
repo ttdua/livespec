@@ -58,5 +58,20 @@ export const changesMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701100001_changes_document": {
+      up: async (trx) => {
+        await sql`
+          create table change_document (
+            change_id text primary key references change (id),
+            problem text,
+            scope text,
+            out_of_scope text,
+            design text,
+            version integer not null,
+            updated_at integer not null
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

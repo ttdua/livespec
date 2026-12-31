@@ -1,4 +1,4 @@
-import type { RequestId } from "@livespec/contracts";
+import type { ChangeId, RequestId } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import { isGateKind, type Request } from "../domain/request.ts";
 import { decideWithdraw } from "../domain/rounds.ts";
@@ -6,6 +6,7 @@ import type { NewRequest } from "../domain/validate-request.ts";
 import { validateNewRequest } from "../validate/validate-request.ts";
 import { factsOf, unitRepo, type InUnitDeps, type RequestUnit } from "./deps.ts";
 import { insertInUnit } from "./insert.ts";
+import { approvedGate } from "./queries.ts";
 import type { IterationStuck } from "./requests-service.ts";
 import { writeOutcome, type RequestResult } from "./run-command.ts";
 
@@ -38,6 +39,18 @@ export function openInUnit(
       return opened;
     },
   );
+}
+
+/** Whether a gate of that origin was answered `approve`, read only through the unit. */
+export async function gateApprovedInUnit(
+  deps: Pick<InUnitDeps, "repos">,
+  unit: RequestUnit,
+  changeId: ChangeId,
+  phaseId: string,
+  iteration: number,
+): Promise<boolean> {
+  const approved = await approvedGate(unitRepo(deps, unit), changeId, phaseId, iteration);
+  return approved !== undefined;
 }
 
 /**

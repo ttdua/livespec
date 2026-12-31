@@ -28,14 +28,17 @@ import {
   createDocsRepository,
   createDurableDocs,
   type SpecConcurrency,
+  writeDeltaInUnit,
 } from "@livespec/durable-docs";
 import { sqliteRequestRepositories } from "@livespec/requests";
+import { requestOf, roundOf } from "@livespec/requests/testing";
 import { sqliteShipmentRepositories, type Shipment } from "@livespec/shipping";
 import { shipmentIn } from "@livespec/shipping/testing";
 import { attachProjectors } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { changeUnitsOf } from "../../../apps/web/src/lib/server/composition/change-units.ts";
-import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import type { AppUnit } from "../../../apps/web/src/lib/server/composition/shapings-adapters.ts";
+import type { AppDatabase, Store } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { MODULES } from "../support/app-modules.ts";
 
 const P = idOf("project", "p-1");
@@ -148,6 +151,7 @@ async function setup() {
   return {
     db: store.db,
     docs,
+    docsDeps: { clock, ids },
     bus,
     units,
     addTerm,
@@ -174,6 +178,42 @@ async function setup() {
 }
 
 describe("changeUnitsOf", () => {
+  test("the bound gates and deltas see the writes of the same unit", async () => {
+    const h = await setup();
+    const concurrency = { mode: async () => "lock" as const };
+    const gate = requestOf("g-1", {
+      kind: "define-gate",
+      projectId: P,
+      subject: { kind: "change", changeId: A },
+      state: {
+        stage: "answered",
+        answer: { optionId: "approve", notes: "", comments: [], at: new Date(0), actor: "user" },
+      },
+    });
+
+    const { value } = await h.units.transact(async (changeUnit, { gates, deltas }) => {
+      const unit = changeUnit as AppUnit;
+      const before = [await gates.approved(A, "define", 1), await deltas.has(A)];
+      const trx: Store = unit.trx;
+      await sqliteRequestRepositories(trx).insert(gate, roundOf());
+      const written = await writeDeltaInUnit({ ...h.docsDeps, concurrency }, unit, {
+        projectId: P,
+        changeId: A,
+        op: "add",
+        kind: "glossary-term",
+        content: { term: "Unit", definition: "A piece of work." },
+      });
+      must(written);
+      return {
+        before,
+        after: [await gates.approved(A, "define", 1), await deltas.has(A)],
+        otherIteration: await gates.approved(A, "define", 2),
+      };
+    });
+
+    expect(value).toEqual({ before: [false, false], after: [true, true], otherIteration: false });
+  });
+
   test("Abandon releases spec locks", async () => {
     const h = await setup();
     const term = await h.livingTerm("Unit");

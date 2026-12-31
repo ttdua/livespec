@@ -165,7 +165,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     inputs: fakes.inputs,
     incoming: fakes.incoming,
     phaseEntries: fakes.phaseEntries,
-    units: new FakeChangeUnits(store.db, clock, fakes.stuck, fakes.closing),
+    units: new FakeChangeUnits(store.db, clock, fakes),
     stuck: fakes.stuck,
     clock,
     ids: new SequentialIdGenerator(),

@@ -248,6 +248,28 @@ export function docsTxOf(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
     recordEvent(event) {
       uow.recordEvent(event);
     },
+    async bumpRevision(c, at) {
+      await trx
+        .insertInto("docs_delta_revisions")
+        .values({ change_id: c, revision: 1, updated_at: at.getTime() })
+        .onConflict((oc) =>
+          oc.column("change_id").doUpdateSet((eb) => ({
+            revision: eb("docs_delta_revisions.revision", "+", 1),
+            updated_at: at.getTime(),
+          })),
+        )
+        .execute();
+    },
+    async revision(c) {
+      const row = await trx
+        .selectFrom("docs_delta_revisions")
+        .select(["revision", "updated_at"])
+        .where("change_id", "=", c)
+        .executeTakeFirst();
+      return row === undefined
+        ? undefined
+        : { revision: row.revision, updatedAt: new Date(row.updated_at) };
+    },
     async clearChange(c: ChangeId) {
       await trx.deleteFrom("docs_delta_ops").where("change_id", "=", c).execute();
       await trx.deleteFrom("docs_locks").where("change_id", "=", c).execute();

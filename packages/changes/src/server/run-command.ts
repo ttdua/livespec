@@ -10,7 +10,7 @@ import {
   type Span,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import type { Actor, Change, ChangeErrorCode } from "../domain/change.ts";
+import type { Actor, Change, ChangeDocument, ChangeErrorCode } from "../domain/change.ts";
 import type { Decision, Facts, NewStep } from "../domain/decision.ts";
 import { factsOf, readRepo, unitRepo, type ChangeUnit, type ChangesServiceDeps } from "./deps.ts";
 import type { BoundPorts, ChangeRepository } from "./ports.ts";
@@ -22,6 +22,8 @@ export type ChangeResult<V> = Result<V, ChangeError>;
 export type Effect<V> = Readonly<{
   /** The next stored version of the change; saved when its version moved. */
   next?: Change;
+  /** The change's document, to be stored; it leaves the version of the change. */
+  document?: ChangeDocument;
   steps: readonly NewStep[];
   events: readonly DomainEvent[];
   result: ChangeResult<V>;
@@ -34,8 +36,9 @@ export type Command<F, V> = Readonly<{
   /** Facts read through ports and the outer store; runs outside any unit. */
   gather(change: Change): Promise<ChangeResult<F>>;
   /**
-   * Runs inside the unit on the reloaded change; may read through `ctx.repo` only. `ctx.stuck`
-   * and `ctx.closing` write in the unit, which commits even when the effect is a refusal.
+   * Runs inside the unit on the reloaded change; reads through `ctx.repo`, `ctx.gates` and
+   * `ctx.deltas` only. `ctx.stuck` and `ctx.closing` write in the unit, which commits even when
+   * the effect is a refusal.
    */
   decide(change: Change, facts: F, ctx: UnitContext): Effect<V> | Promise<Effect<V>>;
 }>;
@@ -103,6 +106,7 @@ async function writeEffect(
       throw new Error(`change ${before.id} changed inside its unit`);
     }
   }
+  if (effect.document !== undefined) await repo.saveDocument(effect.document);
   await recordSteps(repo, uow, before, effect);
 }
 

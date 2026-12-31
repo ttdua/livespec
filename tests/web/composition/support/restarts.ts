@@ -4,12 +4,16 @@ import {
   McpOriginToken,
   SessionPoolToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import type { AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
+import {
+  startEffects,
+  type AppAdapters,
+} from "../../../../apps/web/src/lib/server/composition/wire.ts";
 import {
   createWorld,
   mainSessionOf,
   ScriptedAcpSessions,
   seedProject,
+  sessionStartOf,
   startChange,
   until,
   wireSessions,
@@ -34,6 +38,15 @@ export function restartHarness() {
   };
   return {
     wire,
+    /** The app after a restart, once its effects have run and its start step has ended. */
+    async restart(resumes: boolean, extra: Partial<AppAdapters> = {}) {
+      const port = resumes ? new ScriptedAcpSessions() : unresumable();
+      const app = wire(port, extra);
+      await startEffects(app);
+      app.resolve(McpOriginToken).set(ORIGIN);
+      await sessionStartOf(app);
+      return { app, port };
+    },
     /** The first app, whose main session has read its briefing and is idle. */
     async briefed(extra: Partial<AppAdapters> = {}) {
       world = await createWorld();

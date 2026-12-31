@@ -37,8 +37,12 @@ export interface InputRepository {
   markRead(ids: readonly InputId[], s: SessionId, at: Date): Promise<readonly InputRef[]>;
   /** Stores `line` with the acknowledgement when given. */
   acknowledge(id: InputId, at: Date, line?: string): Promise<void>;
-  /** The `instruction` of `s` in state `delivered` or `read` with the lowest position. */
-  oldestUnacknowledged(s: SessionId): Promise<Input | undefined>;
+  /**
+   * The `instruction` of `s` in state `delivered` or `read` with the lowest position. With
+   * `keyPrefixes`, only Inputs whose idempotency key starts with one of them, taken literally; an
+   * empty list matches none.
+   */
+  oldestUnacknowledged(s: SessionId, keyPrefixes?: readonly string[]): Promise<Input | undefined>;
   /**
    * Moves the `queued`/`delivered` Inputs of `from` to `to` as `queued`, leaving those `keep`
    * answers `true` for untouched; returns the refs of the moved ones in position order.
@@ -80,6 +84,9 @@ const toRef = (r: { id: string; project_id: string }): InputRef => ({
   id: storedId("input", `input ${r.id}`, r.id),
   projectId: storedId("project", `input ${r.id}`, r.project_id),
 });
+
+const keyStartsWith = (prefix: string) =>
+  sql<boolean>`substr(idempotency_key, 1, length(${prefix})) = ${prefix}`;
 
 export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
   const findRowByKey = (key: string) =>
@@ -194,16 +201,20 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
       return marked;
     },
 
-    async oldestUnacknowledged(s) {
-      const row = await db
+    async oldestUnacknowledged(s, keyPrefixes) {
+      if (keyPrefixes?.length === 0) return undefined;
+      let query = db
         .selectFrom("inputs")
         .selectAll()
         .where("session_id", "=", s)
         .where("class", "=", "instruction")
         .where("state", "in", ["delivered", "read"])
         .orderBy("position")
-        .limit(1)
-        .executeTakeFirst();
+        .limit(1);
+      if (keyPrefixes !== undefined) {
+        query = query.where((eb) => eb.or(keyPrefixes.map(keyStartsWith)));
+      }
+      const row = await query.executeTakeFirst();
       return row === undefined ? undefined : rowToInput(row);
     },
 

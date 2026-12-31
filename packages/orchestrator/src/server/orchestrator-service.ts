@@ -38,10 +38,12 @@ export type ReportRelay = Readonly<{
 export interface OrchestratorService {
   postUserMessage(input: UserPostInput): Async<ChatMessage, "invalid-message">;
   postOrchestratorMessage(input: OrchestratorPostInput): Async<ChatMessage, "invalid-message">;
+  /** With `from`, a message attached to another change is `not-attached`. */
   handBack(
     projectId: ProjectId,
     messageId: string,
     reason: string,
+    from?: ChangeId,
   ): Async<undefined, "message-not-found" | "not-attached" | "invalid-message" | "store-failed">;
   /** The summary is not copied into the relay text. */
   relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
@@ -117,8 +119,8 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
       span("post-orchestrator-message", input.projectId, () =>
         postOrchestratorMessage(deps, input),
       ),
-    handBack: (p, messageId, reason) =>
-      span("hand-back", p, () => handBack(deps, p, messageId, reason)),
+    handBack: (p, messageId, reason, from) =>
+      span("hand-back", p, () => handBack(deps, p, messageId, reason, from)),
     relay: (p, report) =>
       deps.tracer.span(
         "orchestrator.relay",

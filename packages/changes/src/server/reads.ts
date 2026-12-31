@@ -111,6 +111,17 @@ export const listClosedSince = (
   since: Date,
 ): Promise<readonly ClosedChange[]> => readRepo(deps).closedSince(projectId, since);
 
+/** The listed row of one change. */
+export async function changeRow(
+  deps: ChangesServiceDeps,
+  id: ChangeId,
+): Async<ChangeRow, "change-not-found"> {
+  const change = await readRepo(deps).get(id);
+  if (change === undefined) return notFound(id);
+  const [row] = await rowsOf(deps, change.projectId, [change]);
+  return row === undefined ? notFound(id) : ok(row);
+}
+
 export const timeline = (
   deps: ChangesServiceDeps,
   id: ChangeId,

@@ -30,6 +30,7 @@ import {
   type SessionWorld,
 } from "../support/sessions.ts";
 import { requirementSource } from "./support/requirement-source.ts";
+import { storeDefineDrafts } from "../support/define-drafts.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 
@@ -510,6 +511,7 @@ async function approveDefineGate(o: {
   const change = await o.app.resolve(ChangesToken).get(o.changeId);
   if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
   const { phaseId, kind, iteration } = change.value.state.phase;
+  await storeDefineDrafts(o.app, o.projectId, o.changeId);
   const requests = o.app.resolve(RequestsToken);
   const gate = await requests.open({
     projectId: o.projectId,

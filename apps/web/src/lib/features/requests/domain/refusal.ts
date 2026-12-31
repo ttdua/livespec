@@ -14,6 +14,7 @@ export const REFUSAL_COPY = {
   closed: "This request is already closed.",
   awaitingRevision: "This request waits for a revision.",
   openFindings: "Review findings are still open.",
+  unmetConditions: "The spec cannot be approved as it is. Request changes to have it fixed.",
   noAsker: "No agent can revise this request.",
   notSent: "Your answer was not sent. Try again.",
   messageNotSent: "Your message was not sent. Try again.",
@@ -32,6 +33,7 @@ const FORM_REFUSALS: Readonly<Partial<Record<RequestErrorCode, string>>> = {
   "request-closed": REFUSAL_COPY.closed,
   "awaiting-revision": REFUSAL_COPY.awaitingRevision,
   "open-findings": REFUSAL_COPY.openFindings,
+  "gate-conditions-unmet": REFUSAL_COPY.unmetConditions,
   "no-asker": REFUSAL_COPY.noAsker,
 };
 

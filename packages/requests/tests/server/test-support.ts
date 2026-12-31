@@ -22,6 +22,7 @@ import { decideWithdraw } from "../../src/domain/rounds.ts";
 import type { Request } from "../../src/domain/request.ts";
 import {
   FakeAskerSessions,
+  FakeDefineGateConditions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
@@ -115,6 +116,7 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
   const fakes = {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
+    conditions: new FakeDefineGateConditions(),
     inputs: new RecordingRequestInputs(),
     askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),
@@ -269,7 +271,7 @@ export async function answerStored(
   const decided = decideAnswer(
     r,
     { ...input, optionId, contentVersion: "x" },
-    { contentVersion: "x", findings: { ran: false, findings: [] } },
+    { contentVersion: "x", findings: { ran: false, findings: [] }, conditions: undefined },
     { now: h.clock.now(), eventId: () => idOf("event", `answer-${id}`) },
   );
   const outcome = must(decided);

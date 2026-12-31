@@ -5,19 +5,37 @@ import type { Request } from "../domain/request.ts";
 import type { NewRequestValid } from "../domain/validate-request.ts";
 import { factsOf, unitRepo, type InUnitDeps, type RequestUnit } from "./deps.ts";
 import type { RequestRepository } from "./ports.ts";
+import { approvedGate } from "./queries.ts";
 import type { RequestResult } from "./run-command.ts";
 
-/** The open gate of the same kind and origin, if `valid` is a gate of a change. */
-function openGateOf(
+const gateRefusal = (
+  code: "gate-already-open" | "gate-approved",
+  message: string,
+  gate: Request,
+): RequestResult<never> => err(domainError(code, message, { requestId: gate.id }));
+
+/**
+ * The refusal of a gate of a change: one open gate per kind and origin, and no Define gate for an
+ * approved origin, because the approval froze what it covers.
+ */
+async function blockedGate(
   repo: RequestRepository,
   valid: NewRequestValid,
-): Promise<Request | undefined> | undefined {
+): Promise<RequestResult<never> | undefined> {
   const origin = gateOrigin(valid);
   if (origin === undefined) return undefined;
-  return repo.openGate(valid.kind, origin.changeId, origin.phaseId, origin.iteration);
+  const { changeId, phaseId, iteration } = origin;
+  const open = await repo.openGate(valid.kind, changeId, phaseId, iteration);
+  if (open !== undefined) {
+    return gateRefusal("gate-already-open", "a gate with that origin is open", open);
+  }
+  if (valid.kind !== "define-gate") return undefined;
+  const approved = await approvedGate(repo, changeId, phaseId, iteration);
+  if (approved === undefined) return undefined;
+  return gateRefusal("gate-approved", "a gate with that origin was approved", approved);
 }
 
-/** Idempotency key first, then one open gate per kind and origin. */
+/** Idempotency key first, then what the gates of the origin allow. */
 export async function existingOrBlocked(
   repo: RequestRepository,
   valid: NewRequestValid,
@@ -26,18 +44,12 @@ export async function existingOrBlocked(
     const existing = await repo.byKey(valid.projectId, valid.key);
     if (existing !== undefined) return ok(existing);
   }
-  const blocking = await openGateOf(repo, valid);
-  if (blocking === undefined) return undefined;
-  return err(
-    domainError("gate-already-open", "a gate with that origin is open", {
-      requestId: blocking.id,
-    }),
-  );
+  return blockedGate(repo, valid);
 }
 
 /**
  * Stores `valid` as an open request in the unit and records `request.opened` on it, unless the
- * key or an open gate settles it first. Runs no port check.
+ * key or a gate of its origin settles it first. Runs no port check.
  */
 export async function insertInUnit(
   deps: InUnitDeps,

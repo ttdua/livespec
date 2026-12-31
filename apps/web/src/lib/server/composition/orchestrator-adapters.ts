@@ -192,15 +192,17 @@ export function projectsPortOf(projects: Pick<ProjectService, "get">): ProjectsP
   };
 }
 
-/** `get_status` of a project subject answers the orchestrator's project status; others go to `other`. */
+/** `get_status` of each kind of subject; a project's is the orchestrator's project status. */
 export function statusReaderBySubject(
   project: Pick<OrchestratorService, "projectStatus">,
-  other: StatusReader,
+  others: Readonly<{ change: StatusReader; shaping: StatusReader }>,
 ): StatusReader {
   return {
-    read: (binding) =>
-      binding.subject.kind === "project"
-        ? project.projectStatus(binding.subject.id)
-        : other.read(binding),
+    read: (binding) => {
+      const { subject } = binding;
+      return subject.kind === "project"
+        ? project.projectStatus(subject.id)
+        : others[subject.kind].read(binding);
+    },
   };
 }

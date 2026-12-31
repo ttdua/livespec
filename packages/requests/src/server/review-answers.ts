@@ -109,7 +109,12 @@ export const answerReview = (
 ): Promise<RequestResult<Request>> =>
   runReview(deps, span, id, {
     decide: (request, version, f) =>
-      decideAnswer(request, input, { contentVersion: version, findings: undefined }, f),
+      decideAnswer(
+        request,
+        input,
+        { contentVersion: version, findings: undefined, conditions: undefined },
+        f,
+      ),
     apply: (shaping, req) => shaping.approve(req),
   });
 

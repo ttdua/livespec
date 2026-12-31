@@ -17,6 +17,7 @@ export {
   type ChangesInput,
   type Reviser,
 } from "./domain/rounds.ts";
+export { DISCUSSION_KEY_PREFIX } from "./domain/decision.ts";
 export { decideDiscuss, decideReply } from "./domain/thread.ts";
 export { gateFindingsRefusal } from "./domain/findings.ts";
 export {
@@ -27,7 +28,12 @@ export {
 export type * from "./server/ports.ts";
 export type { InUnitDeps, RequestsServiceDeps, RequestUnit } from "./server/deps.ts";
 export { INPUT_EFFECT, requestEffectHandlers } from "./server/input-effect.ts";
-export { openInUnit, raiseIterationStuckInUnit, withdrawInUnit } from "./server/in-unit.ts";
+export {
+  gateApprovedInUnit,
+  openInUnit,
+  raiseIterationStuckInUnit,
+  withdrawInUnit,
+} from "./server/in-unit.ts";
 export {
   createRequestsService,
   type IterationStuck,

@@ -1,5 +1,6 @@
-import { err, ok } from "@livespec/contracts";
+import { domainError, err, ok, type DomainError } from "@livespec/contracts";
 import {
+  DISCUSSION_KEY_PREFIX,
   advance,
   makeEvent,
   refuse,
@@ -23,11 +24,13 @@ export type AnswerInput = Readonly<{
 
 /**
  * `contentVersion` is recomputed at submit. `findings` must be read for Define
- * and Plan gates; other kinds pass `undefined`.
+ * and Plan gates; other kinds pass `undefined`. `conditions` is why a Define gate
+ * cannot be approved any more; other kinds pass `undefined`.
  */
 export type AnswerContext = Readonly<{
   contentVersion: string;
   findings: FindingsReport | undefined;
+  conditions: DomainError<string> | undefined;
 }>;
 
 const OWN = "own";
@@ -63,14 +66,20 @@ function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[]
   return [
     {
       class: "answer",
-      key: `request:${r.id}:answer`,
+      key: `${DISCUSSION_KEY_PREFIX}${r.id}:answer`,
       text: `${choiceText(r, answer.optionId, answer.ownAnswer)}${notes}`,
       ...triggerOf(requestTrigger(r, r.round, "answered")),
     },
   ];
 }
 
-/** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings. */
+const conditionsRefusal = ({ code, message, details }: DomainError<string>) =>
+  domainError("gate-conditions-unmet", message, {
+    code,
+    ...(details === undefined ? {} : { details }),
+  });
+
+/** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
 export function decideAnswer(
   r: Request,
   input: AnswerInput,
@@ -95,6 +104,9 @@ export function decideAnswer(
     }
     const refusal = gateFindingsRefusal(r.kind, ctx.findings);
     if (refusal !== undefined) return err(refusal);
+  }
+  if (r.kind === "define-gate" && ctx.conditions !== undefined) {
+    return err(conditionsRefusal(ctx.conditions));
   }
   const answer: AnswerRecord = {
     optionId,

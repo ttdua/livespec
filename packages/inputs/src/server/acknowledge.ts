@@ -38,12 +38,13 @@ export async function acknowledgeNext(
   deps: InputsDeps,
   sessionId: SessionId,
   raw: string,
+  keyPrefixes?: readonly string[],
 ): Async<Input, "invalid-input" | "nothing-to-acknowledge"> {
   const line = validateAckLine(raw);
   if (!line.ok) return err(line.error);
   const { value, events } = await transact(deps.db, deps.clock, async (uow: InputsUnit) => {
     const { inputs } = reposFor(deps.repos, uow);
-    const next = await inputs.oldestUnacknowledged(sessionId);
+    const next = await inputs.oldestUnacknowledged(sessionId, keyPrefixes);
     if (next === undefined) {
       return err(domainError("nothing-to-acknowledge", "no delivered instruction to acknowledge"));
     }

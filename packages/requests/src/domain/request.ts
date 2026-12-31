@@ -105,7 +105,9 @@ export type RequestErrorCode =
   | "unresolved-evidence"
   | "evidence-unavailable"
   | "open-findings"
+  | "gate-conditions-unmet"
   | "gate-already-open"
+  | "gate-approved"
   | "request-not-found"
   | "request-closed"
   | "awaiting-revision"
@@ -148,3 +150,8 @@ export const GATE_PHASE_KIND: Readonly<Partial<Record<RequestKind, PhaseKind>>> 
   "ship-gate": "ship",
 };
 export const isGateKind = (kind: RequestKind): boolean => GATE_KINDS.has(kind);
+
+/** Where the gate of one change, phase and iteration stands; a withdrawn gate is `none`. */
+export type GateState =
+  | Readonly<{ state: "none" }>
+  | Readonly<{ state: "waiting" | "awaiting-revision" | "approved"; requestId: RequestId }>;

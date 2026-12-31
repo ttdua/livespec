@@ -1,26 +1,37 @@
 import { err, ok } from "@livespec/contracts";
 import * as v from "valibot";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
-import { SCOUT_EVIDENCE_CAPS, type ScoutAgentPorts, type ScoutSurveys } from "../scout-ports.ts";
+import {
+  SCOUT_EVIDENCE_CAPS,
+  type ScoutAgentPorts,
+  type ScoutSurveys,
+  type ScoutSurveyStateName,
+} from "../scout-ports.ts";
 import { failed } from "./port-errors.ts";
 import { int, line, list, text } from "./schema.ts";
 
 const ROLES = ["scout"] as const;
 
-const REFUSALS = {
-  none: "this session has no survey",
-  submitted: "the survey is submitted",
-  abandoned: "the survey is closed",
-} as const;
+const RECORD_TOOL = "record_scout_findings";
+const SUBMIT_TOOL = "submit_scout_result";
 
-/** The tool's state check on the survey of the binding's task, first reason first. */
+function surveyRefusal(state: ScoutSurveyStateName | undefined): string | undefined {
+  if (state === undefined) return "this session has no survey";
+  if (state === "submitted") return "the survey is submitted";
+  if (state === "abandoned") return "the survey is closed";
+  return undefined;
+}
+
+/** The scout tools that a survey in `state` allows, sorted by name; `undefined` is no survey. */
+export function allowedSurveyTools(state: ScoutSurveyStateName | undefined): readonly string[] {
+  return surveyRefusal(state) === undefined ? [RECORD_TOOL, SUBMIT_TOOL].toSorted() : [];
+}
+
+/** The tool's state check on the survey of the binding's task. */
 function stateCheck(surveys: ScoutSurveys) {
   return async (ctx: ToolContext) => {
-    const state = await surveys.stateOf(ctx.binding.taskId);
-    if (state === undefined) return err({ message: REFUSALS.none });
-    if (state === "submitted") return err({ message: REFUSALS.submitted });
-    if (state === "abandoned") return err({ message: REFUSALS.abandoned });
-    return ok(undefined);
+    const refusal = surveyRefusal(await surveys.stateOf(ctx.binding.taskId));
+    return refusal === undefined ? ok(undefined) : err({ message: refusal });
   };
 }
 
@@ -51,7 +62,7 @@ const recordArgs = v.strictObject({
 
 function recordScoutFindingsTool(ports: ScoutAgentPorts): AnyTool {
   return defineTool({
-    name: "record_scout_findings",
+    name: RECORD_TOOL,
     description:
       "Record findings of your survey, each with its files and evidence. " +
       "Valid findings are stored together; the rest come back with their issues.",
@@ -72,7 +83,7 @@ const submitArgs = v.strictObject({
 
 function submitScoutResultTool(ports: ScoutAgentPorts): AnyTool {
   return defineTool({
-    name: "submit_scout_result",
+    name: SUBMIT_TOOL,
     description:
       "Submit the result of your survey: a summary and the points still open. " +
       "The survey closes and your dispatching session receives the result.",

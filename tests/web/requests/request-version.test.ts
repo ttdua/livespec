@@ -63,19 +63,21 @@ describe("request version", () => {
     expect(requestDialogView(requestView(), digest).version).toBe(itemVersion(versionOf()));
   });
 
-  test("the dialog wakes on requests, Shapings, documents, units, reviews and forge items", () => {
+  test("the dialog wakes on requests, Shapings, documents, drafts, units, reviews and forge items", () => {
     expect(REQUEST_DIALOG_EVENTS).toEqual([
       "shaping.opened",
       "shaping.approved",
       "shaping.activated",
       "shaping.declined",
       "shaping.step-recorded",
+      "change.step-recorded",
       "request.opened",
       "request.answered",
       "request.revised",
       "request.changes-requested",
       "request.withdrawn",
       "doc.version-created",
+      "doc.delta-changed",
       "units.changed",
       "reviews.changed",
       "forge-item.changed",

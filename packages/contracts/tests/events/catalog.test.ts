@@ -447,7 +447,12 @@ describe("event catalog", () => {
     ]);
   });
 
-  test("one payload sample per type builds an event of that type", () => {
+  test("Payloads carry their subjects", () => {
+    const agentSteps: EventPayloads["change.step-recorded"][] = [
+      { changeId, step: "document-written" },
+      { changeId, step: "progress" },
+    ];
+    expect(agentSteps.map((p) => p.step)).toEqual(["document-written", "progress"]);
     const events = EVENT_TYPES.map((t) => build(t));
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(EVENT_TYPES));
   });

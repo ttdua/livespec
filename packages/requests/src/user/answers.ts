@@ -34,12 +34,23 @@ async function submitVersion(deps: RequestsServiceDeps, request: Request): Promi
   return contentVersion(request.revision, evidence);
 }
 
+/** Asks the conditions of a Define gate; other requests have none. */
+async function gateConditions(deps: RequestsServiceDeps, request: Request) {
+  const { kind, subject, projectId } = request;
+  if (kind !== "define-gate" || subject.kind !== "change") return undefined;
+  return deps.conditions.refusal({ projectId, changeId: subject.changeId });
+}
+
 async function answerContext(
   deps: RequestsServiceDeps,
   request: Request,
 ): Promise<RequestResult<AnswerContext>> {
   const version = await submitVersion(deps, request);
-  return ok({ contentVersion: version, findings: await gateReport(deps, request) });
+  return ok({
+    contentVersion: version,
+    findings: await gateReport(deps, request),
+    conditions: await gateConditions(deps, request),
+  });
 }
 
 async function answerRequest(

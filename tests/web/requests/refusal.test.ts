@@ -13,6 +13,13 @@ const refused = (code: RequestErrorCode, choice: Choice = option, message = "dom
   answerRefusal({ code, message }, choice);
 
 describe("refusal of an answer", () => {
+  test("Approval of an incomplete spec", () => {
+    expect(refused("gate-conditions-unmet")).toEqual({
+      path: undefined,
+      message: "The spec cannot be approved as it is. Request changes to have it fixed.",
+    });
+  });
+
   test("changed content", () => {
     expect(refused("stale")).toEqual({
       path: "contentVersion",

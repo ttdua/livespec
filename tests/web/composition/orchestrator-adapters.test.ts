@@ -462,7 +462,7 @@ describe("statusReaderBySubject", () => {
     taskId: "t1",
   });
 
-  test("a project subject reads the orchestrator's project status, others the existing reader", async () => {
+  test("a project subject reads the orchestrator's project status, others their kind's reader", async () => {
     const asked: string[] = [];
     const projectStatus = {
       subject: { kind: "project" as const, id: "p1", title: "acme/api" },
@@ -480,8 +480,9 @@ describe("statusReaderBySubject", () => {
           return { ok: true, value: projectStatus };
         },
       },
-      other,
+      { change: other, shaping: new InMemoryStatusReader() },
     );
+    other.set("c1", projectStatus);
     expect(await reader.read(binding({ kind: "project", id: "p1" }))).toEqual({
       ok: true,
       value: projectStatus,

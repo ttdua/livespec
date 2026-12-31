@@ -13,10 +13,24 @@ function issuePairs(x: unknown): readonly string[] {
   );
 }
 
-/** `message: path: message; …`, or the missing fields or unresolved references. */
+function findingPairs(x: unknown): readonly string[] {
+  if (!Array.isArray(x)) return [];
+  return x.flatMap((f: unknown) =>
+    isRecord(f) && typeof f.id === "string" && typeof f.title === "string"
+      ? [`${f.id}: ${f.title}`]
+      : [],
+  );
+}
+
+/** `message: reason; …`: issues, missing fields, unresolved references or open findings. */
 export function issueMessage(error: PortError): string {
   const d = error.details ?? {};
-  const parts = [...issuePairs(d["issues"]), ...strings(d["missing"]), ...strings(d["references"])];
+  const parts = [
+    ...issuePairs(d["issues"]),
+    ...strings(d["missing"]),
+    ...strings(d["references"]),
+    ...findingPairs(d["findings"]),
+  ];
   return parts.length === 0 ? error.message : `${error.message}: ${parts.join("; ")}`;
 }
 

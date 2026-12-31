@@ -4,6 +4,7 @@ import { triggerOf, type PlannedInput } from "../domain/decision.ts";
 import type { Request } from "../domain/request.ts";
 import { parseInputEffect } from "../validate/parse-input-effect.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
+import { recipientOf } from "./recipient.ts";
 
 export const INPUT_EFFECT = "requests.input";
 
@@ -37,25 +38,6 @@ async function storedRequest(
   id: RequestId,
 ): Promise<Request | undefined> {
   return coded("read-failed", async () => readRepo(deps).get(id));
-}
-
-/**
- * The session that holds the asker's role now; without an asker, the one the subject change or
- * Shaping has now.
- */
-async function recipientOf(
-  deps: RequestsServiceDeps,
-  request: Request,
-): Promise<SessionId | undefined> {
-  const { asker, subject } = request;
-  if (asker !== undefined) {
-    return coded("holder-failed", async () => deps.askers.holderOf(asker));
-  }
-  return coded("of-failed", async () =>
-    subject.kind === "change"
-      ? deps.mainSessions.of(subject.changeId)
-      : deps.mainSessions.ofShaping(subject.shapingId),
-  );
 }
 
 function skip(deps: RequestsServiceDeps, fields: Record<string, string>): void {

@@ -2,8 +2,9 @@ import type { ChangeId, DomainEvent, EventOf, EventPayloads, ProjectId } from "@
 import { publishAfterCommit } from "@livespec/contracts/app";
 import type { SpecLock } from "../domain/records.ts";
 import type { DocsTx } from "../ports.ts";
-import { applyOnMerge, type ApplyDeps } from "./apply.ts";
+import { applyOnMerge, clearDelta, type ApplyDeps } from "./apply.ts";
 import type { DurableDocsDeps } from "./durable-docs.ts";
+import type { WriteOutcome } from "./write-delta.ts";
 
 export async function changeLocks(
   tx: DocsTx,
@@ -13,7 +14,7 @@ export async function changeLocks(
   return (await tx.locks(p)).filter((l) => l.changeId === c);
 }
 
-export function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">(
+function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">(
   d: ApplyDeps,
   projectId: ProjectId,
   type: T,
@@ -22,13 +23,26 @@ export function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">
   return { id: d.ids.next("event"), type, occurredAt: d.clock.now(), projectId, payload };
 }
 
-export function locksEvents(
+function locksEvents(
   d: ApplyDeps,
   p: ProjectId,
   changeId: ChangeId,
   changed: boolean,
 ): readonly DomainEvent[] {
   return changed ? [domainEvent(d, p, "doc.locks-changed", { changeId })] : [];
+}
+
+/** Events of an accepted write: its touched items and, when it took a lock, the lock change. */
+export function deltaEvents(
+  d: ApplyDeps,
+  p: ProjectId,
+  changeId: ChangeId,
+  outcome: WriteOutcome,
+): readonly DomainEvent[] {
+  return [
+    domainEvent(d, p, "doc.delta-changed", { changeId, itemIds: outcome.touched }),
+    ...locksEvents(d, p, changeId, outcome.newLocks),
+  ];
 }
 
 /**
@@ -48,9 +62,10 @@ export async function discardInTx(
   p: ProjectId,
   c: ChangeId,
 ): Promise<readonly DomainEvent[]> {
-  const itemIds = (await tx.ops(c)).map((o) => o.itemId);
+  const ops = await tx.ops(c);
+  const itemIds = ops.map((o) => o.itemId);
   const held = await changeLocks(tx, p, c);
-  await tx.clearChange(c);
+  await clearDelta(tx, c, ops, d.clock.now());
   return [
     domainEvent(d, p, "doc.delta-changed", { changeId: c, itemIds }),
     ...locksEvents(d, p, c, held.length > 0),

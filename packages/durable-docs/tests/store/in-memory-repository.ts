@@ -9,9 +9,16 @@ type State = {
   versions: ItemVersion[];
   ops: DeltaOp[];
   locks: SpecLock[];
+  revisions: Map<ChangeId, { revision: number; updatedAt: Date }>;
 };
 
-const emptyState = (): State => ({ items: new Map(), versions: [], ops: [], locks: [] });
+const emptyState = (): State => ({
+  items: new Map(),
+  versions: [],
+  ops: [],
+  locks: [],
+  revisions: new Map(),
+});
 
 class InMemoryTx implements DocsTx {
   constructor(
@@ -104,6 +111,15 @@ class InMemoryTx implements DocsTx {
 
   recordEvent(event: DomainEvent): void {
     this.events.push(structuredClone(event));
+  }
+
+  async bumpRevision(c: ChangeId, at: Date): Promise<void> {
+    const revision = (this.state.revisions.get(c)?.revision ?? 0) + 1;
+    this.state.revisions.set(c, { revision, updatedAt: new Date(at) });
+  }
+
+  async revision(c: ChangeId): Promise<{ revision: number; updatedAt: Date } | undefined> {
+    return structuredClone(this.state.revisions.get(c));
   }
 
   async clearChange(c: ChangeId): Promise<void> {

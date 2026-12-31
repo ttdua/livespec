@@ -157,6 +157,23 @@ describe("core skills", () => {
     );
   });
 
+  test("Working skill covers the Define gate", () => {
+    const working = textOf("livespec-working");
+    for (const word of [
+      "request_gate",
+      "reply_to_request",
+      "search_project",
+      "does not have",
+      "freezes",
+      "messageId",
+      "call `request_gate` again",
+      "`edit_spec_delta` answers the ids of new items",
+    ]) {
+      expect(working).toContain(word);
+    }
+    expect(textOf("livespec-shaping")).toContain("reply_to_request");
+  });
+
   test("Working skill treats issue text as unverified", () => {
     const working = textOf("livespec-working");
     for (const word of [

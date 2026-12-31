@@ -139,6 +139,7 @@ import {
   wireApp,
   type AppAdapters,
 } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { MAIN_AGENT_TOOLS, SHAPING_AGENT_TOOLS, unavailableStatusReader } from "@livespec/mcp";
 import { startScouts } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { sqliteInputsRepositories } from "@livespec/inputs";
 import { sessionsMigrations } from "@livespec/session-pool";
@@ -1116,7 +1117,7 @@ describe("wireApp MCP bindings", () => {
     role: "main",
     taskId: "t1",
   } as const;
-  const wire = (db: Store) =>
+  const wire = (db: Store, extra: Partial<AppAdapters> = {}) =>
     wireApp({
       bus: new InMemoryEventBus(),
       store: db,
@@ -1128,6 +1129,7 @@ describe("wireApp MCP bindings", () => {
       forge: fakeForgeAdapters(),
       git: new InMemoryGit(),
       ...verifyFakes(),
+      ...extra,
     });
   const auditCount = async (db: Store) =>
     Number(
@@ -1158,9 +1160,16 @@ describe("wireApp MCP bindings", () => {
     expect(names).toEqual(["get_status", "read_forge", "read_item", "search_project"]);
     await app.dispose();
   });
-  test("Unwired status reader answers unavailable", async () => {
+  test("Status without a passed reader", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const app = wire(ts.db);
+    const r = await app.resolve(ToolCallsToken).call(mainBinding, "get_status", {});
+    expect(r).toMatchObject({ outcome: "failed", code: "not-found" });
+    await app.dispose();
+  });
+  test("Unwired status reader answers unavailable", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wire(ts.db, { statusReader: unavailableStatusReader });
     const r = await app.resolve(ToolCallsToken).call(mainBinding, "get_status", {});
     expect(r).toMatchObject({ outcome: "failed", code: "unavailable" });
     expect(await auditCount(ts.db)).toBe(1);
@@ -1952,8 +1961,40 @@ describe("Shaping agent tools in the app", () => {
   test("Shaping session lists its tools in the app", async () => {
     const t = await start();
     const registry = t.app.resolve(ToolRegistryToken);
-    expect(registry.list("shaping").map((x) => x.name)).toHaveLength(10);
-    expect(registry.list("main").map((x) => x.name)).toHaveLength(4);
+    const names = (role: "main" | "shaping") => registry.list(role).map((x) => x.name);
+    expect(names("shaping")).toHaveLength(11);
+    expect(names("shaping")).toEqual(expect.arrayContaining([...SHAPING_AGENT_TOOLS]));
+    expect(names("main")).toHaveLength(12);
+    expect(names("main")).toEqual(expect.arrayContaining([...MAIN_AGENT_TOOLS]));
+    await t.done();
+  });
+
+  test("Shaping reply through the app", async () => {
+    const t = await start();
+    const asked = await t.call("ask_question", {
+      question: TEXTS.question,
+      whyNow: "it decides the brief",
+      candidates: [
+        { label: "a", consequence: "a" },
+        { label: "b", consequence: "b" },
+      ],
+      evidence: [`ref:shaping/${t.shapingId}@1`],
+      ifLater: "I wait",
+    });
+    if (asked.outcome !== "ok") throw new Error(JSON.stringify(asked));
+    const [row] = await t.app.resolve(RequestsToken).listWaiting(t.projectId);
+    if (row === undefined) throw new Error("no request");
+    const reply = { request: row.id, text: "The limit is per address." };
+    expect(await t.call("reply_to_request", reply)).toEqual({ outcome: "ok", data: {} });
+    const view = await t.app.resolve(RequestsToken).get(row.id);
+    expect(view.ok && view.value.thread.map((m) => [m.author, m.text])).toEqual([
+      ["agent", reply.text],
+    ]);
+    expect(await t.call("reply_to_request", { ...reply, request: "no such" })).toEqual({
+      outcome: "failed",
+      code: "request-not-found",
+      message: "the request was not found",
+    });
     await t.done();
   });
 

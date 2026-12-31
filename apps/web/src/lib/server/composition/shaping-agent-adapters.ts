@@ -1,9 +1,14 @@
-import { domainError, err, ok } from "@livespec/contracts";
+import { domainError, err, ok, parseId } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
-import type { ShapingAgentPorts, ShapingStates, ShapingWrites } from "@livespec/mcp";
+import type {
+  ShapingAgentPorts,
+  ShapingStates,
+  ShapingStateView,
+  ShapingWrites,
+} from "@livespec/mcp";
 import type { RequestsService } from "@livespec/requests";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
-import { validateFindings, type ShapingSignals } from "@livespec/shapings";
+import { validateFindings, type Shaping, type ShapingSignals } from "@livespec/shapings";
 import {
   IdGeneratorToken,
   InputQueueToken,
@@ -17,17 +22,17 @@ import {
 
 const FINDING_PREFIX = "findings.0.";
 
+/** What the Shaping tool rules decide on. */
+export function shapingViewOf({ state }: Pick<Shaping, "state">): ShapingStateView {
+  return { stage: state.stage, inReview: state.stage === "active" && state.review !== undefined };
+}
+
 /** The Shapings service seen by the agent tools; resolved at each call. */
 function statesOf(r: Resolver): ShapingStates {
   return {
     read: async (id) => {
       const found = await r.resolve(ShapingsToken).get(id);
-      if (!found.ok) return undefined;
-      const { state } = found.value;
-      return {
-        stage: state.stage,
-        inReview: state.stage === "active" && state.review !== undefined,
-      };
+      return found.ok ? shapingViewOf(found.value) : undefined;
     },
   };
 }
@@ -148,6 +153,18 @@ function acknowledgementsOf(r: Resolver): ShapingAgentPorts["acknowledgements"] 
   };
 }
 
+/** Replies of a session in a request's thread, as any agent stores them. */
+export function repliesOf(r: Resolver): ShapingAgentPorts["replies"] {
+  return {
+    reply: async (by, request, text) => {
+      const id = parseId("request", request);
+      if (!id.ok) return err(domainError("request-not-found", "the request was not found"));
+      const replied = await r.resolve(RequestsToken).reply(id.value, by, text);
+      return replied.ok ? ok(undefined) : replied;
+    },
+  };
+}
+
 /** Binds the Shaping agent tool ports to the services; each service resolves at the call. */
 export function shapingAgentPortsOf(r: Resolver): ShapingAgentPorts {
   return {
@@ -156,6 +173,7 @@ export function shapingAgentPortsOf(r: Resolver): ShapingAgentPorts {
     questions: questionsOf(r),
     scouts: scoutsOf(r),
     acknowledgements: acknowledgementsOf(r),
+    replies: repliesOf(r),
   };
 }
 

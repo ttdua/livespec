@@ -1,9 +1,11 @@
 import { ok, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { Actor, Change } from "../domain/change.ts";
+import { decideAuthoring } from "../domain/authoring.ts";
 import { decideCreate, type CreateContext } from "../domain/create.ts";
 import { decideAppendContext } from "../domain/lifecycle.ts";
 import { validateNewChange, type NewChange } from "../domain/validate-change.ts";
 import { factsOf, unitRepo, type ChangeUnit, type ChangesServiceDeps } from "./deps.ts";
+import type { BoundGates } from "./ports.ts";
 import { notFound, recordSteps, type ChangeResult } from "./run-command.ts";
 
 /** Thrown when `insert` hits the unique name or key index; the service retries `create` once. */
@@ -70,6 +72,29 @@ export async function appendContextInUnit(
   }
   await recordSteps(repo, unit, change, decision.value);
   return ok(change);
+}
+
+/** Whether the gate of a started change's current phase iteration is approved. */
+export async function approvedNow(gates: BoundGates, change: Change): Promise<boolean> {
+  if (change.state.stage !== "started") return false;
+  const { phaseId, iteration } = change.state.phase;
+  return gates.approved(change.id, phaseId, iteration);
+}
+
+/**
+ * Applies the authoring rule (`decideAuthoring`) to the change and the approval of its current
+ * gate, both read through the caller's unit; answers the change.
+ */
+export async function checkAuthoringInUnit(
+  deps: Pick<ChangesServiceDeps, "repos">,
+  unit: ChangeUnit,
+  gates: BoundGates,
+  id: ChangeId,
+): Promise<ChangeResult<Change>> {
+  const change = await deps.repos(unit.trx).get(id);
+  if (change === undefined) return notFound(id);
+  const decision = decideAuthoring(change, await approvedNow(gates, change));
+  return decision.ok ? ok(change) : decision;
 }
 
 export async function stagesInUnit(

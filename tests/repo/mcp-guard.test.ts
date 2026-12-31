@@ -36,11 +36,17 @@ const WORKFLOW_PACKAGES = [
   "@livespec/inputs",
   "@livespec/session-pool",
   "@livespec/scouts",
+  "@livespec/changes",
+  "@livespec/orchestrator",
 ];
+const DOCS = "@livespec/durable-docs";
+const isDocsStorage = (spec: string) =>
+  spec !== `${DOCS}/content` && (spec === DOCS || spec.startsWith(`${DOCS}/`));
 const isWorkflowPackage = (spec: string) =>
   WORKFLOW_PACKAGES.some((pkg) => spec === pkg || spec.startsWith(`${pkg}/`));
 const forbiddenInRoot = (spec: string) =>
   isWorkflowPackage(spec) ||
+  isDocsStorage(spec) ||
   spec === "kysely" ||
   spec === "bun:sqlite" ||
   spec === "@livespec/store" ||
@@ -140,6 +146,10 @@ describe("mcp guard", () => {
       "@livespec/session-pool",
       "@livespec/scouts",
       "@livespec/scouts/fakes",
+      "@livespec/changes",
+      "@livespec/orchestrator",
+      "@livespec/durable-docs",
+      "@livespec/durable-docs/server",
     ]) {
       const files = [
         { path: ENTRY, text: 'export * from "./tools/x.ts";' },
@@ -147,6 +157,11 @@ describe("mcp guard", () => {
       ];
       expect(findMcpViolations(files).some((m) => m.includes(spec))).toBe(true);
     }
+  });
+
+  test("the root entry may reach the content entry of the durable docs", () => {
+    const files = [{ path: ENTRY, text: 'import { x } from "@livespec/durable-docs/content";' }];
+    expect(findMcpViolations(files)).toEqual([]);
   });
 
   test("server and test files may use infrastructure when not reachable from the root", () => {

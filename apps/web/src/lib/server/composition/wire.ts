@@ -120,7 +120,11 @@ import {
 } from "@livespec/skills/server";
 import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { forgeItemSource } from "@livespec/forge-items";
-import { requestItemSource, type ReviewFindings } from "@livespec/requests";
+import {
+  requestItemSource,
+  type DefineGateConditions,
+  type ReviewFindings,
+} from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
@@ -178,6 +182,7 @@ import {
   RequestViewsToken,
   RepoWorkspaceToken,
   RetentionSweepToken,
+  SpecConcurrencyToken,
   SpecsExportToken,
   RoutingLogToken,
   ScopeCheckToken,
@@ -222,6 +227,7 @@ import { bindScouts } from "./wire-scouts.ts";
 import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindSessionStart } from "./wire-session-start.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
+import { withDraftReferences } from "./change-agent/draft-references.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindShipping, shippingExitCheck } from "./wire-shipping.ts";
@@ -255,7 +261,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
-  /** Status of change and Shaping subjects; absent → `unavailable` answers from `get_status`. */
+  /** Status of change and Shaping subjects; absent → the app's readers of both. */
   statusReader?: StatusReader;
   /** The orchestrator's pi-durable file, `<dataDir>/orchestrator.db`; absent → `startOrchestrator` fails. */
   orchestratorDbPath?: string;
@@ -313,6 +319,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → the requests service's gates. */
   gateStatus?: GateStatus;
+  /** What an approval of a Define gate asks; absent → the stored change document and delta. */
+  gateConditions?: DefineGateConditions;
   /** Extra phase exit checks; absent → none. */
   phaseExitChecks?: readonly PhaseExitCheck[];
   /** Test override; Task 3 renders from the pinned pack by default. */
@@ -633,10 +641,13 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       ReferenceSearchToken,
       singleton((r) => {
-        const search = createReferenceSearch({
-          db: r.resolve(StoreToken),
-          tracer: r.resolve(TracerToken),
-        });
+        const search = withDraftReferences(
+          createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
+          {
+            changes: sqliteChangeRepositories(r.resolve(StoreToken)),
+            docs: r.resolve(DurableDocsToken),
+          },
+        );
         return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
       }),
     );
@@ -701,12 +712,13 @@ export function wireApp(a: AppAdapters): Scope {
         { dispose: (runner) => runner.stop() },
       ),
     )
+    .bind(SpecConcurrencyToken, value(fixedSpecConcurrency("lock")))
     .bind(
       DurableDocsToken,
-      singleton(() =>
+      singleton((r) =>
         createDurableDocs({
           repo: createDocsRepository(a.store, a.clock),
-          concurrency: fixedSpecConcurrency("lock"),
+          concurrency: r.resolve(SpecConcurrencyToken),
           clock: a.clock,
           ids: a.ids,
           logger: a.logger,

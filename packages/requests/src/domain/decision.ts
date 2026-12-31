@@ -18,6 +18,9 @@ import type {
   ThreadMessage,
 } from "./request.ts";
 
+/** How the key of every Input of a request starts. */
+export const DISCUSSION_KEY_PREFIX = "request:";
+
 /** Time and ids reach the domain as values. */
 export type Facts = Readonly<{ now: Date; eventId: () => EventId }>;
 

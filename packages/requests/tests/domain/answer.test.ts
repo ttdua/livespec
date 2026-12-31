@@ -1,3 +1,4 @@
+import { domainError } from "@livespec/contracts";
 import { describe, expect, test } from "bun:test";
 import { decideAnswer } from "../../src/domain/answer.ts";
 import { content, facts, openRequest, rid } from "./testkit.ts";
@@ -36,7 +37,12 @@ const rows: Row[] = [
 
 describe("decideAnswer refusal order", () => {
   test.each(rows)("%s", (_n, r, input, cv, code) => {
-    const d = decideAnswer(r, input, { contentVersion: cv ?? CV, findings: openFinding }, facts());
+    const d = decideAnswer(
+      r,
+      input,
+      { contentVersion: cv ?? CV, findings: openFinding, conditions: undefined },
+      facts(),
+    );
     expect(d.ok ? "ok" : d.error.code).toBe(code);
   });
 });
@@ -46,7 +52,7 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       openRequest(),
       { optionId: "b", notes: "go", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     if (!d.ok) throw new Error("expected ok");
@@ -69,7 +75,7 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       openRequest(),
       { contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
@@ -80,7 +86,7 @@ describe("decideAnswer", () => {
     const ok = decideAnswer(
       r,
       { optionId: "own", ownAnswer: "Use the socket address", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     expect(ok.ok && ok.value.request.state).toMatchObject({
@@ -89,7 +95,7 @@ describe("decideAnswer", () => {
     const empty = decideAnswer(
       r,
       { optionId: "own", ownAnswer: " ", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     expect(empty.ok ? "ok" : empty.error.code).toBe("invalid-answer");
@@ -99,7 +105,7 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       openRequest({ kind: "stuck" }),
       { optionId: "own", ownAnswer: "x", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     expect(d.ok ? "ok" : d.error.code).toBe("unknown-option");
@@ -109,13 +115,18 @@ describe("decideAnswer", () => {
     const gate = openRequest({ kind: "define-gate" });
     const input = { optionId: "a", contentVersion: CV };
     expect(() =>
-      decideAnswer(gate, input, { contentVersion: CV, findings: undefined }, facts()),
+      decideAnswer(
+        gate,
+        input,
+        { contentVersion: CV, findings: undefined, conditions: undefined },
+        facts(),
+      ),
     ).toThrow();
     expect(() =>
       decideAnswer(
         { ...gate, kind: "plan-gate" },
         input,
-        { contentVersion: CV, findings: undefined },
+        { contentVersion: CV, findings: undefined, conditions: undefined },
         facts(),
       ),
     ).toThrow();
@@ -125,11 +136,23 @@ describe("decideAnswer", () => {
     const input = { optionId: "a", contentVersion: CV };
     const ran = { ran: false, findings: [] };
     const gate = openRequest({ kind: "define-gate" });
-    expect(decideAnswer(gate, input, { contentVersion: CV, findings: ran }, facts()).ok).toBe(true);
+    expect(
+      decideAnswer(
+        gate,
+        input,
+        { contentVersion: CV, findings: ran, conditions: undefined },
+        facts(),
+      ).ok,
+    ).toBe(true);
     const ship = openRequest({ kind: "ship-gate" });
-    expect(decideAnswer(ship, input, { contentVersion: CV, findings: undefined }, facts()).ok).toBe(
-      true,
-    );
+    expect(
+      decideAnswer(
+        ship,
+        input,
+        { contentVersion: CV, findings: undefined, conditions: undefined },
+        facts(),
+      ).ok,
+    ).toBe(true);
   });
 
   test("an option literally named own is answered as that option", () => {
@@ -143,7 +166,7 @@ describe("decideAnswer", () => {
     const d = decideAnswer(
       r,
       { optionId: "own", ownAnswer: "text", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
     expect(d.ok).toBe(true);
@@ -155,22 +178,45 @@ describe("decideAnswer", () => {
     const refused = decideAnswer(
       gate,
       input,
-      { contentVersion: CV, findings: openFinding },
+      { contentVersion: CV, findings: openFinding, conditions: undefined },
       facts(),
     );
     expect(refused.ok ? "ok" : refused.error.code).toBe("open-findings");
     const fine = decideAnswer(
       gate,
       input,
-      { contentVersion: CV, findings: { ran: true, findings: [] } },
+      { contentVersion: CV, findings: { ran: true, findings: [] }, conditions: undefined },
       facts(),
     );
     expect(fine.ok).toBe(true);
   });
 });
 
+describe("decideAnswer conditions", () => {
+  const unmet = domainError("no-spec-delta", "the change has no spec delta");
+  const approve = (r: Request, findings: FindingsReport) =>
+    decideAnswer(
+      r,
+      { optionId: "a", contentVersion: CV },
+      { contentVersion: CV, findings, conditions: unmet },
+      facts(),
+    );
+
+  test("open findings come before the conditions of a Define gate", () => {
+    const gate = openRequest({ kind: "define-gate" });
+    expect(approve(gate, openFinding)).toMatchObject({ error: { code: "open-findings" } });
+    expect(approve(gate, { ran: false, findings: [] })).toMatchObject({
+      error: { code: "gate-conditions-unmet", details: { code: "no-spec-delta" } },
+    });
+  });
+
+  test("another gate is approved whatever the conditions say", () => {
+    expect(approve(openRequest({ kind: "plan-gate" }), { ran: false, findings: [] }).ok).toBe(true);
+  });
+});
+
 describe("decideAnswer trigger", () => {
-  const ctx = { contentVersion: CV, findings: { ran: false, findings: [] } };
+  const ctx = { contentVersion: CV, findings: { ran: false, findings: [] }, conditions: undefined };
   const run = (r: Request) => {
     const d = decideAnswer(r, { optionId: "a", contentVersion: CV }, ctx, facts());
     if (!d.ok) throw new Error("expected ok");
@@ -210,7 +256,12 @@ describe("option requiring notes", () => {
     },
   });
   const run = (input: Parameters<typeof decideAnswer>[1], r: Request = needing) =>
-    decideAnswer(r, input, { contentVersion: CV, findings: undefined }, facts());
+    decideAnswer(
+      r,
+      input,
+      { contentVersion: CV, findings: undefined, conditions: undefined },
+      facts(),
+    );
 
   test("without notes is invalid-answer; blank notes too", () => {
     for (const notes of [undefined, "", "  "]) {
@@ -247,7 +298,7 @@ describe("decideAnswer on a Shaping review", () => {
     decideAnswer(
       r,
       { optionId: "a", contentVersion: CV },
-      { contentVersion: CV, findings: undefined },
+      { contentVersion: CV, findings: undefined, conditions: undefined },
       facts(),
     );
 

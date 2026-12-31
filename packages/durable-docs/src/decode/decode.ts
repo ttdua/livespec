@@ -42,36 +42,42 @@ export const docIdSchema = v.pipe(
   }),
 );
 
-const scenario = v.object({
+/** A scenario of a requirement as written. */
+export const scenario = v.object({
   name: line,
   when: v.array(line),
   // oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract
   then: v.array(line),
 });
 
-const capability = v.object({
+/** A capability as written. */
+export const capability = v.object({
   name: v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "must be kebab-case")),
   purpose: text,
   paths: v.array(line),
 });
 
-const requirementFields = {
+/** Fields of a written requirement. */
+export const requirementFields = {
   capabilityId: docIdSchema,
   name: line,
   text,
   scenarios: v.array(scenario),
 };
 
-const decisionFields = {
+/** Fields of a written decision. */
+export const decisionFields = {
   title: line,
   body: text,
   status: v.picklist(["accepted", "superseded"]),
   supersededBy: v.nullable(docIdSchema),
 };
 
-const textDoc = v.object({ text });
+/** A product or constraints document as written. */
+export const textDoc = v.object({ text });
 
-const glossaryTerm = v.object({ term: line, definition: text });
+/** A glossary term as written. */
+export const glossaryTerm = v.object({ term: line, definition: text });
 
 /** Content as callers write it: no `position`, no decision `number`; unknown keys are dropped. */
 const writeSchemas: { [K in DocKind]: v.GenericSchema<unknown, WriteContent<K>> } = {

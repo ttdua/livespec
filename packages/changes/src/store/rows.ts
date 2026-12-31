@@ -4,12 +4,13 @@ import {
   ACTORS,
   STEP_KINDS,
   type Change,
+  type ChangeDocument,
   type ChangeState,
   type ContextPackage,
   type TimelineStep,
 } from "../domain/change.ts";
 import * as v from "valibot";
-import type { ChangeStepTable, ChangeTable } from "./schema.ts";
+import type { ChangeDocumentTable, ChangeStepTable, ChangeTable } from "./schema.ts";
 
 function corrupt(id: string, what: string): never {
   throw new Error(`corrupt ${what} for change ${id}`);
@@ -132,6 +133,30 @@ export function rowToChange(row: ChangeTable, dependsOn: readonly string[]): Cha
     context: parseContext(row.id, row.context),
     state: parseState(row.id, row.state),
     version: row.version,
+  };
+}
+
+export function documentToRow(document: ChangeDocument): ChangeDocumentTable {
+  return {
+    change_id: document.changeId,
+    problem: document.problem ?? null,
+    scope: document.scope ?? null,
+    out_of_scope: document.outOfScope ?? null,
+    design: document.design ?? null,
+    version: document.version,
+    updated_at: document.updatedAt.getTime(),
+  };
+}
+
+export function rowToDocument(row: ChangeDocumentTable): ChangeDocument {
+  return {
+    changeId: storedId("change", `document of change ${row.change_id}`, row.change_id),
+    ...(row.problem === null ? {} : { problem: row.problem }),
+    ...(row.scope === null ? {} : { scope: row.scope }),
+    ...(row.out_of_scope === null ? {} : { outOfScope: row.out_of_scope }),
+    ...(row.design === null ? {} : { design: row.design }),
+    version: row.version,
+    updatedAt: new Date(row.updated_at),
   };
 }
 

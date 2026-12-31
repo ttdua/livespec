@@ -10,7 +10,8 @@ import type {
   ShapingStateView,
 } from "../../src/shaping-ports.ts";
 
-export type ShapingPortName = "findings" | "brief" | "progress" | "question" | "scout" | "ack";
+export type ShapingPortName =
+  "findings" | "brief" | "progress" | "question" | "scout" | "ack" | "reply";
 
 export type InMemoryShapingAgentPorts = ShapingAgentPorts & {
   setState(id: ShapingId, view: ShapingStateView): void;
@@ -26,6 +27,7 @@ export type InMemoryShapingAgentPorts = ShapingAgentPorts & {
     tasks: { sessionId: SessionId; task: string }[];
     closedScouts: SessionId[];
     acks: { session: SessionId; line: string }[];
+    replies: { by: SessionId; request: string; text: string }[];
   };
   refuseNext(port: ShapingPortName, error: PortError): void;
   /** The next scout start fails to open its survey: the scout is closed and no task is enqueued. */
@@ -76,6 +78,7 @@ export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
     tasks: [],
     closedScouts: [],
     acks: [],
+    replies: [],
   };
   let surveyFailure: string | undefined;
   const refused = (port: ShapingPortName, rule?: PortError) => {
@@ -141,6 +144,14 @@ export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
         if (e !== undefined) return err(e);
         calls.acks.push({ session, line });
         return ok({ inputId: `in-${calls.acks.length}` });
+      },
+    },
+    replies: {
+      async reply(by, request, text) {
+        const e = refused("reply");
+        if (e !== undefined) return err(e);
+        calls.replies.push({ by, request, text });
+        return ok(undefined);
       },
     },
   };
