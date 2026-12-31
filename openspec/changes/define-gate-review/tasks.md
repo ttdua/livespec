@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Durable docs: draft and validation issues read through a caller's unit
-- [ ] 1.2 Reviews: findings report read through a caller's unit
-- [ ] 1.3 Changes: preview of the names a list of base names would get
+- [x] 1.1 Durable docs: draft and validation issues read through a caller's unit
+- [x] 1.2 Reviews: findings report read through a caller's unit
+- [x] 1.3 Changes: preview of the names a list of base names would get
 
 ## 2. Requests: answers checked where they are stored
 
@@ -32,7 +32,7 @@ Blocked by: 2, 3
 
 Blocked by: none
 
-- [ ] 5.1 What the Shaping agent does in review and on requested changes, prompt set version 7
+- [x] 5.1 What the Shaping agent does in review and on requested changes, prompt set version 7
 
 ## 6. Request frame
 
