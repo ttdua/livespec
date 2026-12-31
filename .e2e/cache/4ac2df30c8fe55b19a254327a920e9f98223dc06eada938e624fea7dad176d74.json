@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T11:49:47.718Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"request-limit\" into textbox \"Name\" in \"Rate Limit\"",
+        "target": {
+          "role": "textbox",
+          "name": "Name",
+          "within": "Rate Limit"
+        },
+        "value": "request-limit"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-shaping.journey.ts::Invalid%20edits%20stop%20the%20approval%20%2F%20Invalid%20name",
+      "targetId": "journeys",
+      "instructionDigest": "1da4f69f074725eafe8ca956511b9e85f4f2190455cc3dc2f1a644f17f1bcd88",
+      "paramsDigest": "67450b7dd7c9ed63272617ef450dc394da01ba5d96154c84638ad47d3e3b7fc2",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Replaced the proposed change Name with “request-limit”; the field and linked dependency labels now show the new value.",
+    "startPath": "/?d=request:01a2cbef-0c7b-74fd-a4bf-30d0e1713ebc",
+    "endPath": "/?d=request:01a2cbef-0c7b-74fd-a4bf-30d0e1713ebc",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "request-limit"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "request-limit"
+      },
+      {
+        "role": "checkbox",
+        "name": "request-limit",
+        "states": ["checked"]
+      },
+      {
+        "text": "request-limit"
+      },
+      {
+        "text": "after request-limit"
+      },
+      {
+        "role": "region",
+        "name": "request-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "request-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "per-ip-cap after request-limit"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Correct the proposed changes before approving."
+      },
+      {
+        "role": "heading",
+        "name": "Rate Limit"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "Rate Limit"
+      },
+      {
+        "text": "Use lower-case letters, digits and single hyphens."
+      },
+      {
+        "text": "An invalid value is not sent with Request changes."
+      },
+      {
+        "role": "checkbox",
+        "name": "Rate Limit",
+        "states": ["checked"]
+      },
+      {
+        "text": "Rate Limit"
+      },
+      {
+        "text": "after Rate Limit"
+      }
+    ],
+    "endWaitMs": 12967,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

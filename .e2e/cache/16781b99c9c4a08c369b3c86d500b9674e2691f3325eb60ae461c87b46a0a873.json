@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T11:51:04.930Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap textbox \"Notes\" in \"Approve the brief of Shaping \\\"Rate limi…\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Approve the brief of Shaping \"Rate limits\"?"
+        }
+      },
+      {
+        "name": "press",
+        "summary": "press \"Control+Enter\" on textbox \"Notes\" in \"Approve the brief of Shaping \\\"Rate limi…\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Approve the brief of Shaping \"Rate limits\"?"
+        },
+        "key": "Control+Enter"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-shaping.journey.ts::Invalid%20edits%20stop%20the%20approval%20%2F%20Dependency%20cycle",
+      "targetId": "journeys",
+      "instructionDigest": "f9ba99c831035d23aadb734219c4d621244407c807e2761103ea95af2560d79c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked into Notes and pressed Control+Enter once. The app answered by approving the request; the dialog now shows Answered, Approve, and the notes “keep it small.”.",
+    "startPath": "/?d=request:01a2cbf0-507b-748d-9ee4-6f0922f85233",
+    "endPath": "/?d=request:01a2cbf0-507b-748d-9ee4-6f0922f85233",
+    "endAnchors": [
+      {
+        "text": "approved"
+      },
+      {
+        "text": "Priority: normal"
+      },
+      {
+        "text": "Depends on: rate-limit"
+      },
+      {
+        "role": "heading",
+        "name": "Answered"
+      },
+      {
+        "role": "heading",
+        "name": "Notes"
+      },
+      {
+        "text": "keep it small"
+      },
+      {
+        "role": "button",
+        "name": "shaping Rate limits approved"
+      },
+      {
+        "role": "listitem",
+        "name": "shaping Rate limits approved"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "in review"
+      },
+      {
+        "text": "Name"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "rate-limit"
+      },
+      {
+        "text": "Priority"
+      },
+      {
+        "role": "option",
+        "name": "urgent"
+      },
+      {
+        "role": "option",
+        "name": "high"
+      },
+      {
+        "role": "option",
+        "name": "normal",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "low"
+      }
+    ],
+    "endWaitMs": 12946,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

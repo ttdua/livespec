@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T11:50:02.978Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "uncheck checkbox \"per-ip-cap\" in \"Depends on\"",
+        "target": {
+          "role": "checkbox",
+          "name": "per-ip-cap",
+          "within": "Depends on"
+        },
+        "checked": false
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-shaping.journey.ts::Invalid%20edits%20stop%20the%20approval%20%2F%20Dependency%20cycle",
+      "targetId": "journeys",
+      "instructionDigest": "f9bea15d877c43bb232011b25c5a9ffd25a138902ec996030542b00e2fdcd9d2",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Unchecked per-ip-cap under Depends on for the proposed change rate-limit; the dependency-cycle warnings cleared and Submit answer became enabled.",
+    "startPath": "/?d=request:01a2cbef-5086-7123-b408-4135439743c7",
+    "endPath": "/?d=request:01a2cbef-5086-7123-b408-4135439743c7",
+    "endAnchors": [
+      {
+        "role": "checkbox",
+        "name": "per-ip-cap"
+      },
+      {
+        "role": "listitem",
+        "name": "rate-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "per-ip-cap after rate-limit"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Correct the proposed changes before approving."
+      },
+      {
+        "role": "checkbox",
+        "name": "per-ip-cap",
+        "states": ["checked"]
+      },
+      {
+        "text": "These changes depend on each other."
+      },
+      {
+        "text": "An invalid value is not sent with Request changes."
+      },
+      {
+        "text": "after per-ip-cap"
+      },
+      {
+        "text": "Correct the proposed changes before approving."
+      },
+      {
+        "role": "listitem",
+        "name": "rate-limit after per-ip-cap per-ip-cap after rate-limit"
+      }
+    ],
+    "endWaitMs": 12170,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

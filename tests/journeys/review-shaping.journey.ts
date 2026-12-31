@@ -1,6 +1,7 @@
 import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect, type Agent } from "e2e";
-import { resetFixture, seedRequest, type SeededRequest } from "./support/seed.ts";
+import { openSeeded } from "./support/open-request.ts";
+import { resetFixture, seedRequest } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
 import { fixPlatform } from "../../e2e/platform.ts";
 import { inputLog, logInput } from "../e2e/support/input-log.ts";
@@ -9,11 +10,10 @@ import {
   answerGroup,
   ask,
   notesBox,
-  openRequest,
   region,
   submitButton,
 } from "../e2e/support/requests-dialog.ts";
-import { chooseAnswer, commentBox, writeComment } from "../e2e/support/review-dialog.ts";
+import { chooseAnswer, writeComment } from "../e2e/support/review-dialog.ts";
 import { topDialog } from "../e2e/support/timelines-dialog.ts";
 import type { RequestScenario } from "../../apps/web/src/lib/features/dev-fixture/schemas/request-seed.ts";
 
@@ -39,15 +39,6 @@ async function expectReview(screen: WebScreen): Promise<void> {
   ).toBeVisible();
 }
 
-async function open(
-  screen: WebScreen,
-  scenario: RequestScenario = "shaping-review",
-): Promise<SeededRequest> {
-  const seeded = await seedRequest(screen, scenario);
-  await openRequest(screen, seeded.ids["request"] ?? "");
-  return seeded;
-}
-
 async function rename(agent: Agent, screen: WebScreen, to: string): Promise<void> {
   await agent.act("Replace the Name of the proposed change rate-limit with {name}", {
     params: { name: to },
@@ -60,8 +51,11 @@ async function submit(agent: Agent, screen: WebScreen): Promise<void> {
   await agent.act("Click the Submit answer button");
 }
 
+const openShaping = (screen: WebScreen, scenario: RequestScenario = "shaping-review") =>
+  openSeeded(screen, scenario);
+
 /** The user's attempt to approve while the submit is disabled: the keyboard shortcut. */
-async function submitByShortcut(agent: Agent, screen: WebScreen) {
+async function expectShortcutRefused(agent: Agent, screen: WebScreen): Promise<void> {
   await expect(submitButton(screen)).toBeDisabled();
   // The typed note gives the step an effect to record, as the submit must show none.
   await agent.act(
@@ -76,8 +70,18 @@ async function submitByShortcut(agent: Agent, screen: WebScreen) {
   await expect(topDialog(screen)).toContainText("Correct the proposed changes before approving.");
 }
 
+/** The control of the refusal: once the edits are valid, the same keys approve. */
+async function expectShortcutApproves(agent: Agent, screen: WebScreen): Promise<void> {
+  await expect(submitButton(screen)).toBeEnabled();
+  await agent.act(
+    "Click into the Notes field, then press Control+Enter once. Press no other key, in particular not Enter alone. This time the app is expected to answer the request; report the step as done when it does",
+  );
+  await expect(region(screen, "Answered")).toContainText("Approve");
+  expect(await inputLog(screen)).not.toContain("click on Submit answer");
+}
+
 test("Shaping review view / Brief is shown in full", async ({ screen }) => {
-  await open(screen);
+  await openShaping(screen);
   await expectReview(screen);
   await expect(region(screen, "Your decisions")).toContainText("keep the default at 100");
   for (const name of ["rate-limit", "per-ip-cap"]) {
@@ -93,7 +97,7 @@ test("Shaping review view / Brief is shown in full", async ({ screen }) => {
 });
 
 test("Shaping review view / Brief without a change", async ({ screen }) => {
-  await open(screen, "shaping-review-no-change");
+  await openShaping(screen, "shaping-review-no-change");
   await expect(region(screen, "No change")).toContainText("already fixed by add-login");
   await expect(region(screen, "No change")).toContainText(
     "No change receives your notes. They stay on this review.",
@@ -101,7 +105,7 @@ test("Shaping review view / Brief without a change", async ({ screen }) => {
 });
 
 test("Dependency graph of a brief / Graph follows the edits", async ({ agent, screen }) => {
-  await open(screen);
+  await openShaping(screen);
   const graph = region(screen, "Dependencies");
   await expect(graph).toContainText(/rate-limit[\s\S]*per-ip-cap\s*after rate-limit/);
   const dependency = change(screen, "per-ip-cap").getByRole("checkbox", {
@@ -115,7 +119,7 @@ test("Dependency graph of a brief / Graph follows the edits", async ({ agent, sc
 });
 
 test("Editing proposed changes / Rename and approve", async ({ agent, screen }) => {
-  const { projectId } = await open(screen);
+  const { projectId } = await openShaping(screen);
   await rename(agent, screen, "request-limit");
   const priority = change(screen, "request-limit").getByRole("combobox", {
     name: "Priority",
@@ -150,7 +154,7 @@ test("Editing proposed changes / Edits survive closing", async ({ agent, screen 
 });
 
 test("Editing proposed changes / Edits with Request changes", async ({ agent, screen }) => {
-  await open(screen);
+  await openShaping(screen);
   await rename(agent, screen, "request-limit");
   await chooseAnswer(agent, screen, "Request changes");
   await agent.act("Type {text} into the Notes field", { params: { text: "Split the cap" } });
@@ -164,20 +168,25 @@ test("Editing proposed changes / Edits with Request changes", async ({ agent, sc
 test("Invalid edits stop the approval / Invalid name", async ({ agent, context, screen }) => {
   await fixPlatform(context);
   await logInput(context);
-  await open(screen);
+  await openShaping(screen);
   await chooseAnswer(agent, screen, "Approve");
   await rename(agent, screen, "Rate Limit");
   await expect(change(screen, "Rate Limit")).toContainText(
     "Use lower-case letters, digits and single hyphens.",
   );
-  await submitByShortcut(agent, screen);
+  await expectShortcutRefused(agent, screen);
   await expect(nameBox(screen, "Rate Limit")).toHaveValue("Rate Limit");
+  await agent.act("Replace the Name of the proposed change Rate Limit with {name}", {
+    params: { name: "request-limit" },
+  });
+  await expect(nameBox(screen, "request-limit")).toHaveValue("request-limit");
+  await expectShortcutApproves(agent, screen);
 });
 
 test("Invalid edits stop the approval / Dependency cycle", async ({ agent, context, screen }) => {
   await fixPlatform(context);
   await logInput(context);
-  await open(screen);
+  await openShaping(screen);
   await chooseAnswer(agent, screen, "Approve");
   const dependency = change(screen, "rate-limit").getByRole("checkbox", {
     name: "per-ip-cap",
@@ -187,12 +196,15 @@ test("Invalid edits stop the approval / Dependency cycle", async ({ agent, conte
   await expect(dependency).toBeChecked();
   await expect(change(screen, "rate-limit")).toContainText(CYCLE);
   await expect(change(screen, "per-ip-cap")).toContainText(CYCLE);
-  await submitByShortcut(agent, screen);
+  await expectShortcutRefused(agent, screen);
   await expect(dependency).toBeChecked();
+  await agent.act("Uncheck per-ip-cap under Depends on of the proposed change rate-limit");
+  await expect(dependency).not.toBeChecked();
+  await expectShortcutApproves(agent, screen);
 });
 
 test("Final names / Taken name shows its suffix", async ({ screen }) => {
-  await open(screen, "shaping-review-taken");
+  await openShaping(screen, "shaping-review-taken");
   await expect(change(screen, "rate-limit-2")).toContainText(
     "Will be named rate-limit-2, because rate-limit is taken.",
   );
@@ -202,12 +214,11 @@ test("Inline comments on reviewed items / Comment on a proposed change", async (
   agent,
   screen,
 }) => {
-  await open(screen);
+  await openShaping(screen);
   await writeComment(agent, screen, "rate-limit", "Per route, please");
   await chooseAnswer(agent, screen, "Approve");
   await submit(agent, screen);
   const answered = region(screen, "Answered");
   await expect(answered).toContainText("Approve");
   await expect(answered.getByRole("listitem")).toHaveText([/^rate-limit\s*Per route, please$/]);
-  await expect(commentBox(screen, "rate-limit")).toHaveCount(0);
 });

@@ -1,5 +1,6 @@
-import { beforeEach, describe, test, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { openSeeded } from "./support/open-request.ts";
 import { resetFixture, seedRequest, type SeededRequest } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
 import {
@@ -7,14 +8,12 @@ import {
   ask,
   messageBox,
   notesBox,
-  openRequest,
   radio,
   region,
   requirementChip,
   submitButton,
 } from "../e2e/support/requests-dialog.ts";
 import { topDialog } from "../e2e/support/timelines-dialog.ts";
-import type { RequestScenario } from "../../apps/web/src/lib/features/dev-fixture/schemas/request-seed.ts";
 
 const HEADER_ASK = "Which header is trusted?";
 
@@ -24,10 +23,6 @@ beforeEach(async ({ screen }) => {
 });
 
 const requestId = ({ ids }: SeededRequest): string => ids["request"] ?? "";
-
-async function open(screen: WebScreen, scenario: RequestScenario): Promise<void> {
-  await openRequest(screen, requestId(await seedRequest(screen, scenario)));
-}
 
 describe("a question waiting in the chat", () => {
   let seeded: SeededRequest = { projectId: "", ids: {} };
@@ -57,7 +52,7 @@ describe("a question waiting in the chat", () => {
 });
 
 test("Request header / Question header", async ({ screen }) => {
-  await open(screen, "question");
+  await openSeeded(screen, "question");
   const header = topDialog(screen).getByRole("group", { name: "Request header", exact: true });
   await expect(header.getByText("Question", { exact: true })).toBeVisible();
   await expect(header.getByRole("button", /^change per-ip-cap/)).toBeVisible();
@@ -69,7 +64,7 @@ test("Request header / Question header", async ({ screen }) => {
 });
 
 test("Request evidence / Evidence opens on top", async ({ agent, screen }) => {
-  await open(screen, "question");
+  await openSeeded(screen, "question");
   await agent.act("Type {note} into the Notes field", { params: { note: "check the proxy" } });
   await expect(notesBox(screen)).toHaveValue("check the proxy");
   await expect(requirementChip(screen)).toBeVisible();
@@ -82,7 +77,7 @@ test("Request evidence / Evidence opens on top", async ({ agent, screen }) => {
 });
 
 test("Agent briefing / Unsupported claim is marked", async ({ screen }) => {
-  await open(screen, "question");
+  await openSeeded(screen, "question");
   const briefing = region(screen, "Agent briefing");
   await expect(briefing).toContainText("Advice from the agent, not a decision");
   const supported = briefing.getByRole("listitem").filter({ hasText: "Nginx sets X-Real-IP" });
@@ -95,7 +90,7 @@ test("Agent briefing / Unsupported claim is marked", async ({ screen }) => {
 });
 
 test("Answer options / Recommended option is not chosen", async ({ screen }) => {
-  await open(screen, "question");
+  await openSeeded(screen, "question");
   await expect(answerGroup(screen)).toContainText(
     /X-Real-IP\s*recommended\s*The limiter reads the header Nginx sets/,
   );
@@ -106,7 +101,7 @@ test("Answer options / Recommended option is not chosen", async ({ screen }) => 
 });
 
 test("Request changes in the dialog / Gate that awaits a revision", async ({ screen }) => {
-  await open(screen, "gate-awaiting");
+  await openSeeded(screen, "gate-awaiting");
   await expect(region(screen, "Waiting for a revision")).toContainText("Split the scenario");
   await expect(answerGroup(screen)).toHaveCount(0);
   await expect(submitButton(screen)).toHaveCount(0);
@@ -115,7 +110,7 @@ test("Request changes in the dialog / Gate that awaits a revision", async ({ scr
 });
 
 test("Closed requests and earlier rounds / Answered request", async ({ screen }) => {
-  await open(screen, "answered");
+  await openSeeded(screen, "answered");
   await expect(region(screen, "Answered")).toContainText("X-Real-IP");
   await expect(region(screen, "Answered")).toContainText("behind Nginx");
   await expect(answerGroup(screen)).toHaveCount(0);
@@ -127,7 +122,7 @@ test("Closed requests and earlier rounds / Earlier rounds are folded", async ({
   agent,
   screen,
 }) => {
-  await open(screen, "gate-round-2");
+  await openSeeded(screen, "gate-round-2");
   const rounds = topDialog(screen).getByRole("button", "Earlier rounds");
   await expect(rounds).toHaveAttribute("aria-expanded", "false");
   await expect(topDialog(screen)).toContainText(/Earlier rounds[\s\S]*Why now/);
@@ -138,7 +133,7 @@ test("Closed requests and earlier rounds / Earlier rounds are folded", async ({
 });
 
 test("Request related groups / Groups of a question", async ({ screen }) => {
-  await open(screen, "question");
+  await openSeeded(screen, "question");
   await expect(
     topDialog(screen).getByRole("group", /^(Spec|Work|Code|Review|Origin|History)$/),
   ).toHaveText([
@@ -155,7 +150,7 @@ test("Closed requests and earlier rounds / Comments of an earlier round", async 
   agent,
   screen,
 }) => {
-  await open(screen, "define-gate-round-2");
+  await openSeeded(screen, "define-gate-round-2");
   await expect(region(screen, "Round 1")).toHaveCount(0);
   await agent.act("Click Earlier rounds to unfold it");
   await expect(
