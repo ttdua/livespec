@@ -11,6 +11,7 @@ import {
   type RequestScenario,
   type RequestStep,
 } from "../../../apps/web/src/lib/features/dev-fixture/schemas/request-seed.ts";
+import { plainText } from "../../../apps/web/src/lib/features/references/domain.ts";
 import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
 import {
   devFixtureAdapters,
@@ -493,6 +494,39 @@ describe("driveRequest", () => {
     const seeded = await seed("define-gate");
     await drive(seeded, { kind: "edit-draft", edit: "remove-scenario" });
     expect(await scenarioNames(seeded)).toEqual(["Retry after holds"]);
+  });
+
+  test("empty-draft removes every operation of the delta", async () => {
+    const seeded = await seed("define-gate");
+    await drive(seeded, { kind: "empty-draft" });
+    expect((await draftsOf(seeded)).ops).toEqual([]);
+  });
+
+  test("retarget-reference changes only the issue a living text points to", async () => {
+    const seeded = await seed("define-gate");
+    await drive(seeded, { kind: "retarget-reference" });
+    const living = await app.resolve(DurableDocsToken).living(seeded.projectId);
+    const burst = living.find((i) => i.kind === "requirement" && i.content.name === "Burst");
+    const written = (await draftsOf(seeded)).ops.find((o) => o.itemId === burst?.id);
+    if (burst?.kind !== "requirement" || written?.kind !== "requirement") {
+      throw new Error("no rewritten Burst");
+    }
+    const { text } = written.content ?? { text: "" };
+    expect(plainText(text)).toBe(plainText(burst.content.text));
+    expect(text).toBe(burst.content.text.replace("ref:issue/12@1", "ref:issue/13@1"));
+    expect(text).not.toBe(burst.content.text);
+  });
+
+  test("merge closes the approved change and applies its delta", async () => {
+    const seeded = await seed("define-gate");
+    await drive(seeded, { kind: "answer", optionId: "approve" });
+    await drive(seeded, { kind: "merge" });
+    const change = await app.resolve(ChangesToken).get(changeOf(seeded));
+    expect(change.ok && change.value.state).toMatchObject({
+      stage: "closed",
+      outcome: { kind: "merged" },
+    });
+    expect((await draftsOf(seeded)).ops).toEqual([]);
   });
 
   test("take-name creates a change of that name", async () => {

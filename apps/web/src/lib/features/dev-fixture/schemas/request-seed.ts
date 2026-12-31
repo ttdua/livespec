@@ -36,6 +36,9 @@ const requestStepSchema = variant("kind", [
   object({ kind: literal("withdraw"), reason: text }),
   object({ kind: literal("edit-draft"), edit: picklist(["text", "rename", "remove-scenario"]) }),
   object({ kind: literal("take-name"), name: text }),
+  object({ kind: literal("empty-draft") }),
+  object({ kind: literal("retarget-reference") }),
+  object({ kind: literal("merge") }),
 ]);
 
 export type RequestStep = Readonly<InferOutput<typeof requestStepSchema>>;

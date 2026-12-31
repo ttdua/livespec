@@ -28,7 +28,7 @@ export type RequestSeedPorts = Pick<
   answers: UserAnswers;
   specs: SpecsSeedDeps;
   changes: Pick<ChangesService, "listChanges" | "writeDocument" | "document">;
-  drafts: Pick<DurableDocs, "draft">;
+  drafts: Pick<DurableDocs, "draft" | "discard">;
   shapings: Pick<ShapingsService, "get">;
   ids: IdGenerator;
   /** Runs the effects that are due, so what an answer or a message left to them is done. */

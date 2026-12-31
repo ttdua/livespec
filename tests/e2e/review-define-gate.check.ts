@@ -33,6 +33,7 @@ const ASKED_TEXT = "IP SHALL be capped, answers cached.";
 const EDITED_TEXT = "Retries count too.";
 const EDITED_NOTICE =
   "The spec was edited after the question was asked. You see the newest version.";
+const NEWER_NOTICE = "The spec was edited after this answer. You see the newest version.";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -92,6 +93,49 @@ test("Changed words are marked", async ({ screen }) => {
   await expect(marked("ins")).toHaveCount(1);
   await expect(marked("ins")).toContainText("client");
   await expect(marked("del")).toHaveCount(0);
+});
+
+test("Drafts gone after the merge", async ({ screen }) => {
+  const { id, drive } = await seedReview(screen, "define-gate");
+  await drive({ kind: "answer", optionId: "approve" });
+  await drive({ kind: "merge" });
+  await openRequest(screen, id);
+  await expect(region(screen, "Change document")).toContainText("The request limiter");
+  await expect(region(screen, "Spec changes")).toContainText(
+    "The spec changes are part of the specs now.",
+  );
+});
+
+test("Delta emptied while the gate waits", async ({ screen }) => {
+  const { id, drive } = await seedReview(screen, "define-gate");
+  await drive({ kind: "empty-draft" });
+  await openRequest(screen, id);
+  await expect(region(screen, "Spec changes")).toContainText("The spec delta holds no change.");
+});
+
+test("Drafts edited after the answer", async ({ screen }) => {
+  const { id, drive } = await seedReview(screen, "define-gate");
+  await drive({ kind: "answer", optionId: "approve" });
+  await drive({ kind: "edit-draft", edit: "text" });
+  await openRequest(screen, id);
+  await expect(topDialog(screen)).toContainText(NEWER_NOTICE);
+  await expect(changedEntry(screen)).toContainText(EDITED_TEXT);
+});
+
+test("Only a reference changes", async ({ agent, screen }) => {
+  const { id, drive } = await seedReview(screen, "define-gate");
+  await drive({ kind: "retarget-reference" });
+  await openRequest(screen, id);
+  await agent.act("Click the Raw text button of the spec changes");
+  const changes = region(screen, "Spec changes");
+  await expect(changes).toContainText("specs/rate-limit/spec.md");
+  const line = /Bursts SHALL be absorbed, as Per-IP cap, seed-docs, #12 Rate limit bug explain\./;
+  // `ins` and `del` carry the roles insertion and deletion, which `getByRole` does not offer.
+  const marked = (tag: "ins" | "del") => screen.locator(tag, { within: changes });
+  await expect(marked("del").filter({ hasText: line })).toHaveCount(1);
+  await expect(marked("ins").filter({ hasText: line })).toHaveCount(1);
+  await expect(changes).toContainText(/explain\.\s*reference changed/);
+  await expect(changes).not.toContainText("ref:");
 });
 
 test("Content not shown yet", async ({ agent, context, screen }) => {

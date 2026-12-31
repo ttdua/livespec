@@ -130,7 +130,8 @@ function dependencyNames(
 
 /**
  * One comment per edited field of each proposed change, labelled with the base name in the
- * submitted brief. Unedited fields give none. Dependencies are named by their final names.
+ * submitted brief. Unedited fields give none. A dependency on a proposed change is named by the
+ * base name entered for it, not by the name it will get.
  */
 export function proposalComments(
   brief: Brief,
