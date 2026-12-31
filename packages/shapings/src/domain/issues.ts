@@ -1,8 +1,23 @@
-import { domainError, err, ok, type Result } from "@livespec/contracts";
+import {
+  PRIORITIES,
+  domainError,
+  err,
+  isOneOf,
+  ok,
+  type Priority,
+  type Result,
+} from "@livespec/contracts";
 import type { InvalidBrief, InvalidShaping, ShapingIssue } from "./shaping.ts";
 
 /** Shared pieces of the validators: issue lists with dotted paths. */
 export const CONTROL = /\p{Cc}/u;
+
+/** Reports a priority that is not one of `PRIORITIES` and returns `normal` in its place. */
+export function priorityOf(raw: unknown, path: string, issues: ShapingIssue[]): Priority {
+  if (isOneOf(PRIORITIES, raw)) return raw;
+  issues.push({ path, message: `must be one of ${PRIORITIES.join(", ")}` });
+  return "normal";
+}
 
 const summary = (issues: readonly ShapingIssue[]): string =>
   issues.map((i) => `${i.path}: ${i.message}`).join("; ");

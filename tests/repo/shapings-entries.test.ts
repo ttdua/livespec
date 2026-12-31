@@ -34,9 +34,9 @@ describe("@livespec/shapings entries", () => {
       metafile: true,
     });
     const inputs = Object.keys(built.metafile?.inputs ?? {});
-    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.some((p) => p.endsWith("packages/shapings/src/domain/proposal.ts"))).toBe(true);
     expect(inputs.filter((p) => p.includes("node_modules/kysely/"))).toEqual([]);
-    expect(inputs.filter((p) => p.startsWith("packages/store/"))).toEqual([]);
+    expect(inputs.filter((p) => p.includes("packages/store/"))).toEqual([]);
   });
   test("the service neither approves nor requests changes", async () => {
     const h = await setupShapings();

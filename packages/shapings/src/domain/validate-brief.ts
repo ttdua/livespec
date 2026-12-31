@@ -1,13 +1,14 @@
-import {
-  PRIORITIES,
-  isOneOf,
-  isRecord,
-  parseId,
-  type ChangeId,
-  type Result,
-} from "@livespec/contracts";
+import { isRecord, parseId, type ChangeId, type Result } from "@livespec/contracts";
 import { checkGraph, dependencies } from "./brief-graph.ts";
-import { finish, invalidBrief, joinPath, strings, text, unknownFields } from "./issues.ts";
+import {
+  finish,
+  invalidBrief,
+  joinPath,
+  priorityOf,
+  strings,
+  text,
+  unknownFields,
+} from "./issues.ts";
 import { baseNameProblem } from "./names.ts";
 import type { Amendment, Brief, InvalidBrief, ProposedChange, ShapingIssue } from "./shaping.ts";
 
@@ -57,13 +58,6 @@ function proposed(
   );
   const problem = baseNameProblem(item.base);
   if (problem !== undefined) issues.push({ path: joinPath(path, "base"), message: problem });
-  const requested = item.priority ?? "normal";
-  if (!isOneOf(PRIORITIES, requested)) {
-    issues.push({
-      path: joinPath(path, "priority"),
-      message: `must be one of ${PRIORITIES.join(", ")}`,
-    });
-  }
   return {
     base: typeof item.base === "string" ? item.base : "",
     intent: text(item.intent, joinPath(path, "intent"), issues),
@@ -72,7 +66,7 @@ function proposed(
     affected: strings(item.affected, joinPath(path, "affected"), issues),
     constraints: strings(item.constraints, joinPath(path, "constraints"), issues),
     openQuestions: strings(item.openQuestions, joinPath(path, "openQuestions"), issues),
-    priority: isOneOf(PRIORITIES, requested) ? requested : "normal",
+    priority: priorityOf(item.priority ?? "normal", joinPath(path, "priority"), issues),
     dependsOn: dependencies(item.dependsOn, joinPath(path, "dependsOn"), issues),
     tags: strings(item.tags, joinPath(path, "tags"), issues),
     covers: covers(item.covers, joinPath(path, "covers"), ctx, issues),

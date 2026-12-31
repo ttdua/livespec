@@ -12,6 +12,9 @@ import { proposed } from "./testkit.ts";
 const paths = (r: Result<unknown, InvalidBrief>): string[] =>
   r.ok ? [] : r.error.details.issues.map((i) => i.path);
 
+const refusedWith = (r: Result<unknown, InvalidBrief>): string | undefined =>
+  r.ok ? undefined : r.error.code;
+
 const addLogin: ChangeId = idOf("change", "add-login");
 
 const reviewed = (base: string, over: Partial<ReviewedChange> = {}): ReviewedChange => ({
@@ -35,10 +38,12 @@ describe("applyProposal", () => {
         reviewed("Rate Limit"),
         reviewed("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
       ]);
+      expect(refusedWith(r)).toBe("invalid-brief");
       expect(paths(r)).toEqual(["changes.0.base"]);
     });
     test("the same base twice", () => {
       const r = applyProposal(twoChanges(), [reviewed("rate-limit"), reviewed("rate-limit")]);
+      expect(refusedWith(r)).toBe("invalid-brief");
       expect(paths(r)).toEqual(["changes.1.base"]);
     });
     test("two changes that depend on each other", () => {
@@ -46,6 +51,7 @@ describe("applyProposal", () => {
         reviewed("rate-limit", { dependsOn: [{ proposed: 1 }] }),
         reviewed("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
       ]);
+      expect(refusedWith(r)).toBe("invalid-brief");
       expect(paths(r)).toEqual(["changes.0.dependsOn", "changes.1.dependsOn"]);
     });
     test("a dependency on an existing change the brief does not name", () => {
@@ -53,27 +59,87 @@ describe("applyProposal", () => {
         reviewed("rate-limit", { dependsOn: [{ change: addLogin }] }),
         reviewed("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
       ]);
+      expect(refusedWith(r)).toBe("invalid-brief");
       expect(paths(r)).toEqual(["changes.0.dependsOn.0"]);
     });
     test("no proposal at all", () => {
-      expect(paths(applyProposal(twoChanges(), undefined))).toEqual(["changes"]);
-      expect(paths(applyProposal(twoChanges(), []))).toEqual(["changes"]);
+      const undef = applyProposal(twoChanges(), undefined);
+      const empty = applyProposal(twoChanges(), []);
+      expect(refusedWith(undef)).toBe("invalid-brief");
+      expect(paths(undef)).toEqual(["changes"]);
+      expect(refusedWith(empty)).toBe("invalid-brief");
+      expect(paths(empty)).toEqual(["changes"]);
     });
   });
 
-  test("a wrong number of entries is refused at changes", () => {
-    expect(paths(applyProposal(twoChanges(), [reviewed("rate-limit")]))).toEqual(["changes"]);
-  });
-
-  test("an unknown key or a missing name is refused at its path", () => {
-    const unknownKey = { ...reviewed("rate-limit"), extra: 1 };
-    const missingName = { base: "per-ip-cap", priority: "normal", dependsOn: [{ proposed: 0 }] };
-    expect(paths(applyProposal(twoChanges(), [unknownKey, reviewed("per-ip-cap")]))).toEqual([
-      "changes.0.extra",
-    ]);
-    expect(paths(applyProposal(twoChanges(), [reviewed("rate-limit"), missingName]))).toEqual([
-      "changes.1.name",
-    ]);
+  describe("Malformed proposal", () => {
+    const valid = (): unknown[] => [
+      reviewed("rate-limit"),
+      reviewed("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
+    ];
+    test("a wrong number of entries is refused at changes", () => {
+      const r = applyProposal(twoChanges(), [reviewed("rate-limit")]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes"]);
+    });
+    test("a null proposal is refused at changes", () => {
+      const r = applyProposal(twoChanges(), null);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes"]);
+    });
+    test("a non-array proposal is refused at changes", () => {
+      const r = applyProposal(twoChanges(), { 0: reviewed("rate-limit") });
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes"]);
+    });
+    test("a non-object entry is refused at its index", () => {
+      const r = applyProposal(twoChanges(), ["rate-limit", valid()[1]]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.0"]);
+    });
+    test("an unknown key is refused at its path", () => {
+      const r = applyProposal(twoChanges(), [{ ...reviewed("rate-limit"), extra: 1 }, valid()[1]]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.0.extra"]);
+    });
+    test("a non-string name is refused at its path", () => {
+      const r = applyProposal(twoChanges(), [{ ...reviewed("rate-limit"), name: 7 }, valid()[1]]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.0.name"]);
+    });
+    test("a blank name is refused at its path", () => {
+      const r = applyProposal(twoChanges(), [reviewed("rate-limit", { name: " " }), valid()[1]]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.0.name"]);
+    });
+    test("a missing name is refused at its path", () => {
+      const missingName = { base: "per-ip-cap", priority: "normal", dependsOn: [{ proposed: 0 }] };
+      const r = applyProposal(twoChanges(), [reviewed("rate-limit"), missingName]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.1.name"]);
+    });
+    test("a missing dependsOn is refused, not read as no dependencies", () => {
+      const missingDeps = { base: "per-ip-cap", name: "per-ip-cap", priority: "normal" };
+      const r = applyProposal(twoChanges(), [reviewed("rate-limit"), missingDeps]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.1.dependsOn"]);
+    });
+    test("a self dependency is refused at its path", () => {
+      const r = applyProposal(twoChanges(), [
+        reviewed("rate-limit"),
+        reviewed("per-ip-cap", { dependsOn: [{ proposed: 1 }] }),
+      ]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.1.dependsOn"]);
+    });
+    test("an out-of-range index is refused at its path", () => {
+      const r = applyProposal(twoChanges(), [
+        reviewed("rate-limit"),
+        reviewed("per-ip-cap", { dependsOn: [{ proposed: 5 }] }),
+      ]);
+      expect(refusedWith(r)).toBe("invalid-brief");
+      expect(paths(r)).toEqual(["changes.1.dependsOn.0"]);
+    });
   });
 
   test("a cycle over three changes names all three", () => {

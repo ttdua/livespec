@@ -1,15 +1,6 @@
-import {
-  PRIORITIES,
-  err,
-  isOneOf,
-  isRecord,
-  ok,
-  type ChangeId,
-  type Priority,
-  type Result,
-} from "@livespec/contracts";
+import { err, isRecord, ok, type ChangeId, type Priority, type Result } from "@livespec/contracts";
 import { checkGraph, dependencies, type Dependency } from "./brief-graph.ts";
-import { finish, invalidBrief, joinPath, text, unknownFields } from "./issues.ts";
+import { finish, invalidBrief, joinPath, priorityOf, text, unknownFields } from "./issues.ts";
 import { baseNameProblem } from "./names.ts";
 import type { Brief, InvalidBrief, ProposedChange, ShapingIssue } from "./shaping.ts";
 
@@ -33,22 +24,21 @@ export const proposedTarget = (base: string): string => `proposed/${base}`;
 const REVIEWED_KEYS = ["base", "name", "priority", "dependsOn"];
 
 function reviewedChange(raw: unknown, path: string, issues: ShapingIssue[]): ReviewedChange {
-  const item = isRecord(raw) ? raw : {};
-  if (!isRecord(raw)) issues.push({ path, message: "must be an object" });
-  unknownFields(item, REVIEWED_KEYS, path, issues);
-  const problem = baseNameProblem(item.base);
+  if (!isRecord(raw)) {
+    issues.push({ path, message: "must be an object" });
+    return { base: "", name: "", priority: "normal", dependsOn: [] };
+  }
+  unknownFields(raw, REVIEWED_KEYS, path, issues);
+  const problem = baseNameProblem(raw.base);
   if (problem !== undefined) issues.push({ path: joinPath(path, "base"), message: problem });
-  if (!isOneOf(PRIORITIES, item.priority)) {
-    issues.push({
-      path: joinPath(path, "priority"),
-      message: `must be one of ${PRIORITIES.join(", ")}`,
-    });
+  if (raw.dependsOn === undefined) {
+    issues.push({ path: joinPath(path, "dependsOn"), message: "is required" });
   }
   return {
-    base: typeof item.base === "string" ? item.base : "",
-    name: text(item.name, joinPath(path, "name"), issues),
-    priority: isOneOf(PRIORITIES, item.priority) ? item.priority : "normal",
-    dependsOn: dependencies(item.dependsOn, joinPath(path, "dependsOn"), issues),
+    base: typeof raw.base === "string" ? raw.base : "",
+    name: text(raw.name, joinPath(path, "name"), issues),
+    priority: priorityOf(raw.priority, joinPath(path, "priority"), issues),
+    dependsOn: dependencies(raw.dependsOn, joinPath(path, "dependsOn"), issues),
   };
 }
 
