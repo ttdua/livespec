@@ -7,27 +7,37 @@ const filesOf = (docs: readonly DocItem[]): ReadonlyMap<string, string> =>
 
 const withoutNewline = (line: string): string => line.replace(/\n$/, "");
 
+/** The removed lines no added line replaces yet, in their order, by how they read. */
+type Unpaired = ReadonlyMap<string, string[]>;
+
+function unpairedOf(removed: string): Unpaired {
+  const byReading = new Map<string, string[]>();
+  for (const line of textLines(removed).map(withoutNewline)) {
+    const reading = plainText(line);
+    const alike = byReading.get(reading);
+    if (alike === undefined) byReading.set(reading, [line]);
+    else alike.push(line);
+  }
+  return byReading;
+}
+
 /**
  * Takes the removed line that `line` replaces out of `unpaired`, and says whether the two differ
  * in their references only.
  */
-function changesReference(line: string, unpaired: string[]): boolean {
-  const kept = unpaired.indexOf(line);
-  if (kept >= 0) {
-    unpaired.splice(kept, 1);
-    return false;
-  }
-  const at = unpaired.findIndex((old) => plainText(old) === plainText(line));
-  if (at < 0) return false;
-  unpaired.splice(at, 1);
-  return true;
+function changesReference(line: string, unpaired: Unpaired): boolean {
+  const alike = unpaired.get(plainText(line));
+  if (alike === undefined || alike.length === 0) return false;
+  const kept = alike.indexOf(line);
+  alike.splice(Math.max(kept, 0), 1);
+  return kept < 0;
 }
 
 /** The difference of two stored texts as it is shown, cut where a line needs its mark. */
 function blocksOf(diff: TextDiff): readonly RawBlock[] {
   const blocks: RawBlock[] = [];
   let lines: TextDiff[number][] = [];
-  let unpaired: string[] = [];
+  let unpaired: Unpaired = new Map();
   const close = (): void => {
     if (lines.length > 0) blocks.push({ lines, referenceChanged: false });
     lines = [];
@@ -40,7 +50,7 @@ function blocksOf(diff: TextDiff): readonly RawBlock[] {
   for (const { kind, text } of diff) {
     if (kind !== "added") {
       lines.push({ kind, text: plainText(text) });
-      unpaired = kind === "removed" ? textLines(text).map(withoutNewline) : [];
+      unpaired = unpairedOf(kind === "removed" ? text : "");
       continue;
     }
     for (const line of textLines(text)) {

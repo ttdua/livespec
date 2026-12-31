@@ -104,6 +104,31 @@ describe("rawFiles", () => {
     ]);
   });
 
+  const block = (line: (n: number) => string): string =>
+    Array.from({ length: 3000 }, (_, n) => line(n)).join("\n");
+
+  test("a large rewritten block without a common line has no mark", () => {
+    const files = rewritten(
+      block((n) => `Old ${n} ${chip("item-old")}.`),
+      block((n) => `New ${n} ${chip("item-new")}.`),
+    );
+    const added = changes(files).filter(([kind]) => kind === "added");
+    expect(added.map(([, , marked]) => marked)).toEqual([false]);
+    expect(added[0]?.[1].split("\n")).toHaveLength(3001);
+    expectNoIds(files);
+  });
+
+  test("marks every line of a large block whose references all changed", () => {
+    const files = rewritten(
+      block((n) => `Line ${n} ${chip("item-old")}.`),
+      block((n) => `Line ${n} ${chip("item-new")}.`),
+    );
+    const added = changes(files).filter(([kind]) => kind === "added");
+    expect(added).toHaveLength(3000);
+    expect(added.every(([, , marked]) => marked)).toBe(true);
+    expectNoIds(files);
+  });
+
   test("leaves a file whose text and references did not change out", () => {
     const text = `It SHALL follow ${chip("item-old")}.`;
     expect(rewritten(text, text)).toEqual([]);
