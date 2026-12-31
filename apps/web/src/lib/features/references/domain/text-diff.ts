@@ -24,7 +24,24 @@ function wordTokens(text: string): readonly string[] {
   return tokens;
 }
 
-const lineTokens = (text: string): readonly string[] => text.match(LINES) ?? [];
+/** The lines of `text`, each with its newline; a newline inside a reference chip ends no line. */
+export function textLines(text: string): readonly string[] {
+  const lines: string[] = [];
+  let line = "";
+  let at = 0;
+  for (const { start, end } of [...extractChips(text), { start: text.length, end: text.length }]) {
+    for (const piece of text.slice(at, start).match(LINES) ?? []) {
+      line += piece;
+      if (!piece.endsWith("\n")) continue;
+      lines.push(line);
+      line = "";
+    }
+    line += text.slice(start, end);
+    at = end;
+  }
+  if (line !== "") lines.push(line);
+  return lines;
+}
 
 function commonStart(a: readonly string[], b: readonly string[]): number {
   let n = 0;
@@ -140,4 +157,4 @@ export const diffWords = (before: string, after: string): TextDiff =>
 
 /** As `diffWords`, comparing whole lines. */
 export const diffLines = (before: string, after: string): TextDiff =>
-  partsOf(runsOf(lineTokens(before), lineTokens(after)));
+  partsOf(runsOf(textLines(before), textLines(after)));

@@ -40,7 +40,13 @@ export type SpecChanges = Readonly<{
   others: readonly SpecEntry[];
 }>;
 
-export type RawSpecFile = Readonly<{ path: string; lines: TextDiff }>;
+/**
+ * A piece of a raw spec file, its references read as their labels. `referenceChanged` marks one
+ * added line, without its newline, that reads as a removed one but holds another reference.
+ */
+export type RawBlock = Readonly<{ lines: TextDiff; referenceChanged: boolean }>;
+
+export type RawSpecFile = Readonly<{ path: string; blocks: readonly RawBlock[] }>;
 
 export type ShownDelta =
   | (SpecChanges & Readonly<{ kind: "shown"; files: readonly RawSpecFile[] }>)
