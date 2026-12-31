@@ -134,3 +134,124 @@ describe("rawFiles", () => {
     expect(rewritten(text, text)).toEqual([]);
   });
 });
+
+/** The added lines that say their reference changed. */
+const marked = (files: ReturnType<typeof rawFiles>): readonly string[] =>
+  changes(files).flatMap(([, text, isMarked]) => (isMarked ? [text] : []));
+
+const added = (files: ReturnType<typeof rawFiles>): string =>
+  changes(files)
+    .flatMap(([kind, text]) => (kind === "added" ? [text] : []))
+    .join("");
+
+/** The raw files of a delta that renames a capability and rewrites its only requirement. */
+function renamed(before: string, after: string) {
+  const living = [
+    items.capability("a", capability("alpha")),
+    items.requirement("r1", requirement("a", "Cap", 1, before)),
+  ];
+  return rawFiles(living, [
+    ops.capability("a", "change", capability("beta")),
+    ops.requirement("r1", "change", requirement("a", "Cap", 1, after)),
+  ]);
+}
+
+const x = (id: string, version = 1): string => `It SHALL follow ${chip(id, version)}.`;
+
+describe("rawFiles over moved lines", () => {
+  test("Moved line with another reference", () => {
+    const moved = (id: string): string => `Moved ${chip(id, 1, "Burst cap")}.`;
+    const stays = `Only moved ${chip("item-old", 1, "Idle cap")}.`;
+    const renamedLine = (id: string): string => `Renamed ${chip(id, 1, "Body cap")}.`;
+    const living = [
+      items.capability("a", capability("alpha")),
+      items.requirement(
+        "r1",
+        requirement(
+          "a",
+          "Cap",
+          1,
+          [moved("item-old"), "Kept one.", "Kept two.", stays, "Kept three.", "Kept four."].join(
+            "\n",
+          ),
+        ),
+      ),
+      items.capability("g", capability("gamma")),
+      items.requirement("r2", requirement("g", "Body", 1, renamedLine("item-old"))),
+    ];
+
+    const files = rawFiles(living, [
+      ops.requirement(
+        "r1",
+        "change",
+        requirement(
+          "a",
+          "Cap",
+          1,
+          ["Kept one.", "Kept two.", moved("item-new"), "Kept three.", "Kept four.", stays].join(
+            "\n",
+          ),
+        ),
+      ),
+      ops.capability("g", "change", capability("delta")),
+      ops.requirement("r2", "change", requirement("g", "Body", 1, renamedLine("item-new"))),
+    ]);
+
+    expect(marked(files)).toEqual(["Moved Burst cap.", "Renamed Body cap."]);
+    expect(added(files)).toContain("Only moved Idle cap.");
+    expectNoIds(files);
+  });
+
+  test("a line moved past another and retargeted is marked", () => {
+    const files = rewritten(`${x("item-old")}\nKept.`, `Kept.\n${x("item-new")}`);
+    expect(marked(files)).toEqual([reading]);
+    expectNoIds(files);
+  });
+
+  test("of two lines that read alike only the new reference is marked", () => {
+    const files = rewritten(
+      `${x("item-old", 1)}\n${x("item-old", 2)}`,
+      `${x("item-old", 2)}\n${x("item-new")}`,
+    );
+    expect(marked(files)).toEqual([reading]);
+    expect(changes(files).map(([kind]) => kind)).toEqual(["removed", "added"]);
+  });
+
+  test("a line that only moved never takes the partner of a changed one", () => {
+    const files = rewritten(
+      `${x("item-old", 1)}\n${x("item-old", 2)}\nKept.\nKept too.`,
+      `${x("item-new")}\nKept.\nKept too.\n${x("item-old", 1)}`,
+    );
+    expect(changes(files).flatMap(([kind, , m]) => (kind === "added" ? [m] : []))).toEqual([
+      true,
+      false,
+    ]);
+    expectNoIds(files);
+  });
+
+  test("a line that only moved has no mark", () => {
+    const files = rewritten(
+      `${x("item-old")}\nKept.\nKept too.`,
+      `Kept.\nKept too.\n${x("item-old")}`,
+    );
+    expect(added(files)).toBe(`${reading}\n`);
+    expect(marked(files)).toEqual([]);
+  });
+
+  test("a renamed capability marks the retargeted line and not the unchanged one", () => {
+    const kept = `Keeps ${chip("item-old", 1, "Idle cap")}.`;
+    const files = renamed(`${x("item-old")}\n${kept}`, `${x("item-new")}\n${kept}`);
+    expect(files.map((file) => file.path)).toEqual([PATH, "specs/beta/spec.md"]);
+    expect(marked(files)).toEqual([reading]);
+    expect(added(files)).toContain("Keeps Idle cap.");
+    expectNoIds(files);
+  });
+
+  test("marks every one of many lines that read alike with other references", () => {
+    const lines = (id: string): string =>
+      Array.from({ length: 3000 }, (_, n) => x(id, n + 1)).join("\n");
+    const files = rewritten(lines("item-old"), lines("item-new"));
+    expect(marked(files)).toHaveLength(3000);
+    expectNoIds(files);
+  });
+});
