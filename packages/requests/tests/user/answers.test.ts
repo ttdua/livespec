@@ -15,6 +15,8 @@ import {
   type Harness,
 } from "../server/test-support.ts";
 import { createUserAnswers, type UserAnswers } from "../../src/user/answers.ts";
+import { sqliteRequestRepositories } from "../../src/store/index.ts";
+import { PLAN_EDIT_EFFECT } from "../fakes/ports.ts";
 
 let h: Harness;
 let user: UserAnswers;
@@ -375,6 +377,103 @@ describe("discuss", () => {
   });
 });
 
+const planEdits = async () => {
+  const effects = await h.store.db
+    .selectFrom("store_effects")
+    .select("payload")
+    .where("kind", "=", PLAN_EDIT_EFFECT)
+    .execute();
+  return effects.map((e): unknown => JSON.parse(e.payload));
+};
+
+describe("approval of a Plan gate", () => {
+  const edits = [{ unit: "u-api", difficulty: "high" }];
+  const openGate = async () => must(await h.service.open(gate("plan-gate")));
+  const approval = async (id: RequestId) => ({
+    optionId: "approve",
+    notes: "Good",
+    proposal: edits,
+    contentVersion: await versionOf(id),
+  });
+
+  test("Approval with edits", async () => {
+    const g = await openGate();
+    h.plans.answer(C1, ["api: Difficulty: high"]);
+    const done = must(await user.answer(g.id, await approval(g.id)));
+    expect(done.state.stage).toBe("answered");
+    expect(h.plans.calls).toEqual([
+      { projectId: P1, changeId: C1, phaseId: "plan", iteration: 1, edits },
+    ]);
+    expect(await planEdits()).toEqual([{ edits, at: h.clock.now().getTime() }]);
+    await h.runInputs();
+    expect(h.inputs.inputs.map((i) => [i.sessionId, i.class, i.text])).toEqual([
+      [S1, "answer", "Chose: Approve\napi: Difficulty: high\nNotes: Good"],
+    ]);
+  });
+
+  test("Plan that cannot be built", async () => {
+    const g = await openGate();
+    const gap = domainError("plan-not-ready", "a scenario is not covered", { issues: ["gap"] });
+    h.plans.refuse(C1, gap);
+    const input = await approval(g.id);
+    expect(await user.answer(g.id, input)).toMatchObject({
+      ok: false,
+      error: {
+        code: "gate-conditions-unmet",
+        message: "a scenario is not covered",
+        details: { code: "plan-not-ready", details: { issues: ["gap"] } },
+      },
+    });
+    expect((await stored(g.id)).state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(await planEdits()).toEqual([]);
+    expect(await h.inputEffects()).toEqual([]);
+    expect(h.drafts.cleared).toEqual([]);
+    must(
+      await user.requestChanges(g.id, {
+        notes: "Cover it",
+        contentVersion: input.contentVersion,
+      }),
+    );
+  });
+
+  test("Request changes does not ask", async () => {
+    const g = await openGate();
+    must(
+      await user.requestChanges(g.id, {
+        notes: "Split it",
+        contentVersion: await versionOf(g.id),
+      }),
+    );
+    expect(h.plans.calls).toEqual([]);
+  });
+
+  test("Edits roll back with the answer", async () => {
+    let failing = false;
+    await h.dispose();
+    h = await setupRequests({
+      repos: (db) => {
+        const repo = sqliteRequestRepositories(db);
+        return {
+          ...repo,
+          save: async (request, expected) => {
+            if (failing) throw new Error("disk full");
+            return repo.save(request, expected);
+          },
+        };
+      },
+    });
+    user = createUserAnswers(h.deps);
+    const g = await openGate();
+    const input = await approval(g.id);
+    failing = true;
+    await expect(user.answer(g.id, input)).rejects.toThrow("disk full");
+    expect(h.plans.calls).toHaveLength(1);
+    expect(await planEdits()).toEqual([]);
+    expect((await stored(g.id)).state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(await h.inputEffects()).toEqual([]);
+  });
+});
+
 describe("conditions of a Define gate", () => {
   const invalidDocs = domainError("invalid-docs", "the docs are invalid", { issues: ["i1"] });
 
@@ -462,7 +561,7 @@ describe("an answer is checked where it is stored", () => {
     for (const [raw, optionId, reads] of [
       [question(), "a", ["evidence"]],
       [gate("define-gate"), "approve", ["evidence", "findings", "conditions"]],
-      [gate("plan-gate"), "approve", ["evidence", "findings"]],
+      [gate("plan-gate"), "approve", ["plans", "evidence", "findings"]],
     ] as const) {
       const r = await open(raw);
       const contentVersion = await versionOf(r.id);
@@ -472,6 +571,15 @@ describe("an answer is checked where it is stored", () => {
       expect(h.answerUnits.reads.slice(from)).toEqual([...reads]);
       expect(h.answerUnits.readsOutside()).toBe(outside);
     }
+  });
+
+  test("Plan written while an approval is submitted", async () => {
+    const g = await open(gate("plan-gate"));
+    const input = { ...(await approval(g.id)), proposal: ["edit"] };
+    h.answerUnits.beforeStore(() => h.evidence.set(doc(), "changed", 4));
+    expect(codeOf(await user.answer(g.id, input))).toBe("stale");
+    expect(await planEdits()).toEqual([]);
+    await expectStillOpen(g.id);
   });
 
   test("Proposal on another kind", async () => {

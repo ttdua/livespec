@@ -15,8 +15,8 @@ const gateRefusal = (
 ): RequestResult<never> => err(domainError(code, message, { requestId: gate.id }));
 
 /**
- * The refusal of a gate of a change: one open gate per kind and origin, and no Define gate for an
- * approved origin, because the approval froze what it covers.
+ * The refusal of a gate of a change: one open gate per kind and origin, and no Define or Plan gate
+ * for an approved origin, because the approval froze what it covers.
  */
 async function blockedGate(
   repo: RequestRepository,
@@ -29,7 +29,7 @@ async function blockedGate(
   if (open !== undefined) {
     return gateRefusal("gate-already-open", "a gate with that origin is open", open);
   }
-  if (valid.kind !== "define-gate") return undefined;
+  if (valid.kind !== "define-gate" && valid.kind !== "plan-gate") return undefined;
   const approved = await approvedGate(repo, changeId, phaseId, iteration);
   if (approved === undefined) return undefined;
   return gateRefusal("gate-approved", "a gate with that origin was approved", approved);

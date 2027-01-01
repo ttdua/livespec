@@ -7,12 +7,11 @@ import { clearDraft } from "../server/draft.ts";
 import type { AnswerChecks } from "../server/ports.ts";
 import { notFound, writeOutcome, type RequestResult } from "../server/run-command.ts";
 
+/** A decision and the write that goes with it when it is positive, given the time of the answer. */
+export type Decided = Readonly<{ decision: Decision; after?: (at: Date) => Promise<void> }>;
+
 /** Decides on the request read in the unit, reading only through `checks`. */
-export type AnswerDecision = (
-  request: Request,
-  checks: AnswerChecks,
-  f: Facts,
-) => Promise<Decision>;
+export type AnswerDecision = (request: Request, checks: AnswerChecks, f: Facts) => Promise<Decided>;
 
 async function decideStored(
   deps: UserAnswersDeps,
@@ -26,8 +25,10 @@ async function decideStored(
   const before = await repo.get(id);
   if (before === undefined) return notFound(id);
   span.setAttribute("project.id", before.projectId);
-  const decision = await decide(before, checks, factsOf(deps));
+  const facts = factsOf(deps);
+  const { decision, after } = await decide(before, checks, facts);
   if (!decision.ok) return decision;
+  await after?.(facts.now);
   await writeOutcome(repo, unit, before, decision.value);
   return ok(decision.value.request);
 }

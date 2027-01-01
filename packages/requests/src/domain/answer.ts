@@ -20,7 +20,7 @@ export type AnswerInput = Readonly<{
   ownAnswer?: string;
   notes?: string;
   comments?: readonly InlineComment[];
-  /** The reviewed proposal of a Shaping review, unread. */
+  /** The reviewed proposal of a Shaping review or the edits of a Plan gate, unread. */
   proposal?: unknown;
   contentVersion: string;
 }>;
@@ -28,20 +28,22 @@ export type AnswerInput = Readonly<{
 /**
  * `contentVersion` is recomputed at submit. `findings` must be read for Define
  * and Plan gates; other kinds pass `undefined`. `conditions` is why a Define gate
- * cannot be approved any more; other kinds pass `undefined`.
+ * cannot be approved any more; other kinds pass `undefined`. `plan` is why the approval of a Plan
+ * gate is refused, or the lines its edits add to the Input; anything else leaves it out.
  */
 export type AnswerContext = Readonly<{
   contentVersion: string;
   findings: FindingsReport | undefined;
   conditions: DomainError<string> | undefined;
+  plan?: Readonly<{ refusal: DomainError<string> }> | Readonly<{ changes: readonly string[] }>;
 }>;
 
 const OWN = "own";
 
 function shapeProblem(input: AnswerInput, r: Request): string | undefined {
   if (input.optionId === undefined || input.optionId === "") return "an option is required";
-  if (input.proposal !== undefined && r.kind !== "shaping-review") {
-    return "only a Shaping review takes a proposal";
+  if (input.proposal !== undefined && r.kind !== "shaping-review" && r.kind !== "plan-gate") {
+    return "only a Shaping review or a Plan gate takes a proposal";
   }
   if (input.optionId === OWN && (input.ownAnswer ?? "").trim() === "") {
     return "an own answer needs text";
@@ -66,10 +68,15 @@ function choiceText(r: Request, optionId: string, own: string | undefined): stri
 }
 
 /** The `answer` Input of an answer; a Shaping review has none, its approval ends the session. */
-function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[] {
+function answerInputs(
+  r: Request,
+  answer: AnswerRecord,
+  changes: readonly string[],
+): readonly PlannedInput[] {
   if (r.kind === "shaping-review") return [];
   const text = [
     choiceText(r, answer.optionId, answer.ownAnswer),
+    ...changes,
     ...(answer.notes === "" ? [] : [`Notes: ${answer.notes}`]),
     ...commentLines(answer.comments),
   ].join("\n");
@@ -89,7 +96,17 @@ const conditionsRefusal = ({ code, message, details }: DomainError<string>) =>
     ...(details === undefined ? {} : { details }),
   });
 
-/** Refusal order: invalid-answer (incl. missing notes and a proposal on another kind), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
+/** Why the gate cannot be approved as it is now, from what its kind was checked against. */
+function gateCondition(r: Request, ctx: AnswerContext): DomainError<string> | undefined {
+  if (r.kind === "define-gate") return ctx.conditions;
+  if (r.kind !== "plan-gate" || ctx.plan === undefined) return undefined;
+  return "refusal" in ctx.plan ? ctx.plan.refusal : undefined;
+}
+
+const planChanges = (r: Request, ctx: AnswerContext): readonly string[] =>
+  r.kind === "plan-gate" && ctx.plan !== undefined && "changes" in ctx.plan ? ctx.plan.changes : [];
+
+/** Refusal order: invalid-answer (incl. missing notes and a proposal on a kind that takes none), request-closed, awaiting-revision, unknown-option, stale, open-findings, gate-conditions-unmet. */
 export function decideAnswer(
   r: Request,
   input: AnswerInput,
@@ -115,9 +132,8 @@ export function decideAnswer(
     const refusal = gateFindingsRefusal(r.kind, ctx.findings);
     if (refusal !== undefined) return err(refusal);
   }
-  if (r.kind === "define-gate" && ctx.conditions !== undefined) {
-    return err(conditionsRefusal(ctx.conditions));
-  }
+  const unmet = gateCondition(r, ctx);
+  if (unmet !== undefined) return err(conditionsRefusal(unmet));
   const answer: AnswerRecord = {
     optionId,
     ...(isOwn(r, optionId) ? { ownAnswer: input.ownAnswer ?? "" } : {}),
@@ -131,7 +147,7 @@ export function decideAnswer(
     request,
     rounds: [{ round: r.round, content: r.content, outcome: "answered", at: f.now }],
     events: [makeEvent(f, request, "request.answered", { requestId: r.id, optionId })],
-    inputs: answerInputs(r, answer),
+    inputs: answerInputs(r, answer, planChanges(r, ctx)),
     clearDraft: true,
   });
 }

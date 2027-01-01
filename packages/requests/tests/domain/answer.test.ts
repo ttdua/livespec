@@ -342,3 +342,49 @@ test("Proposal on another kind", () => {
   );
   expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
 });
+
+describe("decideAnswer on a Plan gate", () => {
+  const planGate = openRequest({
+    kind: "plan-gate",
+    content: {
+      ...content,
+      options: [{ id: "approve", label: "Approve", consequence: "c", recommended: false }],
+    },
+  });
+  const approve = (r: Request, plan: Parameters<typeof decideAnswer>[2]["plan"]) =>
+    decideAnswer(
+      r,
+      { optionId: "approve", notes: "Good", proposal: [], contentVersion: CV },
+      {
+        contentVersion: CV,
+        findings: { ran: false, findings: [] },
+        conditions: undefined,
+        ...(plan === undefined ? {} : { plan }),
+      },
+      facts(),
+    );
+
+  test("edits are accepted and their lines come before the notes", () => {
+    const d = approve(planGate, { changes: ["api: Difficulty: high"] });
+    expect(d.ok && d.value.inputs.map((i) => i.text)).toEqual([
+      "Chose: Approve\napi: Difficulty: high\nNotes: Good",
+    ]);
+  });
+
+  test("a refused plan is gate-conditions-unmet with its code and reasons", () => {
+    const refusal = domainError("plan-not-ready", "the plan cannot be built", { issues: ["gap"] });
+    expect(approve(planGate, { refusal })).toMatchObject({
+      ok: false,
+      error: {
+        code: "gate-conditions-unmet",
+        message: "the plan cannot be built",
+        details: { code: "plan-not-ready", details: { issues: ["gap"] } },
+      },
+    });
+  });
+
+  test("edits on a Ship gate are invalid-answer", () => {
+    const d = approve({ ...planGate, kind: "ship-gate" }, undefined);
+    expect(d.ok ? "ok" : d.error.code).toBe("invalid-answer");
+  });
+});

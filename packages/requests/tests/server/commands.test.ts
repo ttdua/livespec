@@ -172,6 +172,15 @@ describe("open", () => {
     expect((await h.service.open(gate("define-gate", 2))).ok).toBe(true);
   });
 
+  test("Plan gate after its approval", async () => {
+    const first = must(await h.service.open(gate("plan-gate")));
+    await answerStored(h, first.id, "approve");
+    const again = await h.service.open(gate("plan-gate"));
+    expect(codeOf(again)).toBe("gate-approved");
+    expect(!again.ok && again.error.details).toEqual({ requestId: first.id });
+    expect((await h.service.open(gate("plan-gate", 2))).ok).toBe(true);
+  });
+
   test("Second Ship gate", async () => {
     const first = must(await h.service.open(gate("ship-gate")));
     await answerStored(h, first.id, "approve");
