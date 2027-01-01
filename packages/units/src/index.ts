@@ -1,5 +1,12 @@
 export type * from "./domain/unit.ts";
 export type { PlanReason } from "./domain/review.ts";
+export {
+  preparePlanApprovalInUnit,
+  type PlanApprovalDeps,
+  type PlanApprovalQuery,
+  type PlanApprovalReads,
+  type PreparedPlanApproval,
+} from "./server/plan-approval.ts";
 export { canonicalContract, checkContracts } from "./domain/contract.ts";
 export { inferTags } from "./domain/tags.ts";
 export { parsePlannedUnits } from "./validate/validate-plan.ts";

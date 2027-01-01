@@ -115,7 +115,7 @@ async function loadEffectState(repo: UnitRepository, unitId: UnitId): Promise<Ef
 
 const versionOf = (plan: UnitPlan | undefined): number => plan?.version ?? 0;
 
-function unitsChanged(deps: UnitsServiceDeps, plan: UnitPlan): DomainEvent {
+function unitsChanged(deps: WriteDeps, plan: UnitPlan): DomainEvent {
   return {
     id: deps.ids.next("event"),
     type: "units.changed",
@@ -128,9 +128,11 @@ function unitsChanged(deps: UnitsServiceDeps, plan: UnitPlan): DomainEvent {
 const writesSomething = (d: Numbered): boolean =>
   d.units.length + d.receipts.length + d.amendments.length + d.events.length > 0;
 
+type WriteDeps = Pick<UnitsServiceDeps, "ids" | "clock">;
+
 /** Saves a decision in the unit: plan first, units before receipts, then events. */
-async function writeDecision(
-  deps: UnitsServiceDeps,
+export async function writeDecision(
+  deps: WriteDeps,
   repo: UnitRepository,
   uow: UnitsUnit,
   before: UnitPlan | undefined,

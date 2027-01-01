@@ -142,6 +142,7 @@ export type UnitsErrorCode =
 export type PlanIssue = {
   readonly source: "units";
   readonly code:
+    | "no-plan"
     | "no-units"
     | "invalid-unit"
     | "coverage-gap"
