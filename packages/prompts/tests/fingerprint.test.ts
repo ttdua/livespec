@@ -24,6 +24,7 @@ const RECORDED: Record<number, string> = {
   5: "3e916117ee0d3fbd6e1ce1bfd58b59954fcb1d2af349bf138eb25c67adabf1aa",
   6: "d8481f6236a7720d18460868b8b35ec5ae927f34475b9d7b3b1997cbf35571e9",
   7: "6479a929607f08d4023c5933a30d0937ce8552f7277dec5378eba83d180d3f4c",
+  8: "4b5c29e3e0472e1b189afde19d90d6299085a2574302b33f0e7698cac07579a5",
 };
 
 const SKILL_PATH = (name: string) => `/fixed/skills/${name}`;

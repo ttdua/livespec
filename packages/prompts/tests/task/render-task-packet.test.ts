@@ -40,7 +40,7 @@ function issuePaths(r: TaskPacketRequest): string[] {
 describe("renderTaskPacket", () => {
   test("Rendered texts carry the version", () => {
     const text = render(req());
-    expect(text.startsWith('<task version="7">')).toBe(true);
+    expect(text.startsWith('<task version="8">')).toBe(true);
     expect(text.endsWith("</task>")).toBe(true);
     expect(text).toBe(render(req()));
   });
@@ -81,7 +81,7 @@ describe("renderTaskPacket", () => {
 
   test("no phase", () => {
     expect(render({ goal: "g", facts: [], doneWhen: "d", data: [] })).toBe(
-      '<task version="7">\n## Task\nGoal: g\nDone when: d\n</task>',
+      '<task version="8">\n## Task\nGoal: g\nDone when: d\n</task>',
     );
   });
 

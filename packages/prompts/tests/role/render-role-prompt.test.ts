@@ -55,7 +55,7 @@ describe("renderRolePrompt", () => {
   });
 
   test("Rendered texts carry the version", () => {
-    expect(render("main").startsWith("<!-- livespec prompts v7 · role: main -->")).toBe(true);
+    expect(render("main").startsWith("<!-- livespec prompts v8 · role: main -->")).toBe(true);
   });
 
   test("read-only roles know what is locked", () => {
