@@ -324,3 +324,31 @@ describe("rawFiles pairs by closeness", () => {
     expect(markedByFile(files)).toEqual({ [PATH]: 0, "specs/gamma/spec.md": 1 });
   });
 });
+
+describe("rawFiles over all files pass by pass", () => {
+  test.each([
+    ["later", "alpha", "gamma"],
+    ["earlier", "gamma", "alpha"],
+  ])("a line moved to a %s file leaves the replaced hunk the other partner", (_, from, to) => {
+    const living = [
+      items.capability("f", capability(from)),
+      items.requirement(
+        "r1",
+        requirement("f", "Cap", 1, `${x("item-old", 1)}\n${x("item-old", 2)}`),
+      ),
+      items.capability("t", capability(to)),
+      items.requirement("r2", requirement("t", "Body", 1, "Kept.")),
+    ];
+
+    const files = rawFiles(living, [
+      ops.requirement("r1", "change", requirement("f", "Cap", 1, x("item-new"))),
+      ops.requirement("r2", "change", requirement("t", "Body", 1, `Kept.\n${x("item-old", 1)}`)),
+    ]);
+
+    expect(markedByFile(files)).toEqual({
+      [`specs/${from}/spec.md`]: 1,
+      [`specs/${to}/spec.md`]: 0,
+    });
+    expectNoIds(files);
+  });
+});

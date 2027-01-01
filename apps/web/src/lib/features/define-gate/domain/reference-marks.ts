@@ -89,28 +89,17 @@ function claim(added: readonly Added[], removed: readonly Removed[]): void {
   }
 }
 
-/**
- * Pairs each hunk within itself: lines stored alike, then lines that read alike, sparing at first
- * the removed lines that only moved elsewhere. Returns the latter pairs as `paired`.
- */
-function pairHunks(hunks: readonly Hunk[], removed: readonly Removed[]): Pairing {
-  const unmoved = hunks.map((hunk) => ({
-    removed: hunk.removed,
-    added: pair(hunk.added, "stored", finderOf(hunk.removed, "stored")).left,
-  }));
-  claim(
-    unmoved.flatMap((hunk) => hunk.added),
-    removed,
-  );
-  const paired: Added[] = [];
-  const left: Added[] = [];
-  for (const hunk of unmoved) {
-    const first = pair(hunk.added, "reading", finderOf(hunk.removed, "reading", spare));
-    const then = pair(first.left, "reading", finderOf(hunk.removed, "reading"));
-    paired.push(...first.paired, ...then.paired);
-    left.push(...then.left);
-  }
-  return { paired, left };
+/** The hunk with only the added lines that none of its removed lines is stored as. */
+const rewrittenOf = ({ removed, added }: Hunk): Hunk => ({
+  removed,
+  added: [...pair(added, "stored", finderOf(removed, "stored")).left],
+});
+
+/** Pairs lines of the hunk that read alike, sparing at first the removed lines claimed elsewhere. */
+function pairReading({ removed, added }: Hunk): Pairing {
+  const sparing = pair(added, "reading", finderOf(removed, "reading", spare));
+  const any = pair(sparing.left, "reading", finderOf(removed, "reading"));
+  return { paired: [...sparing.paired, ...any.paired], left: any.left };
 }
 
 /**
@@ -125,15 +114,27 @@ export function changedReferences(diffs: readonly TextDiff[]): ReadonlySet<TextD
     return { hunks, removed: hunks.flatMap((hunk) => hunk.removed) };
   });
   const removed = files.flatMap((file) => file.removed);
-  const inHunks = files.map((file) => ({ file, ...pairHunks(file.hunks, removed) }));
+  const rewritten = files.map((file) => ({ ...file, hunks: file.hunks.map(rewrittenOf) }));
+  claim(
+    rewritten.flatMap((file) => file.hunks.flatMap((hunk) => hunk.added)),
+    removed,
+  );
+  const inHunks = rewritten.map((file) => {
+    const pairings = file.hunks.map(pairReading);
+    return {
+      removed: file.removed,
+      paired: pairings.flatMap((pairing) => pairing.paired),
+      left: pairings.flatMap((pairing) => pairing.left),
+    };
+  });
 
   const findStored = finderOf(removed, "stored");
-  const moved = inHunks.map(({ file, left }) => ({
-    file,
-    left: pair(left, "stored", findStored).left,
+  const moved = inHunks.map((file) => ({
+    removed: file.removed,
+    left: pair(file.left, "stored", findStored).left,
   }));
-  const inFiles = moved.map(({ file, left }) =>
-    pair(left, "reading", finderOf(file.removed, "reading")),
+  const inFiles = moved.map((file) =>
+    pair(file.left, "reading", finderOf(file.removed, "reading")),
   );
   const across = pair(
     inFiles.flatMap((pairing) => pairing.left),
