@@ -10,6 +10,7 @@ import {
   type Span,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
+import type { NewEffect } from "@livespec/store";
 import type { Actor, Change, ChangeDocument, ChangeErrorCode } from "../domain/change.ts";
 import type { Decision, Facts, NewStep } from "../domain/decision.ts";
 import { factsOf, readRepo, unitRepo, type ChangeUnit, type ChangesServiceDeps } from "./deps.ts";
@@ -24,6 +25,8 @@ export type Effect<V> = Readonly<{
   next?: Change;
   /** The change's document, to be stored; it leaves the version of the change. */
   document?: ChangeDocument;
+  /** Outbox effects, stored with the writes; a key that is stored already is left as it is. */
+  effects?: readonly NewEffect[];
   steps: readonly NewStep[];
   events: readonly DomainEvent[];
   result: ChangeResult<V>;
@@ -108,6 +111,7 @@ async function writeEffect(
   }
   if (effect.document !== undefined) await repo.saveDocument(effect.document);
   await recordSteps(repo, uow, before, effect);
+  for (const stored of effect.effects ?? []) await uow.enqueueEffect(stored);
 }
 
 type Attempt<V> =

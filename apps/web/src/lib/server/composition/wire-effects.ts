@@ -1,3 +1,4 @@
+import type { ChangesServiceDeps } from "@livespec/changes";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
 import {
   attachCommitListener,
@@ -8,6 +9,7 @@ import {
   type FailedEffectRow,
 } from "@livespec/store";
 import { errorName } from "@livespec/session-pool";
+import { changesEffectContribution } from "./wire-changes-effects.ts";
 import { fixLoopEffectContribution } from "./wire-fix-loop.ts";
 import { orchestratorEffectContribution } from "./wire-orchestrator.ts";
 import { requestsEffectContribution } from "./wire-requests.ts";
@@ -76,7 +78,11 @@ export interface FailedEffects {
  * the services resolved after them are disposed before it. A `requests.input` effect running at
  * disposal can then fail; it is retried at the next start.
  */
-export function bindEffects(registry: Registry, a: AppAdapters): Registry {
+export function bindEffects(
+  registry: Registry,
+  a: AppAdapters,
+  changesDepsOf: (r: Resolver) => ChangesServiceDeps,
+): Registry {
   const detachers = new WeakMap<object, () => void>();
   return registry
     .bind(
@@ -94,6 +100,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               orchestratorEffectContribution,
               requestsEffectContribution,
               unitsEffectContribution,
+              changesEffectContribution(changesDepsOf),
               fixLoopEffectContribution,
               shippingEffectContribution,
               ...(a.effectHandlers ?? []),

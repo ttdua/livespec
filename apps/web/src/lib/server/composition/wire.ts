@@ -945,6 +945,7 @@ export function wireApp(a: AppAdapters): Scope {
       a,
     ),
     a,
+    changesDepsOf,
   ).build();
   late.attach(scope);
   return scope;

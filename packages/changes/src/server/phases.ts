@@ -10,6 +10,7 @@ import {
 } from "../domain/phase-moves.ts";
 import { capIterations, decideReturn, type LatestStuck } from "../domain/return.ts";
 import type { ReturnOutcome, ReturnRequest } from "./changes-service.ts";
+import { unblockedBy } from "./dependents.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import {
   NO_FLOW,
@@ -18,9 +19,10 @@ import {
   unmergedDependencies,
   type PhaseFacts,
 } from "./gather-exit-facts.ts";
+import { messageEffect } from "./messages.ts";
 import { closeMainSession } from "./port-effects.ts";
 import { deliverPhaseEntry } from "./phase-entry.ts";
-import type { BoundPorts, ChangeClosing } from "./ports.ts";
+import type { BoundPorts } from "./ports.ts";
 import {
   mergeInProgress,
   notFound,
@@ -79,27 +81,33 @@ export async function nextPhase(deps: ChangesServiceDeps, span: Span, id: Change
   return ran.result;
 }
 
-/** The effect of a merge; a merge that the closing port refuses writes nothing. */
+/**
+ * The effect of a merge with the messages to the changes it unblocks; a merge that the closing
+ * port refuses writes nothing.
+ */
 async function fromMerge(
   decision: ReturnType<typeof decideMerge>,
-  closing: ChangeClosing,
+  { closing, repo }: UnitContext,
   change: Change,
   sha: string,
 ): Promise<Effect<Change>> {
   const effect = fromMove(decision);
   if (!effect.result.ok) return effect;
+  const merged = effect.result.value;
   const { id: changeId, projectId } = change;
   const issues = await closing.merged({ projectId, changeId, sha });
-  return issues.length === 0 ? effect : refused(phaseIncomplete(issues));
+  if (issues.length > 0) return refused(phaseIncomplete(issues));
+  const unblocked = await unblockedBy(repo, merged);
+  return { ...effect, effects: unblocked.map((u) => messageEffect(u.change.id, u.cause)) };
 }
 
 export async function recordMerge(deps: ChangesServiceDeps, span: Span, id: ChangeId, sha: string) {
   const ran = await runCommand<PhaseFacts, Change>(deps, span, id, {
     actor: "application",
     gather: (change) => gatherExitFacts(deps, change),
-    decide: async (change, facts, { f, closing, repo }) => {
-      const exit = { ...facts.exit, unmerged: await unmergedDependencies(repo, change) };
-      return fromMerge(decideMerge(change, facts.flow, exit, sha, f), closing, change, sha);
+    decide: async (change, facts, ctx) => {
+      const exit = { ...facts.exit, unmerged: await unmergedDependencies(ctx.repo, change) };
+      return fromMerge(decideMerge(change, facts.flow, exit, sha, ctx.f), ctx, change, sha);
     },
   });
   if (ran.result.ok && ran.before !== undefined) await closeMainSession(deps, ran.before);
