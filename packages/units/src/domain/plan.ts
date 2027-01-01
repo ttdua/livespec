@@ -10,6 +10,7 @@ import {
   withoutLock,
   type Decided,
   type FollowUp,
+  type NextPlan,
   type UnitsRefusal,
 } from "./decision.ts";
 import type { ChangeInfo, SpecFacts } from "./facts.ts";
@@ -63,6 +64,7 @@ function matchUnits(
       id,
       changeId: f.changeId,
       name: p.name,
+      version: old?.version ?? 1,
       position,
       contract: {
         covers: p.covers,
@@ -117,7 +119,7 @@ export function decideWritePlan(
   if (issues.length > 0) return refuse("invalid-plan", "the plan is invalid", { issues });
 
   const units = matchUnits(stored, planned, f);
-  const base: UnitPlan = plan ?? {
+  const base: NextPlan = plan ?? {
     changeId: f.changeId,
     projectId: change.projectId,
     changeName: change.name,

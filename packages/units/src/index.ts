@@ -5,6 +5,7 @@ export { parsePlannedUnits } from "./validate/validate-plan.ts";
 export { parseAmendmentRequest } from "./validate/validate-amendment.ts";
 export type { AmendmentContext } from "./server/amendments.ts";
 export { unitItemSource } from "./server/item-source.ts";
+export { planRevisionInUnit } from "./server/in-unit.ts";
 export type { ExitQuery } from "./server/reads.ts";
 export { sha256Digest } from "./server/digest.ts";
 export type { UnitsServiceDeps } from "./server/deps.ts";

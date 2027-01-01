@@ -1,6 +1,7 @@
 import type { BuildMode, CapabilityTag } from "@livespec/contracts";
 import { inferTags } from "./tags.ts";
 import type { PlannedUnit, Unit, UnitClassification } from "./unit.ts";
+import { sameTags } from "./versions.ts";
 
 export type AdvisedBuildMode = {
   readonly buildMode: BuildMode;
@@ -15,9 +16,18 @@ export function mergeTags(
   return [...new Set([...given, ...inferTags(files)])];
 }
 
+/** The build mode the port decided for a stored unit; none when somebody chose it. */
+function storedAdvice(stored: Unit | undefined): AdvisedBuildMode | undefined {
+  if (!stored) return undefined;
+  const { buildMode, buildModeBy } = stored.classification;
+  return buildModeBy === "decider" || buildModeBy === "rules"
+    ? { buildMode, source: buildModeBy }
+    : undefined;
+}
+
 /**
  * Build mode precedence: given by the main agent, else a stored `user` choice,
- * else the advisor (falling back to inline by rules when it has no answer).
+ * else the advisor, else what it decided before (inline by rules without either).
  */
 export function classificationOf(
   planned: PlannedUnit,
@@ -41,7 +51,8 @@ export function classificationOf(
       buildModeBy: "user",
     };
   }
-  const answer = advised ?? { buildMode: "inline" as const, source: "rules" as const };
+  const answer = advised ??
+    storedAdvice(stored) ?? { buildMode: "inline" as const, source: "rules" as const };
   return {
     difficulty: planned.difficulty,
     tags,
@@ -50,6 +61,32 @@ export function classificationOf(
   };
 }
 
-/** Units whose build mode the advisor must decide for this plan. */
-export const needsAdvice = (planned: PlannedUnit, stored: Unit | undefined): boolean =>
-  planned.buildMode === undefined && stored?.classification.buildModeBy !== "user";
+/** What `needsAdvice` compares a planned unit with. */
+export type AdviceContext = {
+  /** Digest of the planned contract. */
+  readonly digest: string;
+  readonly unitCount: number;
+  /** Units not dropped in the stored plan. */
+  readonly storedCount: number;
+};
+
+/**
+ * Whether the advisor must decide the unit's build mode: not when one is given or the user chose
+ * it, nor when the port decided it before for the same contract, difficulty, tags and number of
+ * units.
+ */
+export function needsAdvice(
+  planned: PlannedUnit,
+  stored: Unit | undefined,
+  same: AdviceContext,
+): boolean {
+  if (planned.buildMode !== undefined) return false;
+  if (stored?.classification.buildModeBy === "user") return false;
+  if (!stored || stored.dropped || storedAdvice(stored) === undefined) return true;
+  return !(
+    stored.digest === same.digest &&
+    same.unitCount === same.storedCount &&
+    stored.classification.difficulty === planned.difficulty &&
+    sameTags(stored.classification.tags, mergeTags(planned.tags ?? [], planned.files))
+  );
+}

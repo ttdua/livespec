@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { CHANGE, changeInfo, rawUnit, verifyRun } from "../testing/builders.ts";
+import { unitRepo } from "../../src/server/deps.ts";
+import { planRevisionInUnit } from "../../src/server/in-unit.ts";
 import type { VerifyRunListing } from "../../src/server/ports.ts";
 import { must, rawPlan, setupUnits, type Harness } from "./test-support.ts";
 
@@ -124,6 +126,64 @@ describe("writePlan", () => {
       ok: false,
       error: { code: "workspace-failed" },
     });
+  });
+});
+
+describe("versions of a written plan", () => {
+  const written = async () => {
+    const view = await h.service.listUnits(CHANGE);
+    return {
+      units: view.units.map((u) => [u.name, u.version]),
+      revision: view.plan?.revision,
+      revisedAt: view.plan?.revisedAt,
+    };
+  };
+
+  test("Same plan written again", async () => {
+    h.advisor.set({ buildMode: "subagent", source: "decider" });
+    must(await write(rawPlan("form", "api")));
+    const first = await written();
+    h.advisor.set({ buildMode: "inline", source: "rules" });
+    h.advisor.calls.length = 0;
+    h.clock.advance(1000);
+    must(await write(rawPlan("form", "api")));
+    expect(h.advisor.calls).toEqual([]);
+    expect(await written()).toEqual(first);
+    expect(first).toMatchObject({
+      units: [
+        ["form", 1],
+        ["api", 1],
+      ],
+      revision: 1,
+    });
+  });
+
+  test("another number of units asks the advisor for all", async () => {
+    h.advisor.set({ buildMode: "subagent", source: "decider" });
+    must(await write(rawPlan("form", "api")));
+    h.advisor.set({ buildMode: "inline", source: "rules" });
+    h.advisor.calls.length = 0;
+    const view = must(await write(rawPlan("form", "api", "db")));
+    expect(h.advisor.calls).toHaveLength(3);
+    expect(view.units.map((u) => [u.name, u.version])).toEqual([
+      ["form", 2],
+      ["api", 2],
+      ["db", 1],
+    ]);
+    expect(view.plan?.revision).toBe(2);
+  });
+
+  test("planRevisionInUnit sees a write of its own unit", async () => {
+    const read = () => h.deps.requests.transact((uow) => planRevisionInUnit(h.deps, uow, CHANGE));
+    expect((await read()).value).toBeUndefined();
+    must(await write(rawPlan("form")));
+    const inside = await h.deps.requests.transact(async (uow) => {
+      const repo = unitRepo(h.deps, uow);
+      const plan = (await repo.plan(CHANGE))!;
+      await repo.savePlan({ ...plan, version: plan.version + 1, revision: 7 }, plan.version);
+      return planRevisionInUnit(h.deps, uow, CHANGE);
+    });
+    expect(inside.value).toBe(7);
   });
 });
 

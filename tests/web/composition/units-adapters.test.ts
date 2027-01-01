@@ -792,7 +792,7 @@ describe("UnitRequests", () => {
     reason: "the verify command is wrong",
     sessionId: S1,
     key: "amend:c1:form:1",
-    planVersion: 7,
+    unitVersion: 7,
   } as const;
   const add = {
     projectId: P1,
@@ -801,7 +801,6 @@ describe("UnitRequests", () => {
     op: "add",
     reason: "missing unit",
     key: "amend:c1:extra:1",
-    planVersion: 7,
   } as const;
   const stuck = {
     projectId: P1,
@@ -810,7 +809,7 @@ describe("UnitRequests", () => {
     unitName: "form",
     rounds: 5,
     key: "stuck:u1:0",
-    planVersion: 7,
+    unitVersion: 7,
   };
 
   test("openAmendment opens an amendment with approve/reject, change and unit evidence, the change origin", async () => {

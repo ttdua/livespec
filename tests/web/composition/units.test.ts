@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type ChangeId, type UnitId } from "@livespec/contracts";
+import { openStore } from "@livespec/store";
 import {
   ChangesToken,
   EventBusToken,
   ReferenceSearchToken,
+  RequestsToken,
+  UserAnswersToken,
   UnitsToken,
+  type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { until } from "../support/sessions.ts";
-import { changeInPlan, setup, writeForm } from "./support/units-world.ts";
+import { changeInPlan, setup, VERIFY, writeForm, type World } from "./support/units-world.ts";
 
 describe("units composition", () => {
   test("Unit item source feeds the index", async () => {
@@ -128,4 +132,139 @@ describe("units composition", () => {
       await w.dispose();
     }
   }, 10_000);
+});
+
+/** A change in `build` with the locked units `form` and `api`. */
+async function twoUnitsInBuild(w: World) {
+  const { changeId, requirementId } = await changeInPlan(w);
+  const units = w.app.resolve(UnitsToken);
+  const planned = ["form", "api"].map((name) => ({
+    name,
+    difficulty: "low",
+    covers: [requirementId],
+    scenarios: [{ requirementId, name: "Over cap" }],
+    files: [`src/${name}.ts`],
+    depends: [],
+    verify: VERIFY,
+  }));
+  const written = await units.writePlan(changeId, planned, { actor: "agent" });
+  if (!written.ok) throw new Error(written.error.code);
+  const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
+  if (!moved.ok) throw new Error(moved.error.code);
+  await until(async () => (await units.listUnits(changeId)).plan?.lock !== undefined, "lock");
+  const [form, api] = (await units.listUnits(changeId)).units;
+  if (!form || !api) throw new Error("no units");
+  return { changeId, requirementId, form, api };
+}
+
+/** Opens a request citing the unit at version 1 and returns it as the user read it. */
+async function questionAbout(w: World, changeId: ChangeId, unitId: UnitId) {
+  const requests = w.app.resolve(RequestsToken);
+  const opened = await requests.open({
+    projectId: w.projectId,
+    kind: "question",
+    subject: { kind: "change", changeId, unitId },
+    origin: { phaseId: "build", phaseKind: "build", iteration: 1 },
+    content: {
+      ask: "Keep it?",
+      whyNow: "It is planned",
+      evidence: [{ kind: "unit", id: unitId, version: 1 }],
+      options: [
+        { id: "yes", label: "Yes", consequence: "kept", recommended: false },
+        { id: "no", label: "No", consequence: "dropped", recommended: false },
+      ],
+      ifNotAnswered: { blocking: false, onLater: "nothing" },
+    },
+  });
+  if (!opened.ok) throw new Error(opened.error.code);
+  const view = await requests.get(opened.value.id);
+  if (!view.ok) throw new Error(view.error.code);
+  return view.value;
+}
+
+const answerYes = async (w: World, read: Awaited<ReturnType<typeof questionAbout>>) =>
+  w.app
+    .resolve(UserAnswersToken)
+    .answer(read.id, { optionId: "yes", contentVersion: read.contentVersion });
+
+const unitVersionOf = async (w: World, unitId: UnitId) =>
+  (await w.app.resolve(ReferenceSearchToken).search(w.projectId, "unit:")).find(
+    (r) => r.id === unitId,
+  )?.version;
+
+describe("unit versions behind a request", () => {
+  test("Receipt of another unit", async () => {
+    const w = await setup();
+    try {
+      const { changeId, form, api } = await twoUnitsInBuild(w);
+      const read = await questionAbout(w, changeId, api.id);
+      const started = await w.app.resolve(UnitsToken).start(form.id, {});
+      if (!started.ok) throw new Error(started.error.code);
+      expect(await unitVersionOf(w, api.id)).toBe(1);
+      expect((await answerYes(w, read)).ok).toBe(true);
+    } finally {
+      await w.dispose();
+    }
+  });
+
+  test("Amendment of the cited unit", async () => {
+    const w = await setup();
+    try {
+      const { changeId, requirementId, form } = await twoUnitsInBuild(w);
+      const read = await questionAbout(w, changeId, form.id);
+      const units = w.app.resolve(UnitsToken);
+      const amendment = await units.requestAmendment(
+        changeId,
+        {
+          op: "edit",
+          unitName: "form",
+          reason: "the file moved",
+          contract: {
+            covers: [requirementId],
+            scenarios: [{ requirementId, name: "Over cap" }],
+            files: ["src/moved.ts"],
+            depends: [],
+            verify: VERIFY,
+          },
+        },
+        {},
+      );
+      if (!amendment.ok) throw new Error(amendment.error.code);
+      const requests = w.app.resolve(RequestsToken);
+      const asked = await requests.get(amendment.value.requestId);
+      if (!asked.ok) throw new Error(asked.error.code);
+      const approved = await w.app.resolve(UserAnswersToken).answer(amendment.value.requestId, {
+        optionId: "approve",
+        contentVersion: asked.value.contentVersion,
+      });
+      expect(approved.ok).toBe(true);
+      await until(async () => (await unitVersionOf(w, form.id)) === 2, "version of form");
+      const refused = await answerYes(w, read);
+      expect(!refused.ok && refused.error.code).toBe("stale");
+    } finally {
+      await w.dispose();
+    }
+  });
+
+  test("a request that cites a unit at an older version can be answered", async () => {
+    const w = await setup();
+    try {
+      const { changeId, form } = await twoUnitsInBuild(w);
+      const cited = await questionAbout(w, changeId, form.id);
+      const store = openStore<AppDatabase>(w.storePath);
+      try {
+        await store.updateTable("unit").set({ version: 7 }).where("id", "=", form.id).execute();
+      } finally {
+        await store.destroy();
+      }
+      const started = await w.app.resolve(UnitsToken).start(form.id, {});
+      if (!started.ok) throw new Error(started.error.code);
+      await until(async () => (await unitVersionOf(w, form.id)) === 7, "version of form");
+      const read = await w.app.resolve(RequestsToken).get(cited.id);
+      if (!read.ok) throw new Error(read.error.code);
+      expect((await answerYes(w, read.value)).ok).toBe(true);
+    } finally {
+      await w.dispose();
+    }
+  });
 });

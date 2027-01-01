@@ -60,5 +60,30 @@ export const unitsMigrations: ModuleMigrations = {
         await sql`create index unit_amendment_change on unit_amendment (change_id)`.execute(trx);
       },
     },
+    "202701110000_units_versions_and_base_report": {
+      up: async (trx) => {
+        await sql`alter table unit add column version integer not null default 1`.execute(trx);
+        await sql`
+          alter table unit_plan add column revision integer not null default 1
+        `.execute(trx);
+        await sql`
+          alter table unit_plan add column revised_at integer not null default 0
+        `.execute(trx);
+        await sql`update unit_plan set revision = version`.execute(trx);
+        await sql`
+          update unit set version = coalesce(
+            (select version from unit_plan where unit_plan.change_id = unit.change_id),
+            1
+          )
+        `.execute(trx);
+        await sql`
+          create table unit_base_report (
+            change_id text primary key,
+            seq integer not null,
+            state text not null
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

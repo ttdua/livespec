@@ -57,6 +57,7 @@ export const unitOf = (name: string, patch: Partial<Unit> = {}): Unit => ({
   id: unitId(`u-${name}`),
   changeId: CHANGE,
   name,
+  version: 1,
   position: 0,
   contract: contractOf(),
   classification: { difficulty: "low", tags: [], buildMode: "inline", buildModeBy: "rules" },
@@ -71,6 +72,8 @@ export const planOf = (patch: Partial<UnitPlan> = {}): UnitPlan => ({
   projectId: PROJECT,
   changeName: "add-login",
   version: 1,
+  revision: 1,
+  revisedAt: new Date(0),
   baseSha: "base1",
   ...patch,
 });

@@ -24,7 +24,7 @@ export async function withStuckRequest(
     unitName: unit.name,
     rounds: stuck.rounds,
     key: stuckKey(unit.id, plan.version),
-    planVersion: plan.version,
+    unitVersion: unit.version,
   });
   const others = d.units.filter((u) => u.id !== unit.id);
   return { ...d, units: [...others, { ...unit, stuckRequestId: requestId }] };

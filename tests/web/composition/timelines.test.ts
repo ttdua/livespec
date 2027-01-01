@@ -116,7 +116,14 @@ describe("timelines composition", () => {
     async function owner(name: string, number: number) {
       const changeId = await startChange(wired, projectId);
       // The units are read only once the change has a plan.
-      const plan = { changeId, projectId, changeName: name, version: 1 };
+      const plan = {
+        changeId,
+        projectId,
+        changeName: name,
+        version: 1,
+        revision: 1,
+        revisedAt: new Date(0),
+      };
       await sqliteUnitRepositories(wired.resolve(StoreToken)).savePlan(plan, 0);
       await seedInlineUnit(w, changeId, { name: `unit-${name}`, files: [`${name}.ts`] });
       const main = await mainSessionOf(wired, changeId);

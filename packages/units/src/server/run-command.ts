@@ -16,6 +16,7 @@ import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../doma
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import type { UnitRepository, UnitRequestOpener } from "./ports.ts";
 import { withStuckRequest } from "./with-stuck-request.ts";
+import { numberChanges } from "../domain/versions.ts";
 import { createUnitMutex, type UnitMutex } from "./unit-mutex.ts";
 
 /** A plain command that lost the plan version is read, gathered and decided once more. */
@@ -119,7 +120,7 @@ function unitsChanged(deps: UnitsServiceDeps, plan: UnitPlan): DomainEvent {
   };
 }
 
-const writesSomething = (d: UnitsDecision): boolean =>
+const writesSomething = (d: Numbered): boolean =>
   d.units.length + d.receipts.length + d.amendments.length + d.events.length > 0;
 
 /** Saves a decision in the unit: plan first, units before receipts, then events. */
@@ -128,7 +129,7 @@ async function writeDecision(
   repo: UnitRepository,
   uow: UnitsUnit,
   before: UnitPlan | undefined,
-  d: UnitsDecision,
+  d: Numbered,
 ): Promise<void> {
   if (d.plan === undefined) {
     if (writesSomething(d)) throw new Error("a units decision wrote without a plan");
@@ -153,6 +154,15 @@ type Attempt<V> =
   | { readonly kind: "stale" }
   | { readonly kind: "done"; readonly result: Result<Committed<V>, UnitsRefusal> };
 
+type Numbered = Omit<UnitsDecision, "plan"> & { readonly plan?: UnitPlan };
+
+/** The decision with its unit versions and plan revision, ready to be saved. */
+function numbered(deps: UnitsServiceDeps, before: UnitsState, d: UnitsDecision): Numbered {
+  const { plan, ...rest } = d;
+  if (plan === undefined) return rest;
+  return { ...rest, ...numberChanges(before, { ...rest, plan }, deps.clock.now()) };
+}
+
 type Decide<S, V> = (state: S, open: UnitRequestOpener) => Decision<V> | Promise<Decision<V>>;
 
 /**
@@ -172,7 +182,8 @@ async function commit<S extends UnitsState, V>(
     const decision = await decide(state, open);
     if (!decision.ok) return { kind: "done", result: decision };
     const { value } = decision.value;
-    const change = await withStuckRequest(open, state.units, decision.value.change);
+    const raised = await withStuckRequest(open, state.units, decision.value.change);
+    const change = numbered(deps, state, raised);
     for (const { requestId, reason } of detachedRequests(state.units, change.units)) {
       await open.withdrawStuck(requestId, reason);
     }

@@ -39,12 +39,17 @@ async function adviseBuildModes(
   stored: readonly Unit[],
   planned: readonly PlannedUnit[],
   ids: ReadonlyMap<string, UnitId>,
+  digests: ReadonlyMap<string, string>,
 ): Promise<ReadonlyMap<string, AdvisedBuildMode>> {
   const storedByName = new Map(stored.map((u) => [u.name, u]));
   const advice = new Map<string, AdvisedBuildMode>();
+  const storedCount = stored.filter((u) => !u.dropped).length;
   for (const p of planned) {
     const unitId = ids.get(p.name);
-    if (unitId === undefined || !needsAdvice(p, storedByName.get(p.name))) continue;
+    const digest = digests.get(p.name);
+    if (unitId === undefined || digest === undefined) continue;
+    const same = { digest, unitCount: planned.length, storedCount };
+    if (!needsAdvice(p, storedByName.get(p.name), same)) continue;
     const answer = await deps.advisor.decide({
       projectId: change.projectId,
       changeId,
@@ -86,6 +91,7 @@ export async function gatherWritePlan(
   const head = await deps.workspace.changeHead(changeId);
   if (!head.ok) return err(domainError("workspace-failed", head.error.message));
   const { byName, newIds } = assignIds(deps, state.units, planned);
+  const digests = new Map(planned.map((p) => [p.name, deps.digest(p)]));
   const advisor = await adviseBuildModes(
     deps,
     allowed.value,
@@ -93,8 +99,8 @@ export async function gatherWritePlan(
     state.units,
     planned,
     byName,
+    digests,
   );
-  const digests = new Map(planned.map((p) => [p.name, deps.digest(p)]));
   return ok({
     planned,
     f: { changeId, change, spec, advisor, digests, newIds, baseSha: head.value },
