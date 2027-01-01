@@ -33,9 +33,9 @@ Blocked by: 1, 2
 
 Blocked by: 1, 3
 
-- [ ] 5.1 Moves withdraw open gates and see a revised plan and a merged dependency
-- [ ] 5.2 Iterations cap after `continue` and after `stop`
-- [ ] 5.3 Messages on Resume and after the last dependency is merged
+- [x] 5.1 Moves withdraw open gates and see a revised plan and a merged dependency
+- [x] 5.2 Iterations cap after `continue` and after `stop`
+- [x] 5.3 Messages on Resume and after the last dependency is merged
 
 ## 6. Wiring in the app
 
