@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { CHANGE, changeInfo, rawUnit, verifyRun } from "../testing/builders.ts";
+import { CHANGE, changeInfo, rawUnit } from "../testing/builders.ts";
 import { unitRepo } from "../../src/server/deps.ts";
 import { planRevisionInUnit } from "../../src/server/in-unit.ts";
-import type { VerifyRunListing } from "../../src/server/ports.ts";
 import { must, rawPlan, setupUnits, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -63,7 +62,10 @@ describe("writePlan", () => {
       ["inline", "main-agent"],
       ["subagent", "rules"],
     ]);
-    must(await h.service.classify(CHANGE, "api", { buildMode: "inline" }));
+    const api = (await h.repo().units(CHANGE))[1]!;
+    await h
+      .repo()
+      .putUnits([{ ...api, classification: { ...api.classification, buildModeBy: "user" } }]);
     h.advisor.calls.length = 0;
     must(await write([rawUnit("form"), rawUnit("api", { verify: "bun test api.test.ts" })]));
     expect(h.advisor.calls.map((c) => c.unitId)).toEqual([view.units[0]!.id]);
@@ -184,74 +186,5 @@ describe("versions of a written plan", () => {
       return planRevisionInUnit(h.deps, uow, CHANGE);
     });
     expect(inside.value).toBe(7);
-  });
-});
-
-describe("classify", () => {
-  test("User edits the build mode: user proposer, same digest, one version", async () => {
-    const before = must(await write(rawPlan("form")));
-    const after = must(await h.service.classify(CHANGE, "form", { buildMode: "subagent" }));
-    expect(after.units[0]?.classification).toMatchObject({
-      buildMode: "subagent",
-      buildModeBy: "user",
-    });
-    expect(after.units[0]?.digest).toBe(before.units[0]!.digest);
-    expect(after.plan?.version).toBe(2);
-    expect(h.unitsChanged()).toEqual([1, 2]);
-  });
-
-  test("an unknown unit and a locked plan are refused", async () => {
-    must(await write(rawPlan("form")));
-    expect(await h.service.classify(CHANGE, "nope", { difficulty: "high" })).toMatchObject({
-      ok: false,
-      error: { code: "unit-not-found" },
-    });
-    h.setPhase("build");
-    await h.service.lock(CHANGE);
-    expect(await h.service.classify(CHANGE, "form", { difficulty: "high" })).toMatchObject({
-      ok: false,
-      error: { code: "plan-locked" },
-    });
-  });
-});
-
-describe("checkBase", () => {
-  const listing = (unit: string, patch: Partial<VerifyRunListing> = {}): VerifyRunListing => ({
-    runId: idOf("verify-run", `r-${unit}`),
-    unit,
-    kind: "base",
-    baseSha: "change-head",
-    command: `bun test ${unit}.test.ts`,
-    state: "finished",
-    result: verifyRun("red"),
-    ...patch,
-  });
-
-  test("restarts missing and cannot-run base runs only", async () => {
-    must(await write(rawPlan("red", "green", "running", "cannot", "stale", "missing", "gone")));
-    must(await write(rawPlan("red", "green", "running", "cannot", "stale", "missing")));
-    h.verify.setList(CHANGE, [
-      listing("red"),
-      listing("green", { result: verifyRun("green") }),
-      {
-        runId: idOf("verify-run", "r-running"),
-        unit: "running",
-        kind: "base",
-        baseSha: "change-head",
-        command: "bun test running.test.ts",
-        state: "running",
-      },
-      listing("cannot", { result: verifyRun("cannot-run", { reason: "not-found" }) }),
-      listing("stale", { baseSha: "old-head" }),
-      listing("missing", { kind: "unit" }),
-    ]);
-    h.verify.calls.length = 0;
-    await h.service.checkBase(CHANGE);
-    expect(baseCalls().map((c) => c.unit)).toEqual(["cannot", "stale", "missing"]);
-  });
-
-  test("a change without a plan starts nothing", async () => {
-    await h.service.checkBase(CHANGE);
-    expect(h.verify.calls).toEqual([]);
   });
 });

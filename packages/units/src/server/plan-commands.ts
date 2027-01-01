@@ -1,11 +1,10 @@
 import { ok, type Async, type ChangeId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
-import { decideClassify, decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
-import type { ClassifyPatch } from "../domain/plan.ts";
+import { decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
 import type { UnitsErrorCode, UnitsView } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
-import { restartBaseRuns, startBaseRuns } from "./base-runs.ts";
+import { startBaseRuns } from "./base-runs.ts";
 import { listUnits } from "./reads.ts";
 import { plainDecision, readState, runPlain, type UnitsState } from "./run-command.ts";
 import { cleanDoneWorktrees } from "./worktree-cleanup.ts";
@@ -73,33 +72,4 @@ export async function writePlan(
   const { plan, followUps } = committed.value;
   if (plan !== undefined) await startBaseRuns(deps, plan, followUps);
   return ok(await listUnits(deps, changeId));
-}
-
-export async function classify(
-  deps: UnitsServiceDeps,
-  changeId: ChangeId,
-  unitName: string,
-  patch: ClassifyPatch,
-): Async<UnitsView, UnitsErrorCode> {
-  await unlockIfBack(deps, changeId);
-  const committed = await runPlain(deps, changeId, {
-    name: "classify",
-    gather: async () => ok(await deps.changes.get(changeId)),
-    decide: (state, change) =>
-      plainDecision(decideClassify(state.plan, state.units, unitName, patch, { change })),
-  });
-  if (!committed.ok) return committed;
-  return ok(await listUnits(deps, changeId));
-}
-
-/** Starts a new base run for every unit not dropped whose run is missing or could not run. */
-export async function checkBase(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
-  await deps.tracer.span(
-    "units.checkBase",
-    async () => {
-      const { plan, units } = await readState(deps, changeId);
-      if (plan !== undefined) await restartBaseRuns(deps, plan, units);
-    },
-    { "change.id": changeId },
-  );
 }

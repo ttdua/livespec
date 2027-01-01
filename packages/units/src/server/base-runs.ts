@@ -5,7 +5,7 @@ import type { BaseRunFact } from "../domain/facts.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 
-/** Starts one base run; a failure is logged with ids and a code only, `checkBase` retries it. */
+/** Starts one base run; a failure is logged with ids and a code only, `preparePlanGate` retries it. */
 async function startBase(
   deps: UnitsServiceDeps,
   plan: UnitPlan,

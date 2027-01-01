@@ -1,5 +1,4 @@
 import type { Async, ChangeId, SessionId, UnitId } from "@livespec/contracts";
-import type { ClassifyPatch } from "../domain/plan.ts";
 import type { Amendment, PlanIssue, Receipt, UnitsErrorCode, UnitsView } from "../domain/unit.ts";
 import { requestAmendment, type AmendmentContext } from "./amendments.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
@@ -22,12 +21,6 @@ export type UnitsService = {
     raw: unknown,
     ctx: WritePlanContext,
   ): Async<UnitsView, UnitsErrorCode>;
-  classify(
-    changeId: ChangeId,
-    unitName: string,
-    patch: ClassifyPatch,
-  ): Async<UnitsView, UnitsErrorCode>;
-  checkBase(changeId: ChangeId): Promise<void>;
   lock(changeId: ChangeId): Promise<void>;
   unlock(changeId: ChangeId): Promise<void>;
   start(unitId: UnitId, ctx: EvidenceContext): Async<Receipt, UnitsErrorCode>;
@@ -53,8 +46,6 @@ export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
   return {
     // The plan stores no actor or session; the context is part of the command's contract.
     writePlan: (changeId, raw) => plan.writePlan(deps, changeId, raw),
-    classify: (changeId, unitName, patch) => plan.classify(deps, changeId, unitName, patch),
-    checkBase: (changeId) => plan.checkBase(deps, changeId),
     lock: (changeId) => plan.lock(deps, changeId),
     unlock: (changeId) => plan.unlock(deps, changeId),
     start: (unitId, ctx) => evidence.start(deps, unitId, ctx),

@@ -1,5 +1,5 @@
 import { ok, type Result, type UnitId } from "@livespec/contracts";
-import { classificationOf, mergeTags, type AdvisedBuildMode } from "./classification.ts";
+import { classificationOf, type AdvisedBuildMode } from "./classification.ts";
 import { canonicalContract, checkContracts } from "./contract.ts";
 import {
   bump,
@@ -139,38 +139,6 @@ export function decideWritePlan(
       followUps,
     }),
   );
-}
-
-export type ClassifyPatch = {
-  readonly difficulty?: Unit["classification"]["difficulty"];
-  readonly tags?: Unit["classification"]["tags"];
-  readonly buildMode?: Unit["classification"]["buildMode"];
-};
-
-/** Replace the given classification fields; a build mode edit is by `user`. */
-export function decideClassify(
-  plan: UnitPlan | undefined,
-  units: readonly Unit[],
-  name: string,
-  patch: ClassifyPatch,
-  f: { readonly change: ChangeInfo | undefined },
-): Decided {
-  const active = requireActiveChange(f.change);
-  if (!active.ok) return active;
-  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
-  const unit = units.find((u) => u.name === name && !u.dropped);
-  if (!plan || !unit) return refuse("unit-not-found", `no unit "${name}" in the plan`);
-  const c = unit.classification;
-  const next: Unit = {
-    ...unit,
-    classification: {
-      difficulty: patch.difficulty ?? c.difficulty,
-      tags: patch.tags ? mergeTags(patch.tags, unit.contract.files) : c.tags,
-      buildMode: patch.buildMode ?? c.buildMode,
-      buildModeBy: patch.buildMode ? "user" : c.buildModeBy,
-    },
-  };
-  return ok(decision({ plan: bump(plan), units: [next] }));
 }
 
 /** Lock on the first phase after plan: copy each digest to its locked digest. */
