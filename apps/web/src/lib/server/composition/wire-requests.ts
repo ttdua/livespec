@@ -40,6 +40,7 @@ import {
   SessionPoolToken,
   StoreToken,
   TracerToken,
+  UnitsToken,
   UserAnswersToken,
 } from "./tokens.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
@@ -80,17 +81,24 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
   };
 }
 
+type AnswerAdapters = Pick<
+  AppAdapters,
+  "reviewFindings" | "gateConditions" | "decoratePlanApprovals" | "knownSecrets"
+>;
+
 /** Only the user answers store answers and decide a Shaping, so only they take these ports. */
-function userAnswersDeps(
-  r: Resolver,
-  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
-): UserAnswersDeps {
+function userAnswersDeps(r: Resolver, a: AnswerAdapters): UserAnswersDeps {
   return {
     ...r.resolve(RequestsDepsToken),
     answerUnits: answerUnitsOf({
       store: r.resolve(StoreToken),
       clock: r.resolve(ClockToken),
       tracer: r.resolve(TracerToken),
+      ids: r.resolve(IdGeneratorToken),
+      knownSecrets: a.knownSecrets,
+      ...(a.decoratePlanApprovals === undefined
+        ? {}
+        : { decoratePlanApprovals: a.decoratePlanApprovals }),
       ...(a.reviewFindings === undefined ? {} : { reviewFindings: a.reviewFindings }),
       ...(a.gateConditions === undefined ? {} : { gateConditions: a.gateConditions }),
     }),
@@ -103,10 +111,7 @@ function userAnswersDeps(
 }
 
 /** Binds the requests service, the user answers and the change-event lifecycle. */
-export function bindRequests(
-  registry: Registry,
-  a: Pick<AppAdapters, "reviewFindings" | "gateConditions">,
-): Registry {
+export function bindRequests(registry: Registry, a: AnswerAdapters): Registry {
   return registry
     .bind(
       RequestsDepsToken,
@@ -160,7 +165,7 @@ export function requestAdaptersOf(
     ...(a.statusSignals ?? []),
   ];
   return {
-    gates: a.gateStatus ?? gateStatusOf(queries),
+    gates: a.gateStatus ?? gateStatusOf(queries, () => r.resolve(UnitsToken)),
     units:
       a.changeUnits ??
       changeUnitsOf({

@@ -13,6 +13,7 @@ import type { SessionPool } from "@livespec/session-pool/server";
 import type { ForgeItemsService } from "@livespec/forge-items";
 import { forgeItemOf, type Reference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
+import type { UnitsService } from "@livespec/units";
 import {
   type AnswerDrafts,
   type EvidenceResolution,
@@ -151,13 +152,20 @@ export function answerDraftsOf(drafts: Pick<DialogDrafts, "clear">): AnswerDraft
   return { clear: (key) => drafts.clear(key) };
 }
 
+/**
+ * Gates from the requests queries. An iteration is escalated once a Plan gate was requested in it,
+ * or while the units service names a reason to ask; `units` is asked for at each call, because the
+ * units service depends on requests.
+ */
 export function gateStatusOf(
   queries: Pick<RequestQueries, "gateApproved" | "gateRequested">,
+  units: () => Pick<UnitsService, "planReview">,
 ): GateStatus {
   return {
     approved: (changeId, phaseId, iteration) => queries.gateApproved(changeId, phaseId, iteration),
-    escalated: (changeId, phaseId, iteration) =>
-      queries.gateRequested(changeId, phaseId, iteration),
+    escalated: async (changeId, phaseId, iteration) =>
+      (await queries.gateRequested(changeId, phaseId, iteration)) ||
+      (await units().planReview(changeId)).length > 0,
   };
 }
 

@@ -4,6 +4,7 @@ import type { FollowUp } from "../domain/decision.ts";
 import type { BaseRunFact } from "../domain/facts.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
+import type { VerifyRuns } from "./ports.ts";
 
 type BaseRunRequest = Pick<FollowUp, "unit" | "command">;
 
@@ -50,7 +51,7 @@ export async function startBaseRuns(
 
 /** Base runs as the domain reads them: the runner's `base` runs only, oldest first. */
 export async function baseRunsOf(
-  deps: UnitsServiceDeps,
+  deps: { readonly verify: Pick<VerifyRuns, "list"> },
   changeId: ChangeId,
 ): Promise<readonly BaseRunFact[]> {
   const runs = await deps.verify.list(changeId);

@@ -2,6 +2,7 @@ import { sqliteChangeRepositories, type PhaseExitCheck } from "@livespec/changes
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
 import { sqliteRepository as sqlitePacksRepository } from "@livespec/packs";
 import { sqliteRequestRepositories } from "@livespec/requests";
+import { errorName } from "@livespec/session-pool";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import type { EffectHandler } from "@livespec/store";
 import {
@@ -167,6 +168,18 @@ export const unitsEffectContribution: EffectHandlerContribution = {
 export async function startUnits(r: Resolver): Promise<void> {
   r.resolve(UnitsLifecycleToken);
   await r.resolve(UnitsToken).resumeAnswers();
+}
+
+/**
+ * Sends the messages about base runs that a stop left unsent; an app-start step, after the Verify
+ * runner closed the interrupted runs. A failure is logged and does not stop the start.
+ */
+export async function startBaseReports(r: Resolver): Promise<void> {
+  try {
+    await r.resolve(UnitsToken).resumeReports();
+  } catch (error) {
+    r.resolve(LoggerToken).warn("units base runs not resumed", { errorName: errorName(error) });
+  }
 }
 
 /** The units exit check of the changes service, resolving the units service on first use. */

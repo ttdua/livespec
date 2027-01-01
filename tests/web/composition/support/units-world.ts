@@ -54,10 +54,12 @@ type PackOptions = {
   readonly loops?: Readonly<Record<string, number>>;
   /** Checks of the review phase; none by default. */
   readonly reviewChecks?: readonly string[];
+  /** Gate of the plan phase; `self` by default. */
+  readonly planGate?: "human" | "escalating";
 };
 
 /** Self-gated define, plan (only the red-on-base check), build and review phases. */
-const unitsManifest = ({ loops = {}, reviewChecks = [] }: PackOptions) => `name: units
+const unitsManifest = ({ loops = {}, reviewChecks = [], planGate }: PackOptions) => `name: units
 phases:
 ${[
   ["define", "specify", "[]"],
@@ -68,7 +70,7 @@ ${[
   .map(
     ([id, kind, checks]) => `  - id: ${id}
     kind: ${kind}
-    gate: self
+    gate: ${id === "plan" ? (planGate ?? "self") : "self"}
     checks: ${checks}
     skills:
       main:
@@ -112,6 +114,7 @@ export type World = {
 
 type Parts = Pick<World, "git" | "verify" | "ids" | "mains"> & {
   readonly unitsExitCheck?: PhaseExitCheck;
+  readonly knownSecrets?: () => readonly string[];
 };
 
 /** The app over `store`; disposing it closes that connection. */
@@ -134,6 +137,9 @@ function wire(store: Store, { git, verify, ids, mains, ...opts }: Parts) {
   });
   return { app, bus };
 }
+
+/** A new app on the database of `w` with nothing resolved yet; the caller disposes it. */
+export const unstartedApp = (w: World): Scope => wire(openStore<AppDatabase>(w.storePath), w).app;
 
 /** Installs the pack `units`. */
 export async function installUnitsPack(app: Scope, options: PackOptions = {}): Promise<void> {
@@ -158,9 +164,12 @@ export async function useUnitsPack(app: Scope, projectId: ProjectId): Promise<vo
 export async function setup({
   loops = {},
   modules = [],
+  planGate,
   ...opts
 }: {
   unitsExitCheck?: PhaseExitCheck;
+  knownSecrets?: () => readonly string[];
+  planGate?: PackOptions["planGate"];
   loops?: Readonly<Record<string, number>>;
   /** Migration sets besides those the wired app needs. */
   modules?: readonly ModuleMigrations[];
@@ -178,7 +187,7 @@ export async function setup({
   await startUnits(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
-  await installUnitsPack(app, { loops });
+  await installUnitsPack(app, { loops, ...(planGate === undefined ? {} : { planGate }) });
   const projects = app.resolve(ProjectsToken);
   const added = await projects.add({
     repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },

@@ -198,6 +198,7 @@ describe("fixture modes", () => {
       "decorateBoardService",
       "decorateChatService",
       "decorateChatVersions",
+      "decoratePlanApprovals",
       "decorateReferenceSearch",
       "decorateSettingsServices",
       "decorateTimelineService",
@@ -283,6 +284,7 @@ describe("fixture modes", () => {
     await wait(() => jobs.state(added.value.id)?.percent === 40);
     expect(handles.counters.snapshot().tokenReads).toBeGreaterThan(0);
 
+    handles.plans.add(idOf("change", "seeded"));
     phase("second reset");
     await resetFixtureState(scope, handles);
     phase("fresh-state checks");
@@ -295,6 +297,7 @@ describe("fixture modes", () => {
       forgeReads: 0,
     });
 
+    expect(handles.plans.size).toBe(0);
     expect(jobs.state(added.value.id)).toBeUndefined();
     expect(await scope.resolve(ProjectsToken).list()).toEqual([]);
     expect(await scope.resolve(ModelPoolsToken).listOrchestrator()).toEqual([]);
