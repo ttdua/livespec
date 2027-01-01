@@ -2,12 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { needsAdvice } from "../../src/domain/classification.ts";
 import { idOf } from "@livespec/contracts";
 import { changeInfo, CHANGE, contractOf, knownSpec, planOf, unitOf } from "../testing/builders.ts";
-import {
-  decideClassify,
-  decideLock,
-  decideUnlock,
-  decideWritePlan,
-} from "../../src/domain/plan.ts";
+import { decideLock, decideUnlock, decideWritePlan } from "../../src/domain/plan.ts";
 import type { SpecFacts } from "../../src/domain/facts.ts";
 import type { PlannedUnit } from "../../src/domain/unit.ts";
 
@@ -159,45 +154,6 @@ describe("decideWritePlan", () => {
       ),
     );
     expect(d.units[0]?.classification).toMatchObject({ buildMode: "inline", buildModeBy: "user" });
-  });
-});
-
-describe("decideClassify", () => {
-  const stored = [unitOf("form")];
-  const act = (patch: Parameters<typeof decideClassify>[3], plan = planOf(), name = "form") =>
-    decideClassify(plan, stored, name, patch, { change: changeInfo() });
-
-  test("User edits the build mode; digest unchanged", () => {
-    const d = value(act({ buildMode: "subagent" }));
-    expect(d.units[0]).toMatchObject({
-      digest: "d-form",
-      classification: { buildMode: "subagent", buildModeBy: "user" },
-    });
-    expect(d.plan?.version).toBe(2);
-  });
-
-  test("difficulty edit keeps the proposer", () => {
-    const d = value(act({ difficulty: "high" }));
-    expect(d.units[0]?.classification).toMatchObject({ difficulty: "high", buildModeBy: "rules" });
-  });
-
-  test("plan-locked after lock; unit-not-found for unknown or dropped", () => {
-    const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
-    expect(act({ difficulty: "high" }, planOf({ lock }))).toMatchObject({
-      error: { code: "plan-locked" },
-    });
-    expect(act({ difficulty: "high" }, planOf(), "nope")).toMatchObject({
-      error: { code: "unit-not-found" },
-    });
-    expect(
-      decideClassify(
-        planOf(),
-        [unitOf("form", { dropped: true })],
-        "form",
-        {},
-        { change: changeInfo() },
-      ),
-    ).toMatchObject({ error: { code: "unit-not-found" } });
   });
 });
 

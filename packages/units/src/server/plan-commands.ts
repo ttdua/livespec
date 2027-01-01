@@ -1,15 +1,18 @@
 import { ok, type Async, type ChangeId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
-import { decideClassify, decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
-import type { ClassifyPatch } from "../domain/plan.ts";
+import { decideLock, decideUnlock, decideWritePlan, planStateRefusal } from "../domain/plan.ts";
 import type { UnitsErrorCode, UnitsView } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
-import { restartBaseRuns, startBaseRuns } from "./base-runs.ts";
+import { awaitBaseRuns, type AwaitedRuns } from "./base-reports.ts";
+import { startBaseRuns } from "./base-runs.ts";
 import { listUnits } from "./reads.ts";
 import { plainDecision, readState, runPlain, type UnitsState } from "./run-command.ts";
 import { cleanDoneWorktrees } from "./worktree-cleanup.ts";
 import { gatherWritePlan } from "./write-plan-facts.ts";
+
+/** A stored plan with the state of its base runs. */
+export type PlanWrite = AwaitedRuns & { readonly view: UnitsView };
 
 /** Whether the change is back at or before its plan phase while its plan is locked. */
 const lockedBehindPlan = (state: UnitsState, change: ChangeInfo | undefined): boolean =>
@@ -61,45 +64,24 @@ export async function writePlan(
   deps: UnitsServiceDeps,
   changeId: ChangeId,
   raw: unknown,
-): Async<UnitsView, UnitsErrorCode> {
+): Async<PlanWrite, UnitsErrorCode> {
   await unlockIfBack(deps, changeId);
   const committed = await runPlain(deps, changeId, {
     name: "writePlan",
     gather: (state) => gatherWritePlan(deps, changeId, raw, state),
-    decide: (state, input) =>
-      plainDecision(decideWritePlan(state.plan, state.units, input.planned, input.f)),
-  });
-  if (!committed.ok) return committed;
-  const { plan, followUps } = committed.value;
-  if (plan !== undefined) await startBaseRuns(deps, plan, followUps);
-  return ok(await listUnits(deps, changeId));
-}
-
-export async function classify(
-  deps: UnitsServiceDeps,
-  changeId: ChangeId,
-  unitName: string,
-  patch: ClassifyPatch,
-): Async<UnitsView, UnitsErrorCode> {
-  await unlockIfBack(deps, changeId);
-  const committed = await runPlain(deps, changeId, {
-    name: "classify",
-    gather: async () => ok(await deps.changes.get(changeId)),
-    decide: (state, change) =>
-      plainDecision(decideClassify(state.plan, state.units, unitName, patch, { change })),
-  });
-  if (!committed.ok) return committed;
-  return ok(await listUnits(deps, changeId));
-}
-
-/** Starts a new base run for every unit not dropped whose run is missing or could not run. */
-export async function checkBase(deps: UnitsServiceDeps, changeId: ChangeId): Promise<void> {
-  await deps.tracer.span(
-    "units.checkBase",
-    async () => {
-      const { plan, units } = await readState(deps, changeId);
-      if (plan !== undefined) await restartBaseRuns(deps, plan, units);
+    decide: async (state, input, _open, guard) => {
+      const open = planStateRefusal(await guard.state(changeId));
+      if (!open.ok) return open;
+      return plainDecision(decideWritePlan(state.plan, state.units, input.planned, input.f));
     },
-    { "change.id": changeId },
-  );
+  });
+  if (!committed.ok) return committed;
+  const { plan, report, followUps } = committed.value;
+  if (plan === undefined || report === undefined) {
+    throw new Error(`the plan write of change ${changeId} stored no plan or report`);
+  }
+  const failed = await startBaseRuns(deps, plan, followUps);
+  const units = followUps.map((f) => ({ name: f.unit, contract: { verify: f.command } }));
+  const awaited = await awaitBaseRuns(deps, { plan, seq: report, units, failed });
+  return ok({ view: await listUnits(deps, changeId), ...awaited });
 }

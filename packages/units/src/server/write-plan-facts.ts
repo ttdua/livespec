@@ -2,8 +2,8 @@ import { domainError, err, ok, type ChangeId, type Result, type UnitId } from "@
 import { mergeTags, needsAdvice, type AdvisedBuildMode } from "../domain/classification.ts";
 import { checkContracts } from "../domain/contract.ts";
 import { refuse, type UnitsRefusal } from "../domain/decision.ts";
-import type { ChangeInfo } from "../domain/facts.ts";
-import { writePlanRefusal, type WritePlanFacts } from "../domain/plan.ts";
+import type { ChangeInfo, PlanState } from "../domain/facts.ts";
+import { planStateRefusal, writePlanRefusal, type WritePlanFacts } from "../domain/plan.ts";
 import type { PlannedUnit, Unit } from "../domain/unit.ts";
 import { parsePlannedUnits } from "../validate/validate-plan.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
@@ -66,9 +66,21 @@ async function adviseBuildModes(
 const invalidPlan = (issues: readonly { path: string; message: string }[]) =>
   refuse("invalid-plan", "the plan is invalid", { issues });
 
+/** Whether the gate of the current phase iteration is approved, as read outside the write. */
+async function planStateOf(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+  { phase }: ChangeInfo,
+): Promise<PlanState> {
+  if (phase === undefined) return "left-plan";
+  const approved = await deps.gates.approved(changeId, phase.id, phase.iteration);
+  return approved ? "approved" : "writable";
+}
+
 /**
- * Gathers a plan write outside any unit, refusing in spec order: change state, then the shape
- * and contracts of every unit, then a failing change branch read; the advisor runs last.
+ * Gathers a plan write outside any unit, refusing in spec order: change state, then an approved
+ * gate, then the shape and contracts of every unit, then a failing change branch read; the advisor
+ * runs last.
  */
 export async function gatherWritePlan(
   deps: UnitsServiceDeps,
@@ -79,6 +91,8 @@ export async function gatherWritePlan(
   const change = await deps.changes.get(changeId);
   const allowed = writePlanRefusal(state.plan, change);
   if (!allowed.ok) return allowed;
+  const open = planStateRefusal(await planStateOf(deps, changeId, allowed.value));
+  if (!open.ok) return open;
   const parsed = parsePlannedUnits(raw);
   if (!parsed.ok) return invalidPlan(parsed.error);
   const planned = parsed.value;

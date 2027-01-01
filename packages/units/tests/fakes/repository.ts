@@ -1,4 +1,5 @@
 import type { ChangeId, RequestId, UnitId } from "@livespec/contracts";
+import type { BaseReport } from "../../src/domain/base-report.ts";
 import type { Amendment, Receipt, Unit, UnitPlan } from "../../src/domain/unit.ts";
 import type { UnitRepository } from "../../src/server/ports.ts";
 
@@ -8,6 +9,7 @@ export function inMemoryUnitRepositories(): () => UnitRepository {
   const units = new Map<UnitId, Unit>();
   const receipts: Receipt[] = [];
   const amendments = new Map<string, Amendment>();
+  const reports = new Map<ChangeId, BaseReport>();
   const changeOfUnit = (id: UnitId) => units.get(id)?.changeId;
 
   const repo: UnitRepository = {
@@ -50,6 +52,18 @@ export function inMemoryUnitRepositories(): () => UnitRepository {
         a.state === "pending" ? [{ changeId: a.changeId, requestId: a.requestId }] : [],
       );
       return [...stuck, ...pending];
+    },
+    async baseReport(changeId) {
+      return reports.get(changeId);
+    },
+    async openBaseReports() {
+      return [...reports]
+        .filter(([, report]) => report.state !== "done")
+        .toSorted(([a], [b]) => (a < b ? -1 : 1))
+        .map(([changeId, report]) => ({ changeId, ...report }));
+    },
+    async saveBaseReport(changeId, report) {
+      reports.set(changeId, report);
     },
     async savePlan(plan, expectedVersion) {
       const stored = plans.get(plan.changeId);

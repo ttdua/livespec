@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 import type { UnitContract } from "../domain/unit.ts";
 import type { UnitsTables } from "../store/schema.ts";
 import type {
+  BaseRunReports,
   BuildModeAdvisor,
   ChangeFacts,
   ChangeSpec,
@@ -34,6 +35,7 @@ export type UnitsServiceDeps = {
   readonly requests: UnitRequests;
   readonly reviews: UnitReviews;
   readonly answers: RequestAnswers;
+  readonly reports: BaseRunReports;
   readonly digest: (contract: UnitContract) => string;
   readonly clock: Clock;
   readonly ids: IdGenerator;

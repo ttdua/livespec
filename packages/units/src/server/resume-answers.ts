@@ -1,14 +1,12 @@
 import type { ChangeId, RequestId } from "@livespec/contracts";
-import { transact, type EffectHandler } from "@livespec/store";
+import type { EffectHandler } from "@livespec/store";
+import { BASE_RUNS_EFFECT, baseRunsHandler, checkWaitingReports } from "./base-reports.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { errorNameOf } from "./error-name.ts";
 import type { RequestOutcome, UnitRepository } from "./ports.ts";
 import { applyOutcome } from "./request-answers.ts";
+import { RESUME_ANSWERS_EFFECT, storeResume } from "./resume-effect.ts";
 import { endStuckEpisodes } from "./stuck-episodes.ts";
-
-export const RESUME_ANSWERS_EFFECT = "units.resume";
-
-const RESUME_ANSWERS_KEY = "units-resume";
 
 type AwaitedRequests = Awaited<ReturnType<UnitRepository["awaitedRequests"]>>;
 
@@ -117,17 +115,6 @@ async function applyMissed(deps: UnitsServiceDeps): Promise<number> {
   return unread + unchecked + (await applyOutcomesOf(deps, kept));
 }
 
-/** Leaves one outstanding effect that runs the recovery again. */
-async function storeResume(deps: UnitsServiceDeps): Promise<void> {
-  await transact(deps.db, deps.clock, (uow) =>
-    uow.rearmEffect({
-      kind: RESUME_ANSWERS_EFFECT,
-      idempotencyKey: RESUME_ANSWERS_KEY,
-      payload: {},
-    }),
-  );
-}
-
 /** Applies one outcome; a failure is logged and left to a `units.resume` effect. */
 export async function applyOrDefer(
   deps: UnitsServiceDeps,
@@ -158,16 +145,19 @@ export async function resumeAnswers(deps: UnitsServiceDeps): Promise<void> {
 }
 
 /**
- * The handler of the `units.resume` effect: runs the recovery of `resumeAnswers` again and throws
- * an error carrying a count only while something still fails, so the dispatcher retries it.
+ * The handlers of the units effects. `units.resume` checks the waiting reports about base runs,
+ * then runs the recovery of `resumeAnswers` again, and throws an error carrying a count only while
+ * something still fails, so the dispatcher retries it.
  */
 export function unitEffectHandlers(
   deps: UnitsServiceDeps,
-): Readonly<Record<typeof RESUME_ANSWERS_EFFECT, EffectHandler>> {
+): Readonly<Record<typeof RESUME_ANSWERS_EFFECT | typeof BASE_RUNS_EFFECT, EffectHandler>> {
   return {
     [RESUME_ANSWERS_EFFECT]: async () => {
-      const failed = await applyMissed(deps);
+      const unchecked = await checkWaitingReports(deps);
+      const failed = unchecked + (await applyMissed(deps));
       if (failed > 0) throw new Error(`units recovery failed: ${failed}`);
     },
+    [BASE_RUNS_EFFECT]: baseRunsHandler(deps),
   };
 }

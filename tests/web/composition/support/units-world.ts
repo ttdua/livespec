@@ -1,6 +1,9 @@
 import type { PhaseExitCheck } from "@livespec/changes";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import {
+  type BuildMode,
+  type CapabilityTag,
+  type Difficulty,
   idOf,
   type ChangeId,
   type DocId,
@@ -26,7 +29,6 @@ import { sessionsMigrations } from "@livespec/session-pool";
 import { file, skillMd } from "@livespec/skills/testing";
 import { openStore, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { UnitsService } from "@livespec/units";
 import {
   AppSettingsToken,
   ChangesToken,
@@ -231,15 +233,17 @@ export async function buildWorld(options: Parameters<typeof setup>[0]): Promise<
   return formInBuild(await setup(options));
 }
 
+/** The classification the plan write of `form` gives. */
+type Classified = {
+  readonly difficulty?: Difficulty;
+  readonly tags?: readonly CapabilityTag[];
+  readonly buildMode?: BuildMode;
+};
+
 /** Brings a new change of `w` to `build` with the locked plan of unit `form`. */
-export async function formInBuild(
-  w: World,
-  classified: Parameters<UnitsService["classify"]>[2] = {},
-): Promise<Planned> {
+export async function formInBuild(w: World, classified: Classified = {}): Promise<Planned> {
   const { changeId, requirementId } = await changeInPlan(w);
-  await writeForm(w, changeId, requirementId);
-  const patched = await w.app.resolve(UnitsToken).classify(changeId, "form", classified);
-  if (!patched.ok) throw new Error(patched.error.code);
+  await writeForm(w, changeId, requirementId, classified);
   const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
   if (!moved.ok) throw new Error(moved.error.code);
   const units = w.app.resolve(UnitsToken);
@@ -337,7 +341,12 @@ export async function openChangeWorktree(w: World): Promise<void> {
 }
 
 /** Writes unit `form` and waits for its base run to finish. */
-export async function writeForm(w: World, changeId: ChangeId, requirementId: DocId) {
+export async function writeForm(
+  w: World,
+  changeId: ChangeId,
+  requirementId: DocId,
+  classified: Classified = {},
+) {
   const units = w.app.resolve(UnitsToken);
   const written = await units.writePlan(
     changeId,
@@ -350,6 +359,7 @@ export async function writeForm(w: World, changeId: ChangeId, requirementId: Doc
         files: ["src/form.ts"],
         depends: [],
         verify: VERIFY,
+        ...classified,
       },
     ],
     { actor: "agent" },

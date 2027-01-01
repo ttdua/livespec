@@ -53,6 +53,25 @@ export function describeUnitRepositoryContract(label: string, setup: Setup): voi
       expect((await repo.plan(CHANGE))?.version).toBe(2);
     });
 
+    test("a base report round-trips, and only those not done are open", async () => {
+      const other = idOf("change", "chg-2");
+      expect(await repo.baseReport(CHANGE)).toBeUndefined();
+      await repo.saveBaseReport(CHANGE, { seq: 1, state: "starting" });
+      await repo.saveBaseReport(other, { seq: 4, state: "waiting" });
+      await repo.saveBaseReport(CHANGE, { seq: 2, state: "done" });
+      expect(await repo.baseReport(CHANGE)).toEqual({ seq: 2, state: "done" });
+      expect(await repo.openBaseReports()).toEqual([{ changeId: other, seq: 4, state: "waiting" }]);
+    });
+
+    test("the versions of a unit and of its plan round-trip", async () => {
+      const unit = unitOf("a", { version: 4 });
+      const plan = planOf({ version: 3, revision: 2, revisedAt: new Date(7) });
+      await repo.putUnits([unit]);
+      await repo.savePlan(plan, 0);
+      expect(await repo.unitById(unit.id)).toEqual(unit);
+      expect(await repo.plan(CHANGE)).toEqual(plan);
+    });
+
     test("plan without a base sha or lock round-trips", async () => {
       const { baseSha: _base, ...bare } = planOf();
       await repo.savePlan(bare, 0);

@@ -5,14 +5,16 @@ import type { BaseRunFact } from "../domain/facts.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 
-/** Starts one base run; a failure is logged with ids and a code only, `checkBase` retries it. */
+type BaseRunRequest = Pick<FollowUp, "unit" | "command">;
+
+/** Starts one base run; false, logged with ids and a code only, when it could not be started. */
 async function startBase(
   deps: UnitsServiceDeps,
   plan: UnitPlan,
-  base: string,
-  unit: string,
-  command: string,
-): Promise<void> {
+  { unit, command }: BaseRunRequest,
+): Promise<boolean> {
+  const base = plan.baseSha;
+  if (base === undefined) return false;
   try {
     await deps.verify.startBase({
       projectId: plan.projectId,
@@ -21,6 +23,7 @@ async function startBase(
       base,
       command,
     });
+    return true;
   } catch {
     // No error text: the runner's message may quote the Verify command.
     deps.logger.warn("units base run not started", {
@@ -28,18 +31,21 @@ async function startBase(
       unit,
       code: "base-start-failed",
     });
+    return false;
   }
 }
 
-/** Starts the base runs a committed plan write asked for, on the plan's base. */
+/** Starts each of `requests` on the plan's base; the names of the units not started. */
 export async function startBaseRuns(
   deps: UnitsServiceDeps,
   plan: UnitPlan,
-  followUps: readonly FollowUp[],
-): Promise<void> {
-  const base = plan.baseSha;
-  if (base === undefined) return;
-  for (const f of followUps) await startBase(deps, plan, base, f.unit, f.command);
+  requests: readonly BaseRunRequest[],
+): Promise<ReadonlySet<string>> {
+  const failed = new Set<string>();
+  for (const request of requests) {
+    if (!(await startBase(deps, plan, request))) failed.add(request.unit);
+  }
+  return failed;
 }
 
 /** Base runs as the domain reads them: the runner's `base` runs only, oldest first. */
@@ -68,17 +74,9 @@ const needsBaseRun = (run: BaseRunFact | undefined): boolean =>
   run === undefined ||
   (run.state === "finished" && (run.result === undefined || run.result.outcome === "cannot-run"));
 
-/** Starts a new base run for every unit not dropped whose run is missing or could not run. */
-export async function restartBaseRuns(
-  deps: UnitsServiceDeps,
+/** The units not dropped whose base run is missing or could not run. */
+export const unitsWithoutResult = (
   plan: UnitPlan,
   units: readonly Unit[],
-): Promise<void> {
-  const base = plan.baseSha;
-  if (base === undefined) return;
-  const runs = await baseRunsOf(deps, plan.changeId);
-  for (const unit of units) {
-    if (unit.dropped || !needsBaseRun(latestBaseRun(unit, plan, runs))) continue;
-    await startBase(deps, plan, base, unit.name, unit.contract.verify);
-  }
-}
+  runs: readonly BaseRunFact[],
+): readonly Unit[] => units.filter((u) => !u.dropped && needsBaseRun(latestBaseRun(u, plan, runs)));

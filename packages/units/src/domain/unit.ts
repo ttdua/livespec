@@ -119,6 +119,7 @@ export type UnitsErrorCode =
   | "change-paused"
   | "wrong-phase"
   | "plan-locked"
+  | "gate-approved"
   | "plan-not-locked"
   | "invalid-plan"
   | "invalid-amendment"
@@ -141,6 +142,7 @@ export type UnitsErrorCode =
 export type PlanIssue = {
   readonly source: "units";
   readonly code:
+    | "no-plan"
     | "no-units"
     | "invalid-unit"
     | "coverage-gap"
