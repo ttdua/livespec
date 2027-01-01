@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { DeltaOp } from "@livespec/durable-docs";
 import { formatChip, type Reference } from "@livespec/references";
 import { rawFiles } from "../../../apps/web/src/lib/features/define-gate/domain/raw-files.ts";
 import { capability, items, ops, requirement } from "./docs.ts";
@@ -253,5 +254,73 @@ describe("rawFiles over moved lines", () => {
     const files = rewritten(lines("item-old"), lines("item-new"));
     expect(marked(files)).toHaveLength(3000);
     expectNoIds(files);
+  });
+});
+
+/** How many lines of each file say their reference changed. */
+const markedByFile = (files: ReturnType<typeof rawFiles>) =>
+  Object.fromEntries(files.map((file) => [file.path, marked([file]).length]));
+
+const burst = (id: string): string => `It SHALL follow ${chip(id, 1, "Burst")}.`;
+const plainBurst = "It SHALL follow Burst.";
+
+/**
+ * The raw files of a delta over `alpha` and `gamma`: the requirement of `gamma` changes its line in
+ * place from item A to item B, and `alpha`, sorted first, changes as given.
+ */
+function besideChangedLine(alphaText: string, alphaOps: readonly DeltaOp[]) {
+  const living = [
+    items.capability("a", capability("alpha")),
+    items.requirement("r1", requirement("a", "Cap", 1, alphaText)),
+    items.capability("g", capability("gamma")),
+    items.requirement("r2", requirement("g", "Body", 1, burst("item-a"))),
+  ];
+  return rawFiles(living, [
+    ...alphaOps,
+    ops.requirement("r2", "change", requirement("g", "Body", 1, burst("item-b"))),
+  ]);
+}
+
+describe("rawFiles pairs by closeness", () => {
+  test.each([
+    ["dropped", burst("item-a"), plainBurst],
+    ["gained", plainBurst, burst("item-a")],
+  ])("a %s reference is marked", (_, before, after) => {
+    const files = rewritten(before, after);
+    expect(marked(files)).toEqual([plainBurst]);
+    expectNoIds(files);
+  });
+
+  test("a new line of an earlier file does not take the partner of a changed line", () => {
+    const files = besideChangedLine("Kept.", [
+      ops.requirement("r3", "add", requirement("a", "New", 2, burst("item-c"))),
+    ]);
+    expect(markedByFile(files)).toEqual({ [PATH]: 0, "specs/gamma/spec.md": 1 });
+  });
+
+  test("a new line above does not take the partner of a changed line", () => {
+    const living = [
+      items.capability("a", capability("alpha")),
+      items.requirement("r1", requirement("a", "Cap", 2, burst("item-a"))),
+    ];
+    const files = rawFiles(living, [
+      ops.requirement("r3", "add", requirement("a", "New", 1, burst("item-c"))),
+      ops.requirement("r1", "change", requirement("a", "Cap", 2, burst("item-b"))),
+    ]);
+    const shown = files.flatMap((file) => file.blocks);
+    const at = shown.findIndex((block) => block.referenceChanged);
+    const textBefore = shown
+      .slice(0, at)
+      .flatMap((block) => block.lines.map((part) => part.text))
+      .join("");
+    expect(marked(files)).toEqual([plainBurst]);
+    expect(textBefore).toContain("### Requirement: Cap\n");
+  });
+
+  test("a line deleted elsewhere does not take the place of a line changed in place", () => {
+    const files = besideChangedLine(`Kept.\n${burst("item-b")}`, [
+      ops.requirement("r1", "change", requirement("a", "Cap", 1, "Kept.")),
+    ]);
+    expect(markedByFile(files)).toEqual({ [PATH]: 0, "specs/gamma/spec.md": 1 });
   });
 });

@@ -42,8 +42,8 @@ export type SpecChanges = Readonly<{
 
 /**
  * A piece of a raw spec file, its references read as their labels. `referenceChanged` marks one
- * added line, without its newline, that reads as a removed one of any shown file but holds another
- * reference.
+ * added line, without its newline, that reads as a removed one of any shown file but holds other
+ * references, or none.
  */
 export type RawBlock = Readonly<{ lines: TextDiff; referenceChanged: boolean }>;
 

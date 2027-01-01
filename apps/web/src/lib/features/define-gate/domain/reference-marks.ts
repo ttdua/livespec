@@ -1,61 +1,146 @@
-import { extractChips } from "@livespec/references";
 import { plainText, textLines, type TextDiff } from "#lib/features/references/domain.ts";
 
-/** The removed lines that are stored alike and no added line has taken yet. */
-type Stored = { readonly reading: string; free: number };
+type Line = Readonly<{ stored: string; reading: string }>;
 
-type Removed = Readonly<{
-  byStored: ReadonlyMap<string, Stored>;
-  /** How many removed lines that read alike are still free. */
-  byReading: Map<string, number>;
-}>;
+/** A removed line: `used` once it has a partner, `claimed` when a line elsewhere is stored alike. */
+type Removed = Line & { used: boolean; claimed: boolean };
 
-const withoutNewline = (line: string): string => line.replace(/\n$/, "");
+type Added = Line & Readonly<{ part: TextDiff[number] }>;
 
-function removedOf(diffs: readonly TextDiff[]): Removed {
-  const byStored = new Map<string, Stored>();
-  const byReading = new Map<string, number>();
-  for (const { kind, text } of diffs.flat()) {
-    if (kind !== "removed") continue;
-    for (const line of textLines(text).map(withoutNewline)) {
-      const reading = plainText(line);
-      const alike = byStored.get(line);
-      if (alike === undefined) byStored.set(line, { reading, free: 1 });
-      else alike.free += 1;
-      byReading.set(reading, (byReading.get(reading) ?? 0) + 1);
+/** A removed part with the added lines that replace it; either side may be empty. */
+type Hunk = Readonly<{ removed: readonly Removed[]; added: Added[] }>;
+
+type Pairing = Readonly<{ paired: readonly Added[]; left: readonly Added[] }>;
+
+/** The first line under `key` that is still wanted; a line once unwanted stays so. */
+type Find = (key: string) => Removed | undefined;
+
+const lineOf = (text: string): Line => {
+  const stored = text.replace(/\n$/, "");
+  return { stored, reading: plainText(stored) };
+};
+
+const unused = (line: Removed): boolean => !line.used;
+const spare = (line: Removed): boolean => !line.used && !line.claimed;
+
+function finderOf(lines: readonly Removed[], by: keyof Line, wanted = unused): Find {
+  const queues = new Map<string, { alike: Removed[]; next: number }>();
+  for (const line of lines) {
+    const queue = queues.get(line[by]);
+    if (queue === undefined) queues.set(line[by], { alike: [line], next: 0 });
+    else queue.alike.push(line);
+  }
+  return (key) => {
+    const queue = queues.get(key);
+    if (queue === undefined) return undefined;
+    let line = queue.alike[queue.next];
+    while (line !== undefined && !wanted(line)) line = queue.alike[++queue.next];
+    return line;
+  };
+}
+
+/** Gives each added line in turn the removed line `find` has for its `by`, and uses it up. */
+function pair(added: readonly Added[], by: keyof Line, find: Find): Pairing {
+  const paired: Added[] = [];
+  const left: Added[] = [];
+  for (const line of added) {
+    const partner = find(line[by]);
+    if (partner === undefined) {
+      left.push(line);
+      continue;
+    }
+    partner.used = true;
+    paired.push(line);
+  }
+  return { paired, left };
+}
+
+function hunksOf(diff: TextDiff): readonly Hunk[] {
+  const hunks: Hunk[] = [];
+  let open: Hunk | undefined;
+  for (const part of diff) {
+    if (part.kind === "same") {
+      open = undefined;
+    } else if (part.kind === "removed") {
+      const removed = textLines(part.text).map((text) => ({
+        ...lineOf(text),
+        used: false,
+        claimed: false,
+      }));
+      open = { removed, added: [] };
+      hunks.push(open);
+    } else {
+      if (open === undefined) {
+        open = { removed: [], added: [] };
+        hunks.push(open);
+      }
+      open.added.push({ ...lineOf(part.text), part });
     }
   }
-  return { byStored, byReading };
+  return hunks;
 }
 
-/** Takes one removed line that reads as `reading`, and says whether one was free. */
-function takes(reading: string, { byReading }: Removed): boolean {
-  const free = byReading.get(reading) ?? 0;
-  if (free > 0) byReading.set(reading, free - 1);
-  return free > 0;
-}
-
-/** Whether `line` only moved: takes the removed line that is stored as it is. */
-function moved(line: string, removed: Removed): boolean {
-  const alike = removed.byStored.get(line);
-  if (alike === undefined || alike.free === 0) return false;
-  alike.free -= 1;
-  return takes(alike.reading, removed);
+/** Claims, for each of `added`, one removed line stored as it is. */
+function claim(added: readonly Added[], removed: readonly Removed[]): void {
+  const find = finderOf(removed, "stored", spare);
+  for (const { stored } of added) {
+    const line = find(stored);
+    if (line !== undefined) line.claimed = true;
+  }
 }
 
 /**
- * The added parts, each one stored line, that read as a removed line of any of the diffs but hold
- * another reference. Each removed line pairs with one added line; lines stored alike pair first.
+ * Pairs each hunk within itself: lines stored alike, then lines that read alike, sparing at first
+ * the removed lines that only moved elsewhere. Returns the latter pairs as `paired`.
+ */
+function pairHunks(hunks: readonly Hunk[], removed: readonly Removed[]): Pairing {
+  const unmoved = hunks.map((hunk) => ({
+    removed: hunk.removed,
+    added: pair(hunk.added, "stored", finderOf(hunk.removed, "stored")).left,
+  }));
+  claim(
+    unmoved.flatMap((hunk) => hunk.added),
+    removed,
+  );
+  const paired: Added[] = [];
+  const left: Added[] = [];
+  for (const hunk of unmoved) {
+    const first = pair(hunk.added, "reading", finderOf(hunk.removed, "reading", spare));
+    const then = pair(first.left, "reading", finderOf(hunk.removed, "reading"));
+    paired.push(...first.paired, ...then.paired);
+    left.push(...then.left);
+  }
+  return { paired, left };
+}
+
+/**
+ * The added parts, each one stored line, that read as a removed line of the diffs but are stored
+ * otherwise, so with other references. Each removed line pairs with one added line, the closest
+ * first: in the same hunk, stored alike anywhere, then reading alike in the same diff, then in
+ * another.
  */
 export function changedReferences(diffs: readonly TextDiff[]): ReadonlySet<TextDiff[number]> {
-  const removed = removedOf(diffs);
-  const rewritten = diffs
-    .flat()
-    .filter((part) => part.kind === "added" && !moved(withoutNewline(part.text), removed));
-  return new Set(
-    rewritten.filter((part) => {
-      const line = withoutNewline(part.text);
-      return extractChips(line).length > 0 && takes(plainText(line), removed);
-    }),
+  const files = diffs.map((diff) => {
+    const hunks = hunksOf(diff);
+    return { hunks, removed: hunks.flatMap((hunk) => hunk.removed) };
+  });
+  const removed = files.flatMap((file) => file.removed);
+  const inHunks = files.map((file) => ({ file, ...pairHunks(file.hunks, removed) }));
+
+  const findStored = finderOf(removed, "stored");
+  const moved = inHunks.map(({ file, left }) => ({
+    file,
+    left: pair(left, "stored", findStored).left,
+  }));
+  const inFiles = moved.map(({ file, left }) =>
+    pair(left, "reading", finderOf(file.removed, "reading")),
   );
+  const across = pair(
+    inFiles.flatMap((pairing) => pairing.left),
+    "reading",
+    finderOf(removed, "reading"),
+  );
+
+  const changed = [...inHunks, ...inFiles, across].flatMap((pairing) => pairing.paired);
+  return new Set(changed.map((line) => line.part));
 }
