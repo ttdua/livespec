@@ -31,6 +31,8 @@ export {
   docIssuesInUnit,
   draftInUnit,
   hasDeltaInUnit,
+  livingInUnit,
+  previewInUnit,
   writeDeltaInUnit,
   type DocsInUnitDeps,
   type DocsUnit,

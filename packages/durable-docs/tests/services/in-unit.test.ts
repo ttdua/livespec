@@ -19,6 +19,8 @@ import {
   discardDeltaInUnit,
   docsMigrations,
   hasDeltaInUnit,
+  livingInUnit,
+  previewInUnit,
   writeDeltaInUnit,
   type DocsTables,
 } from "../../src/index.ts";
@@ -354,5 +356,60 @@ describe("draftInUnit and docIssuesInUnit", () => {
 
     expect(value.draft).toEqual(await h.docs.draft(P, A));
     expect(value.issues).toEqual(await h.docs.validate(P, A));
+  });
+});
+
+describe("livingInUnit and previewInUnit", () => {
+  async function livingCapability() {
+    const seed = change("seed");
+    const id = unwrap(
+      await h.docs.writeDelta({
+        projectId: P,
+        changeId: seed,
+        op: "add",
+        kind: "capability",
+        content: content.capability(),
+      }),
+    ).itemId;
+    unwrap(await h.docs.applyOnMerge(P, seed));
+    return id;
+  }
+
+  const requirementWrite = (capability: DocId) => ({
+    projectId: P,
+    changeId: change("c1"),
+    op: "add" as const,
+    kind: "requirement",
+    content: content.requirement(capability),
+  });
+
+  test("Unit sees its own delta", async () => {
+    const capability = await livingCapability();
+
+    const { value } = await h.inUnit(async (unit) => {
+      const { itemId } = unwrap(await writeDeltaInUnit(h, unit, requirementWrite(capability)));
+      return {
+        itemId,
+        living: await livingInUnit(unit, P),
+        preview: await previewInUnit(unit, P, change("c1")),
+      };
+    });
+
+    expect(value.preview.map((i) => i.id)).toContain(value.itemId);
+    expect(value.living.map((i) => i.id)).toEqual([capability]);
+  });
+
+  test("Same docs as the service", async () => {
+    const capability = await livingCapability();
+    unwrap(await h.docs.writeDelta(requirementWrite(capability)));
+
+    const { value } = await h.inUnit(async (unit) => ({
+      living: await livingInUnit(unit, P),
+      preview: await previewInUnit(unit, P, change("c1")),
+    }));
+
+    expect(value.living).toEqual(await h.docs.living(P));
+    expect(value.preview).toEqual(await h.docs.preview(P, change("c1")));
+    expect(value.preview).toHaveLength(2);
   });
 });

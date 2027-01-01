@@ -1,5 +1,6 @@
 import type { Async, ChangeId, DocId, DomainEvent, ProjectId } from "@livespec/contracts";
 import type { UnitOfWork } from "@livespec/store";
+import type { DocItem } from "../domain/records.ts";
 import { validate, type ValidationIssue } from "../domain/validate.ts";
 import { docsTxOf } from "../store/docs-repository.ts";
 import type { DocsDb } from "../store/schema.ts";
@@ -87,4 +88,18 @@ export async function docIssuesInUnit(
   c: ChangeId,
 ): Promise<readonly ValidationIssue[]> {
   return validate(await docsOf(docsTxOf(unit), p, c));
+}
+
+/** The project's living docs as the unit sees them, as `DurableDocs.living` answers them. */
+export function livingInUnit(unit: DocsUnit, p: ProjectId): Promise<readonly DocItem[]> {
+  return docsOf(docsTxOf(unit), p);
+}
+
+/** The living docs with the change's delta applied, as `DurableDocs.preview` answers them. */
+export function previewInUnit(
+  unit: DocsUnit,
+  p: ProjectId,
+  c: ChangeId,
+): Promise<readonly DocItem[]> {
+  return docsOf(docsTxOf(unit), p, c);
 }
