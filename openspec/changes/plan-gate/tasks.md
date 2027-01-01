@@ -56,7 +56,7 @@ Blocked by: 6
 
 Blocked by: none
 
-- [ ] 8.1 The plan, its gate and the messages, prompt set version 8
+- [x] 8.1 The plan, its gate and the messages, prompt set version 8
 
 ## 9. Plan gate view
 
