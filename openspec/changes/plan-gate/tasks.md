@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 One approval per Plan gate iteration; withdrawal of a change's open gates
-- [ ] 3.2 Newest Stuck request of the iterations cap, asked again after `stop`
-- [ ] 3.3 Plan approval port in the answer's transaction
+- [x] 3.1 One approval per Plan gate iteration; withdrawal of a change's open gates
+- [x] 3.2 Newest Stuck request of the iterations cap, asked again after `stop`
+- [x] 3.3 Plan approval port in the answer's transaction
 
 ## 4. Units: the plan gate and the base runs
 
