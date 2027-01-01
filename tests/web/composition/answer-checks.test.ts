@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { domainError, idOf } from "@livespec/contracts";
 import { changeDraftsOf } from "../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
 import {
   DurableDocsToken,
   InputQueueToken,
   RequestsToken,
+  ReviewsToken,
   StoreToken,
   UserAnswersToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -211,5 +212,53 @@ describe("Answer checks wiring", () => {
     });
     expect((await send()).ok).toBe(true);
     expect(asked).toEqual([w.changeId]);
+  });
+
+  test("Define gate whose delta became invalid", async () => {
+    const gate = await gated();
+    await livingItem(gate.w, "glossary-term", { term: "Burst", definition: "A spike." });
+    expect(await approve(gate, await versionOf(gate.w, gate.id))).toBe("gate-conditions-unmet");
+    expect((await viewOf(gate.w, gate.id)).state.stage).toBe("open");
+  });
+
+  test("Finding stored through the reviews service", async () => {
+    const gate = await gated();
+    const { w } = gate;
+    const contentVersion = await versionOf(w, gate.id);
+    const reviews = w.app.resolve(ReviewsToken);
+    const round = await reviews.openRound({
+      changeId: w.changeId,
+      subject: { kind: "change" },
+      reviewerSession: "reviewer-1",
+    });
+    if (!round.ok) throw new Error(round.error.code);
+    const submitted = await reviews.submitFindings(round.value.id, [
+      {
+        severity: "major",
+        category: "defect",
+        title: "Cap is not testable",
+        location: { kind: "file", path: "openspec/limits.md" },
+        evidence: "no number is given",
+        fix: "state the cap",
+      },
+    ]);
+    if (!submitted.ok) throw new Error(submitted.error.code);
+    expect(await approve(gate, contentVersion)).toBe("open-findings");
+  });
+
+  test("a findings adapter given to the app replaces the check", async () => {
+    const open = { id: "f1", title: "scripted", severity: "major", open: true } as const;
+    const found: (typeof open)[] = [];
+    const gate = await gated({
+      reviewFindings: { ofPhase: async () => ({ ran: true, findings: [...found] }) },
+    });
+    found.push(open);
+    expect(await approve(gate, await versionOf(gate.w, gate.id))).toBe("open-findings");
+  });
+
+  test("a conditions adapter given to the app replaces the check", async () => {
+    const refusal = domainError("invalid-docs", "scripted");
+    const gate = await gated({ gateConditions: { refusal: async () => refusal } });
+    expect(await approve(gate, await versionOf(gate.w, gate.id))).toBe("gate-conditions-unmet");
   });
 });

@@ -244,6 +244,7 @@ describe("Main agent message wiring", () => {
         const changeId = (await w.app.resolve(ChangesToken).listChanges(w.projectId))[0]?.id;
         if (changeId === undefined) throw new Error("no change");
         const gate = await app.resolve(UnitsToken).preparePlanGate(changeId);
+        expect(gate.runs.length).toBeGreaterThan(0);
         expect(gate.runs.map((r) => r.state)).not.toContain("not-started");
       } finally {
         await app.dispose();
