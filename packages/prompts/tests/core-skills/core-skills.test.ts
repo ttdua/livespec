@@ -174,6 +174,21 @@ describe("core skills", () => {
     expect(textOf("livespec-shaping")).toContain("reply_to_request");
   });
 
+  test("Working skill covers the plan", () => {
+    const text = textOf("livespec-working");
+    for (const word of [
+      "write_plan",
+      "plan-not-ready",
+      "base runs",
+      "closes the plan",
+      "resumed",
+      "last dependency is merged",
+      "`stop`",
+    ]) {
+      expect(text).toContain(word);
+    }
+  });
+
   test("Working skill treats issue text as unverified", () => {
     const working = textOf("livespec-working");
     for (const word of [

@@ -41,7 +41,7 @@ const asksAndOutputs = (text: string) =>
 
 describe("renderPhaseEntry", () => {
   test("Rendered texts carry the version", () => {
-    expect(render(ctx()).startsWith('<phase-entered version="7">')).toBe(true);
+    expect(render(ctx()).startsWith('<phase-entered version="8">')).toBe(true);
   });
 
   test("First entry into build", () => {
