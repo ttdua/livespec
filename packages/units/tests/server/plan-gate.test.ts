@@ -171,6 +171,19 @@ describe("preparePlanGate", () => {
     expect(h.reports.sent).toHaveLength(1);
   });
 
+  test("a write that a gate took over still says that a message follows", async () => {
+    inPlan(ALL_CHECKS);
+    h.verify.startBase = async (req) => {
+      h.verify.startBase = runs.startBase;
+      await runs.startBase(req);
+      await h.service.preparePlanGate(CHANGE);
+    };
+    expect((await write("form")).reportFollows).toBe(true);
+    await runs.end("form");
+    await h.runEffects();
+    expect(h.reports.sent).toHaveLength(1);
+  });
+
   test("a message that is owed follows also when the phase does not name the check", async () => {
     await write("form");
     inPlan(["units-format"]);

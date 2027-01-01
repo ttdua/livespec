@@ -99,6 +99,12 @@ const warnNotChecked = (deps: UnitsServiceDeps, error: unknown, changeId?: Chang
     errorName: errorNameOf(error),
   });
 
+/**
+ * Whether a newer report, which took over from a command, still awaits the runs that are going.
+ */
+const isTakenOver = async (deps: UnitsServiceDeps, changeId: ChangeId): Promise<boolean> =>
+  (await readRepo(deps).baseReport(changeId))?.state !== "done";
+
 /** What is answered for runs that cannot be listed: every run asked for may still be going. */
 const unreadStarts = ({ units, failed }: StartedReport): readonly BaseRunStart[] =>
   units.map((u): BaseRunStart => ({
@@ -120,7 +126,10 @@ export async function awaitBaseRuns(
   let runs: readonly BaseRunStart[] | undefined;
   try {
     runs = baseRunStarts(units, plan, await baseRunsOf(deps, changeId), failed);
-    if (!waits || isAnyRunGoing(runs)) return { runs, reportFollows: waits };
+    if (isAnyRunGoing(runs)) {
+      return { runs, reportFollows: waits || (await isTakenOver(deps, changeId)) };
+    }
+    if (!waits) return { runs, reportFollows: false };
     return { runs, reportFollows: await answerByCommand(deps, changeId, seq) };
   } catch (error) {
     warnNotChecked(deps, error, changeId);
