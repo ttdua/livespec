@@ -25,9 +25,9 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 4.1 Plan writes guarded in their transaction; `classify` removed
-- [ ] 4.2 Conditions of the gate and the approval with edits
-- [ ] 4.3 One message after the last base run, also after a stop
+- [x] 4.1 Plan writes guarded in their transaction; `classify` removed
+- [x] 4.2 Conditions of the gate and the approval with edits
+- [x] 4.3 One message after the last base run, also after a stop
 
 ## 5. Changes: moves, cap and messages
 
