@@ -1,5 +1,6 @@
 import { canonicalContract } from "./contract.ts";
 import type { NextPlan, UnitsDecision } from "./decision.ts";
+import { sameTags } from "./tags.ts";
 import type { Unit, UnitClassification, UnitPlan } from "./unit.ts";
 
 const sameClassification = (a: UnitClassification, b: UnitClassification): boolean =>
@@ -7,10 +8,6 @@ const sameClassification = (a: UnitClassification, b: UnitClassification): boole
   a.buildMode === b.buildMode &&
   a.buildModeBy === b.buildModeBy &&
   sameTags(a.tags, b.tags);
-
-/** Whether two tag lists name the same capabilities, in any order. */
-export const sameTags = (a: readonly string[], b: readonly string[]): boolean =>
-  new Set(a).size === new Set(b).size && a.every((tag) => b.includes(tag));
 
 function versionOf(unit: Unit, stored: Unit | undefined): number {
   if (stored === undefined) return 1;

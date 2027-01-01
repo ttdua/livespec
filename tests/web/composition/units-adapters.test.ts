@@ -68,7 +68,7 @@ const ORCH_MODEL: ModelRef = { agentId: idOf("agent", "a0"), modelId: "orch-mode
 const FLOW: Flow = {
   phases: [
     { id: "define", kind: "specify", gate: "human", checks: [] },
-    { id: "plan", kind: "plan", gate: "escalating", checks: [] },
+    { id: "plan", kind: "plan", gate: "escalating", checks: ["size-limits"] },
     { id: "build", kind: "build", gate: "self", checks: [] },
   ],
   changeIterations: 3,
@@ -149,7 +149,7 @@ describe("ChangeFacts", () => {
       name: "per-ip-cap",
       stage: "started",
       paused: false,
-      phase: { id: "plan", kind: "plan", iteration: 2 },
+      phase: { id: "plan", kind: "plan", iteration: 2, checks: ["size-limits"] },
       pastPlan: false,
       pinVersionId: "v1",
     });

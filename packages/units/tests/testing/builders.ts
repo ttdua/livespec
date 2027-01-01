@@ -48,7 +48,7 @@ export const changeInfo = (patch: Partial<ChangeInfo> = {}): ChangeInfo => ({
   name: "add-login",
   stage: "started",
   paused: false,
-  phase: { id: "plan", kind: "plan", iteration: 1 },
+  phase: { id: "plan", kind: "plan", iteration: 1, checks: [] },
   pastPlan: false,
   ...patch,
 });

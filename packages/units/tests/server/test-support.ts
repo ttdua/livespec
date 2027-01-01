@@ -126,7 +126,7 @@ export async function setupUnits(options: SetupOptions = {}) {
     fakes.changeFacts.set(
       changeId,
       changeInfo({
-        phase: { id: kind, kind, iteration: 1 },
+        phase: { id: kind, kind, iteration: 1, checks: [] },
         pastPlan: !["specify", "plan"].includes(kind),
       }),
     );

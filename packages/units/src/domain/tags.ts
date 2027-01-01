@@ -30,3 +30,7 @@ export function inferTags(files: readonly string[]): readonly CapabilityTag[] {
   }
   return [...tags];
 }
+
+/** Whether two tag lists name the same capabilities, in any order. */
+export const sameTags = (a: readonly CapabilityTag[], b: readonly CapabilityTag[]): boolean =>
+  new Set(a).size === new Set(b).size && a.every((tag) => b.includes(tag));

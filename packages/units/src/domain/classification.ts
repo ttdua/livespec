@@ -1,7 +1,6 @@
 import type { BuildMode, CapabilityTag } from "@livespec/contracts";
-import { inferTags } from "./tags.ts";
+import { inferTags, sameTags } from "./tags.ts";
 import type { PlannedUnit, Unit, UnitClassification } from "./unit.ts";
-import { sameTags } from "./versions.ts";
 
 export type AdvisedBuildMode = {
   readonly buildMode: BuildMode;
@@ -82,7 +81,7 @@ export function needsAdvice(
 ): boolean {
   if (planned.buildMode !== undefined) return false;
   if (stored?.classification.buildModeBy === "user") return false;
-  if (!stored || stored.dropped || storedAdvice(stored) === undefined) return true;
+  if (!stored || storedAdvice(stored) === undefined) return true;
   return !(
     stored.digest === same.digest &&
     same.unitCount === same.storedCount &&

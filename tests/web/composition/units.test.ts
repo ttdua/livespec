@@ -59,6 +59,54 @@ describe("units composition", () => {
     }
   }, 10_000);
 
+  test("Approved plan is not checked again", async () => {
+    const w = await setup();
+    try {
+      const { changeId, requirementId } = await changeInPlan(w);
+      await writeForm(w, changeId, requirementId);
+      const [form] = (await w.app.resolve(UnitsToken).listUnits(changeId)).units;
+      if (!form) throw new Error("no unit");
+      const requests = w.app.resolve(RequestsToken);
+      const gate = await requests.open({
+        projectId: w.projectId,
+        kind: "plan-gate",
+        subject: { kind: "change", changeId },
+        origin: { phaseId: "plan", phaseKind: "plan", iteration: 1 },
+        content: {
+          ask: "Approve the plan?",
+          whyNow: "It is written",
+          evidence: [{ kind: "unit", id: form.id, version: 1 }],
+          ifNotAnswered: { blocking: true, onLater: "the change waits" },
+        },
+      });
+      if (!gate.ok) throw new Error(gate.error.code);
+      const read = await requests.get(gate.value.id);
+      if (!read.ok) throw new Error(read.error.code);
+      const approved = await w.app.resolve(UserAnswersToken).answer(gate.value.id, {
+        optionId: "approve",
+        contentVersion: read.value.contentVersion,
+      });
+      expect(approved.ok).toBe(true);
+      const store = openStore<AppDatabase>(w.storePath);
+      try {
+        await store.deleteFrom("verify_runs").execute();
+      } finally {
+        await store.destroy();
+      }
+      expect(
+        await w.app.resolve(UnitsToken).exitIssues({
+          changeId,
+          phase: { id: "plan", kind: "plan", checks: ["verify-red-on-base"] },
+          iteration: 1,
+        }),
+      ).toEqual([]);
+      const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
+      expect(moved.ok && moved.value.state).toMatchObject({ phase: { phaseId: "build" } });
+    } finally {
+      await w.dispose();
+    }
+  });
+
   test("Leaving plan locks the plan, then the unit exit check is bound", async () => {
     const w = await setup();
     try {
@@ -157,8 +205,8 @@ async function twoUnitsInBuild(w: World) {
   return { changeId, requirementId, form, api };
 }
 
-/** Opens a request citing the unit at version 1 and returns it as the user read it. */
-async function questionAbout(w: World, changeId: ChangeId, unitId: UnitId) {
+/** Opens a request citing the unit at `version` and returns it as the user read it. */
+async function questionAbout(w: World, changeId: ChangeId, unitId: UnitId, version = 1) {
   const requests = w.app.resolve(RequestsToken);
   const opened = await requests.open({
     projectId: w.projectId,
@@ -168,7 +216,7 @@ async function questionAbout(w: World, changeId: ChangeId, unitId: UnitId) {
     content: {
       ask: "Keep it?",
       whyNow: "It is planned",
-      evidence: [{ kind: "unit", id: unitId, version: 1 }],
+      evidence: [{ kind: "unit", id: unitId, version }],
       options: [
         { id: "yes", label: "Yes", consequence: "kept", recommended: false },
         { id: "no", label: "No", consequence: "dropped", recommended: false },
@@ -246,11 +294,11 @@ describe("unit versions behind a request", () => {
     }
   });
 
-  test("a request that cites a unit at an older version can be answered", async () => {
+  test("Stored before the versions", async () => {
     const w = await setup();
     try {
       const { changeId, form } = await twoUnitsInBuild(w);
-      const cited = await questionAbout(w, changeId, form.id);
+      const cited = await questionAbout(w, changeId, form.id, 5);
       const store = openStore<AppDatabase>(w.storePath);
       try {
         await store.updateTable("unit").set({ version: 7 }).where("id", "=", form.id).execute();

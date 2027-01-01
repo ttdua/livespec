@@ -1,4 +1,5 @@
 export type * from "./domain/unit.ts";
+export type { PlanReason } from "./domain/review.ts";
 export { canonicalContract, checkContracts } from "./domain/contract.ts";
 export { inferTags } from "./domain/tags.ts";
 export { parsePlannedUnits } from "./validate/validate-plan.ts";

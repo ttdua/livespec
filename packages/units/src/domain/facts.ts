@@ -7,7 +7,13 @@ export type ChangeInfo = {
   readonly name: string;
   readonly stage: "not-started" | "started" | "closed";
   readonly paused: boolean;
-  readonly phase?: { readonly id: string; readonly kind: PhaseKind; readonly iteration: number };
+  readonly phase?: {
+    readonly id: string;
+    readonly kind: PhaseKind;
+    readonly iteration: number;
+    /** The core checks the phase names. */
+    readonly checks: readonly string[];
+  };
   readonly pastPlan: boolean;
   readonly pinVersionId?: string;
 };

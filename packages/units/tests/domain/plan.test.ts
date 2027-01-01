@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { needsAdvice } from "../../src/domain/classification.ts";
 import { idOf } from "@livespec/contracts";
 import { changeInfo, CHANGE, contractOf, knownSpec, planOf, unitOf } from "../testing/builders.ts";
 import {
@@ -61,7 +62,10 @@ describe("decideWritePlan", () => {
     ["not-started", changeInfo({ stage: "not-started" })],
     ["change-closed", changeInfo({ stage: "closed" })],
     ["change-paused", changeInfo({ paused: true })],
-    ["wrong-phase", changeInfo({ phase: { id: "build", kind: "build", iteration: 1 } })],
+    [
+      "wrong-phase",
+      changeInfo({ phase: { id: "build", kind: "build", iteration: 1, checks: [] } }),
+    ],
   ] as const)("Plan outside a plan phase is refused: %s", (code, change) => {
     const r = write([planned("form")], { change });
     expect(r).toMatchObject({ ok: false, error: { code } });
@@ -223,5 +227,26 @@ describe("lock and unlock", () => {
     expect(d.plan?.lock).toBeUndefined();
     expect(d.units).toEqual([]);
     expect(value(decideUnlock(planOf())).plan).toBeUndefined();
+  });
+});
+
+describe("needsAdvice", () => {
+  const stored = unitOf("form", {
+    classification: { difficulty: "low", tags: [], buildMode: "subagent", buildModeBy: "decider" },
+  });
+  const unchanged = { name: "form", difficulty: "low" as const, ...stored.contract };
+  const same = { digest: stored.digest, unitCount: 2, storedCount: 2 };
+
+  test("keeps what the port decided for the same contract, difficulty, tags and count", () => {
+    expect(needsAdvice(unchanged, stored, same)).toBe(false);
+  });
+
+  test.each([
+    ["contract", unchanged, { ...same, digest: "other" }],
+    ["difficulty", { ...unchanged, difficulty: "high" as const }, same],
+    ["tags", { ...unchanged, tags: ["backend" as const] }, same],
+    ["number of units", unchanged, { ...same, unitCount: 3 }],
+  ])("asks again for another %s", (_label, next, context) => {
+    expect(needsAdvice(next, stored, context)).toBe(true);
   });
 });
