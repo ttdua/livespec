@@ -1,11 +1,18 @@
 import { sqliteChangeRepositories } from "@livespec/changes";
-import type { ChangeId, Clock, ProjectId, Tracer } from "@livespec/contracts";
+import {
+  domainError,
+  type ChangeId,
+  type Clock,
+  type ProjectId,
+  type Tracer,
+} from "@livespec/contracts";
 import { docIssuesInUnit, draftInUnit } from "@livespec/durable-docs";
 import { createReferenceSearch } from "@livespec/references/server";
 import type {
   AnswerChecks,
   AnswerUnits,
   DefineGateConditions,
+  PlanApprovals,
   ReviewFindings,
 } from "@livespec/requests";
 import { findingsReportInUnit, sqliteReviewRepositories } from "@livespec/reviews";
@@ -26,6 +33,17 @@ type AnswerUnitsDeps = Readonly<{
   gateConditions?: DefineGateConditions;
 }>;
 
+const isWithoutEdits = (edits: unknown): boolean =>
+  edits === undefined || (Array.isArray(edits) && edits.length === 0);
+
+/** Accepts every plan as it is and refuses edits, which it cannot apply. */
+const unchangedPlan: PlanApprovals = {
+  prepare: async ({ edits }) =>
+    isWithoutEdits(edits)
+      ? { changes: [], apply: async () => {} }
+      : { refusal: domainError("invalid-edits", "edits of a plan cannot be applied yet") },
+};
+
 /** The answer checks reading only through `unit`, resolving references as the search does. */
 function checksIn(deps: AnswerUnitsDeps, unit: AppUnit): AnswerChecks {
   const db: Store = unit.trx;
@@ -44,6 +62,7 @@ function checksIn(deps: AnswerUnitsDeps, unit: AppUnit): AnswerChecks {
       ofPhase: (q) => findingsReportInUnit({ repos: sqliteReviewRepositories }, unit, q),
     },
     conditions: deps.gateConditions ?? defineGateConditionsOf({ documents: changes, docs }),
+    plans: unchangedPlan,
   };
 }
 

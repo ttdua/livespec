@@ -162,6 +162,43 @@ describe("Answer checks wiring", () => {
     expect(result).toBe("stale");
   });
 
+  test("edits of a plan are refused while they cannot be applied", async () => {
+    const w = await harness.briefed();
+    const capabilityId = await livingItem(w, "capability", {
+      name: "limits",
+      purpose: "Cap traffic",
+      paths: [],
+    });
+    const opened = await w.app.resolve(RequestsToken).open({
+      projectId: w.projectId,
+      kind: "plan-gate",
+      subject: { kind: "change", changeId: w.changeId },
+      origin: { phaseId: "plan", phaseKind: "plan", iteration: 1 },
+      asker: w.s1,
+      content: {
+        ask: "Approve the plan?",
+        whyNow: "The plan is written",
+        evidence: [{ kind: "capability", id: capabilityId, version: 1 }],
+        ifNotAnswered: { blocking: true, onLater: "It waits" },
+      },
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    const { id } = opened.value;
+    const contentVersion = await versionOf(w, id);
+    const answers = w.app.resolve(UserAnswersToken);
+    const edited = await answers.answer(id, {
+      optionId: "approve",
+      proposal: [{ unit: "u-api", difficulty: "high", tags: [], buildMode: "subagent" }],
+      contentVersion,
+    });
+    expect(edited).toMatchObject({
+      ok: false,
+      error: { code: "gate-conditions-unmet", details: { code: "invalid-edits" } },
+    });
+    expect((await viewOf(w, id)).state.stage).toBe("open");
+    expect(await approve({ w, id }, contentVersion)).toBe("ok");
+  });
+
   test("Define gate whose delta became invalid", async () => {
     const gate = await gated();
     await livingItem(gate.w, "glossary-term", { term: "Burst", definition: "A spike." });

@@ -165,11 +165,31 @@ export type ReviewedShapings = {
   ): Promise<TransactResult<T, DomainEvent>>;
 };
 
-/** The reads an answer is checked with, bound to the transaction that stores it. */
+/**
+ * A Plan gate approval that was checked: why it cannot be approved, or the lines its edits add to
+ * the answer and the write that applies them at the time of the answer.
+ */
+export type PreparedPlanApproval =
+  | Readonly<{ refusal: DomainError<string> }>
+  | Readonly<{ changes: readonly string[]; apply(at: Date): Promise<void> }>;
+
+export type PlanApprovals = {
+  /** Checks the plan of a Plan gate and the unread `edits` of its approval. Writes nothing. */
+  prepare(query: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    phaseId: string;
+    iteration: number;
+    edits: unknown;
+  }): Promise<PreparedPlanApproval>;
+};
+
+/** The ports an answer is checked with, bound to the transaction that stores it. */
 export type AnswerChecks = Readonly<{
   evidence: Pick<EvidenceResolver, "resolveMany">;
   findings: ReviewFindings;
   conditions: DefineGateConditions;
+  plans: PlanApprovals;
 }>;
 
 /** Checks and stores an answer to any request but a Shaping review. */
