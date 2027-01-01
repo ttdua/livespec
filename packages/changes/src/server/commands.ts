@@ -1,7 +1,7 @@
 import { domainError, err, type ChangeId, type Priority, type Span } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import type { Actor, Change } from "../domain/change.ts";
-import { requireOpen } from "../domain/decision.ts";
+import { requireOpen, type Decision } from "../domain/decision.ts";
 import {
   decideAbandon,
   decideDependencies,
@@ -13,6 +13,7 @@ import {
 import { validateNewChange, type NewChange } from "../domain/validate-change.ts";
 import { factsOf, readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { InsertConflict, appendContextInUnit, createValidatedInUnit } from "./in-unit.ts";
+import { messageEffect } from "./messages.ts";
 import { closeMainSession, logPortFailure } from "./port-effects.ts";
 import {
   fromDecision,
@@ -101,8 +102,16 @@ export async function appendContext(
 export const pause = (deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) =>
   simple(deps, span, id, actor, (c, { f }) => fromDecision(decidePause(c, f)));
 
+/** The effect of a Resume; one that ends a pause stores the message to the main agent. */
+function fromResume(before: Change, decision: Decision): Effect<Change> {
+  const effect = fromDecision(decision);
+  if (effect.next === undefined || effect.next.version === before.version) return effect;
+  const { id, version } = effect.next;
+  return { ...effect, effects: [messageEffect(id, { kind: "resumed", version })] };
+}
+
 export const resume = (deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) =>
-  simple(deps, span, id, actor, (c, { f }) => fromDecision(decideResume(c, f)));
+  simple(deps, span, id, actor, (c, { f }) => fromResume(c, decideResume(c, f)));
 
 export const setPriority = (
   deps: ChangesServiceDeps,

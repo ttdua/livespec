@@ -37,7 +37,7 @@ async function gatherStart(
     pin: pin.value,
     flow: flow.value,
     dependencyBlock: rules.value.dependencyBlock,
-    unmerged: await unmergedDependencies(deps, change),
+    unmerged: await unmergedDependencies(readRepo(deps), change),
   });
 }
 

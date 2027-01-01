@@ -1,4 +1,20 @@
 import type { ChangeId } from "@livespec/contracts";
+import type { Change, PhasePosition, TimelineStep } from "./change.ts";
+
+const isMerged = ({ state }: Change): boolean =>
+  state.stage === "closed" && state.outcome.kind === "merged";
+
+/** The dependencies of `change` that are not merged changes of `stored`, unknown ones included. */
+export function unmergedOf(change: Change, stored: readonly Change[]): readonly ChangeId[] {
+  const merged = new Set(stored.filter(isMerged).map((c) => c.id));
+  return change.dependsOn.filter((id) => !merged.has(id));
+}
+
+/** Whether `step` records that the change waited for a dependency in that phase iteration. */
+export const isWaitIn = (step: TimelineStep, phase: PhasePosition): boolean =>
+  step.kind === "dependency-wait" &&
+  step.phaseId === phase.phaseId &&
+  step.iteration === phase.iteration;
 
 /**
  * Returns the cycle that setting `dependsOn` on `changeId` would create, starting
