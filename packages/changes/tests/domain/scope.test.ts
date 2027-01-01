@@ -37,6 +37,7 @@ describe("scopeState", () => {
       unmerged: [],
       checkIssues: [],
       waitRecorded: false,
+      isPlanRevised: false,
     } as const;
     const next = (c: ReturnType<typeof startedAt>) => {
       const r = decideNextPhase(c, FLOW, opts, facts());

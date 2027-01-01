@@ -125,7 +125,7 @@ import {
   type DefineGateConditions,
   type ReviewFindings,
 } from "@livespec/requests";
-import { unitItemSource, type UnitReviews } from "@livespec/units";
+import { sqliteUnitRepositories, unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
@@ -212,6 +212,7 @@ import {
 import { lateResolver } from "./late-resolver.ts";
 import { guardedProjectUnitsOf, holderSourcesOf } from "./guarded-projects.ts";
 import { phaseEntriesOf } from "./phase-entries.ts";
+import { planRevisionsOf } from "./change-units.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
@@ -428,6 +429,7 @@ export function wireApp(a: AppAdapters): Scope {
       projects: projectRulesOf(r.resolve(ProjectsToken)),
       deltas: specDeltasOf(r.resolve(DurableDocsToken)),
       ...requestAdaptersOf(r, a),
+      plans: planRevisionsOf(sqliteUnitRepositories(r.resolve(StoreToken))),
       exitChecks: [
         a.unitsExitCheck ?? unitsExitCheck(r),
         a.reviewsExitCheck ?? reviewsExitCheck(r),

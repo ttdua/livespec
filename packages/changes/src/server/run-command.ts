@@ -36,9 +36,9 @@ export type Command<F, V> = Readonly<{
   /** Facts read through ports and the outer store; runs outside any unit. */
   gather(change: Change): Promise<ChangeResult<F>>;
   /**
-   * Runs inside the unit on the reloaded change; reads through `ctx.repo`, `ctx.gates` and
-   * `ctx.deltas` only. `ctx.stuck` and `ctx.closing` write in the unit, which commits even when
-   * the effect is a refusal.
+   * Runs inside the unit on the reloaded change; reads through `ctx.repo`, `ctx.gates`,
+   * `ctx.deltas` and `ctx.plans` only. `ctx.stuck`, `ctx.closing` and `ctx.gates.withdrawOpen`
+   * write in the unit, which commits even when the effect is a refusal.
    */
   decide(change: Change, facts: F, ctx: UnitContext): Effect<V> | Promise<Effect<V>>;
 }>;

@@ -11,6 +11,8 @@ export type ExitFacts = Readonly<{
   checkIssues: readonly ExitIssue[];
   /** A `dependency-wait` row exists for the current phase iteration. */
   waitRecorded: boolean;
+  /** The plan was revised after the other facts were read. */
+  isPlanRevised: boolean;
 }>;
 
 /** Whether the phase's gate must be approved before the change leaves it. */
@@ -32,6 +34,17 @@ function gateIssues(phase: FlowPhase, facts: ExitFacts): readonly ExitIssue[] {
       code: "gate-not-approved",
       message: `the ${phase.id} gate is not approved for this iteration`,
       subject: phase.id,
+    },
+  ];
+}
+
+function planIssues(phase: FlowPhase, facts: ExitFacts): readonly ExitIssue[] {
+  if (phase.kind !== "plan" || !facts.isPlanRevised) return [];
+  return [
+    {
+      source: "units",
+      code: "plan-changed",
+      message: "the plan was revised while its exit conditions were checked",
     },
   ];
 }
@@ -78,6 +91,7 @@ export function exitIssues(
   return [
     ...gateIssues(phase, facts),
     ...facts.checkIssues,
+    ...planIssues(phase, facts),
     ...dependencyIssues(flow, index, facts, merging),
   ];
 }

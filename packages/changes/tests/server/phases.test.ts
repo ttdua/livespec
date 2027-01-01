@@ -3,6 +3,7 @@ import { idOf, isRecord, type ChangeId } from "@livespec/contracts";
 import type { ExitIssue, Flow } from "../../src/domain/change.ts";
 import type { ReturnOutcome } from "../../src/server/changes-service.ts";
 import { createChangesService } from "../../src/server/changes-service.ts";
+import type { ChangeUnits } from "../../src/server/ports.ts";
 import { sqliteChangeRepositories } from "../../src/store/index.ts";
 import { FakeChangeUnits, FakeSpecDeltas } from "../fakes/ports.ts";
 import {
@@ -135,6 +136,135 @@ describe("Next phase", () => {
     expect(codeOf(await h.service.nextPhase(draft.id, "agent"))).toBe("not-started");
     must(await h.service.abandon(draft.id, "user"));
     expect(codeOf(await h.service.nextPhase(draft.id, "agent"))).toBe("change-closed");
+  });
+});
+
+describe("Facts read again in the transaction of the move", () => {
+  test("Plan written during the move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "plan");
+    h.plans.revise(change.id);
+    const check = h.exitCheck.issues.bind(h.exitCheck);
+    h.exitCheck.issues = async (input) => {
+      const issues = await check(input);
+      h.plans.revise(change.id);
+      return issues;
+    };
+    const result = await h.service.nextPhase(change.id, "agent");
+    expect(codeOf(result)).toBe("phase-incomplete");
+    expect(issuesOf(result).map((i) => [i.source, i.code])).toEqual([["units", "plan-changed"]]);
+    expect(phaseOf(must(await h.service.get(change.id))).phaseId).toBe("plan");
+    h.exitCheck.issues = check;
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("build");
+  });
+
+  test("Merged while the move is refused", async () => {
+    const h = await setup();
+    const a = await started(h, "a");
+    const b = await started(h, "b", { dependsOn: [a.id] });
+    await moveTo(h, a.id, "ship");
+    await moveTo(h, b.id, "plan");
+    h.gates.approve(a.id, "ship", 1);
+    let merges = 0;
+    const units: ChangeUnits = {
+      transact: async (work) => {
+        merges += 1;
+        if (merges === 1) must(await h.service.recordMerge(a.id, "abc"));
+        return h.deps.units.transact(work);
+      },
+    };
+    const service = createChangesService({ ...h.deps, units });
+    expect(phaseOf(must(await service.nextPhase(b.id, "agent"))).phaseId).toBe("build");
+    const rows = await h.service.timeline(b.id);
+    expect(rows.filter((s) => s.kind === "dependency-wait")).toEqual([]);
+  });
+});
+
+describe("Dependency merged while a merge is recorded", () => {
+  test("a dependency merged after the facts were read does not refuse the merge", async () => {
+    const h = await setup();
+    const a = await started(h, "a");
+    const b = await started(h, "b");
+    for (const { id } of [a, b]) {
+      await moveTo(h, id, "ship");
+      h.gates.approve(id, "ship", 1);
+    }
+    must(await h.service.setDependencies(b.id, [a.id], "user"));
+    let units = 0;
+    const transact: ChangeUnits["transact"] = async (work) => {
+      units += 1;
+      if (units === 1) must(await h.service.recordMerge(a.id, "a-sha"));
+      return h.deps.units.transact(work);
+    };
+    const service = createChangesService({ ...h.deps, units: { transact } });
+    expect(must(await service.recordMerge(b.id, "b-sha")).state.stage).toBe("closed");
+  });
+});
+
+describe("Gates of the phase that is left", () => {
+  test("Gate not needed any more", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const other = await started(h, "y");
+    h.deltas.add(change.id);
+    h.gates.request(change.id, "define");
+    h.gates.request(other.id, "define");
+    expect(codeOf(await h.service.nextPhase(change.id, "agent"))).toBe("phase-incomplete");
+    expect(h.gates.withdrawn).toEqual([]);
+    h.deltas.remove(change.id);
+    expect(phaseOf(must(await h.service.nextPhase(change.id, "agent"))).phaseId).toBe("plan");
+    expect(h.gates.withdrawn).toEqual([
+      { changeId: change.id, gate: "define", reason: "the change moved to plan" },
+    ]);
+    expect(h.gates.open).toEqual([{ changeId: other.id, gate: "define" }]);
+  });
+
+  test("Open gate of the phase that is left", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "plan");
+    h.gates.request(change.id, "plan");
+    moved(must(await returnTo(h, change.id, "define")));
+    expect(h.gates.open).toEqual([]);
+    expect(h.gates.withdrawn).toEqual([
+      { changeId: change.id, gate: "plan", reason: "the change returned to define" },
+    ]);
+  });
+
+  test("Return that does not move", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    for (let n = 1; n <= 3; n++) {
+      await moveTo(h, change.id, "build");
+      moved(must(await returnTo(h, change.id, "define")));
+    }
+    await moveTo(h, change.id, "build");
+    h.gates.request(change.id, "build");
+    expect(must(await returnTo(h, change.id, "define")).kind).toBe("stuck-raised");
+    expect(h.gates.open).toEqual([{ changeId: change.id, gate: "build" }]);
+  });
+
+  test("a move that cannot be stored leaves the gate open", async () => {
+    let isFull = false;
+    const h = await setup({
+      repos: (db) => {
+        const repo = sqliteChangeRepositories(db);
+        return {
+          ...repo,
+          save: async (change, expected) => {
+            if (isFull) throw new Error("disk full");
+            return repo.save(change, expected);
+          },
+        };
+      },
+    });
+    const change = await started(h, "x");
+    h.gates.request(change.id, "define");
+    isFull = true;
+    await expect(h.service.nextPhase(change.id, "agent")).rejects.toThrow("disk full");
+    expect(h.gates.open).toEqual([{ changeId: change.id, gate: "define" }]);
+    expect(h.gates.withdrawn).toEqual([]);
   });
 });
 

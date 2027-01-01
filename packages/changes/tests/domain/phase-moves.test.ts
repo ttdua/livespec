@@ -14,6 +14,7 @@ const OK: ExitFacts = {
   unmerged: [],
   checkIssues: [],
   waitRecorded: false,
+  isPlanRevised: false,
 };
 const finding: ExitIssue = {
   source: "review-findings",
@@ -56,6 +57,15 @@ describe("decideNextPhase", () => {
       expect.objectContaining({ kind: "phase-entered", phaseId: "build", iteration: 1 }),
     ]);
     expect(types(m.events)).toEqual(["change.phase-entered"]);
+  });
+
+  test("a plan revised since the facts were read fails a plan phase only", () => {
+    const revised = { ...OK, isPlanRevised: true };
+    const at = (phaseId: string) => decideNextPhase(startedAt(phaseId), FLOW, revised, facts());
+    expect(issuesOf(refused(at("plan")))).toEqual([
+      { source: "units", code: "plan-changed", message: expect.any(String) },
+    ]);
+    expect(moved(at("build")).change.state).toMatchObject({ phase: { phaseId: "review" } });
   });
 
   test("a phase entered again gets the next iteration", () => {

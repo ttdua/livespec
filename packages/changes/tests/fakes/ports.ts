@@ -14,6 +14,7 @@ import type { Kysely } from "kysely";
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../../src/domain/change.ts";
 import type { ChangesTables } from "../../src/store/schema.ts";
 import type {
+  BoundGates,
   BoundPorts,
   ChangeClosing,
   ChangeUnit,
@@ -26,6 +27,7 @@ import type {
   PackFlows,
   PhaseEntries,
   PhaseExitCheck,
+  PlanRevisions,
   ProjectRuleValues,
   ProjectRules,
   SpecDeltas,
@@ -70,6 +72,9 @@ export class FakeSpecDeltas implements SpecDeltas {
   add(changeId: ChangeId): void {
     this.present.add(changeId);
   }
+  remove(changeId: ChangeId): void {
+    this.present.delete(changeId);
+  }
   async has(changeId: ChangeId) {
     return this.present.has(changeId);
   }
@@ -77,7 +82,11 @@ export class FakeSpecDeltas implements SpecDeltas {
 
 const gateKey = (c: ChangeId, p: string, i: number) => `${c}|${p}|${i}`;
 
-export class FakeGateStatus implements GateStatus {
+/** Keeps approvals, escalations and open gates in memory. */
+export class FakeGateStatus implements GateStatus, BoundGates {
+  /** The open gates, oldest first. */
+  readonly open: { changeId: ChangeId; gate: string }[] = [];
+  readonly withdrawn: { changeId: ChangeId; gate: string; reason: string }[] = [];
   private readonly approvals = new Set<string>();
   private readonly escalations = new Set<string>();
   approve(changeId: ChangeId, phaseId: string, iteration: number): void {
@@ -86,11 +95,40 @@ export class FakeGateStatus implements GateStatus {
   escalate(changeId: ChangeId, phaseId: string, iteration: number): void {
     this.escalations.add(gateKey(changeId, phaseId, iteration));
   }
+  /** Opens a gate of the change, named `gate`. */
+  request(changeId: ChangeId, gate: string): void {
+    this.open.push({ changeId, gate });
+  }
+  /** Returns a function that undoes the withdrawals made since this call. */
+  checkpoint(): () => void {
+    const [open, withdrawn] = [[...this.open], [...this.withdrawn]];
+    return () => {
+      this.open.splice(0, this.open.length, ...open);
+      this.withdrawn.splice(0, this.withdrawn.length, ...withdrawn);
+    };
+  }
+  async withdrawOpen(changeId: ChangeId, reason: string) {
+    const kept = this.open.filter((g) => g.changeId !== changeId);
+    const closing = this.open.filter((g) => g.changeId === changeId);
+    this.open.splice(0, this.open.length, ...kept);
+    this.withdrawn.push(...closing.map((g) => ({ ...g, reason })));
+  }
   async approved(changeId: ChangeId, phaseId: string, iteration: number) {
     return this.approvals.has(gateKey(changeId, phaseId, iteration));
   }
   async escalated(changeId: ChangeId, phaseId: string, iteration: number) {
     return this.escalations.has(gateKey(changeId, phaseId, iteration));
+  }
+}
+
+/** The revision of each plan; a change has none until its first `revise`. */
+export class FakePlanRevisions implements PlanRevisions {
+  private readonly revisions = new Map<ChangeId, number>();
+  revise(changeId: ChangeId): void {
+    this.revisions.set(changeId, (this.revisions.get(changeId) ?? 0) + 1);
+  }
+  async current(changeId: ChangeId) {
+    return this.revisions.get(changeId);
   }
 }
 
@@ -324,20 +362,22 @@ export class FakeChangeUnits implements ChangeUnits {
     private readonly bound: Readonly<{
       stuck: FakeStuckRequests;
       closing?: FakeChangeClosing;
-      gates: BoundPorts["gates"];
+      gates: BoundGates & Partial<Pick<FakeGateStatus, "checkpoint">>;
       deltas: BoundPorts["deltas"];
+      plans?: PlanRevisions;
     }>,
   ) {}
 
   async transact<T>(work: (unit: ChangeUnit, bound: BoundPorts) => Promise<T>) {
-    const { stuck, gates, deltas, closing = new FakeChangeClosing() } = this.bound;
-    const restores = [stuck.checkpoint(), closing.checkpoint()];
+    const { stuck, gates, deltas } = this.bound;
+    const { closing = new FakeChangeClosing(), plans = new FakePlanRevisions() } = this.bound;
+    const restores = [stuck.checkpoint(), closing.checkpoint(), gates.checkpoint?.()];
     try {
       return await transact(this.db, this.clock, (uow: ChangeUnit) =>
-        work(uow, { stuck, closing, gates, deltas }),
+        work(uow, { stuck, closing, gates, deltas, plans }),
       );
     } catch (error) {
-      for (const restore of restores) restore();
+      for (const restore of restores) restore?.();
       throw error;
     }
   }

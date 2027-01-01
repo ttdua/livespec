@@ -12,6 +12,7 @@ import {
   FakeMainSessions,
   FakePackFlows,
   FakePhaseEntries,
+  FakePlanRevisions,
   FakeProjectRules,
   FakeSpecDeltas,
   FakeStuckRequests,
@@ -36,9 +37,14 @@ import { sqliteShipmentRepositories, type Shipment } from "@livespec/shipping";
 import { shipmentIn } from "@livespec/shipping/testing";
 import { attachProjectors } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import { changeUnitsOf } from "../../../apps/web/src/lib/server/composition/change-units.ts";
+import {
+  changeUnitsOf,
+  planRevisionsOf,
+} from "../../../apps/web/src/lib/server/composition/change-units.ts";
 import type { AppUnit } from "../../../apps/web/src/lib/server/composition/shapings-adapters.ts";
 import type { AppDatabase, Store } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { sqliteUnitRepositories } from "@livespec/units";
+import { planOf } from "../../../packages/units/tests/testing/builders.ts";
 import { MODULES } from "../support/app-modules.ts";
 
 const P = idOf("project", "p-1");
@@ -120,6 +126,7 @@ async function setup() {
     projects,
     deltas: new FakeSpecDeltas(),
     gates,
+    plans: new FakePlanRevisions(),
     exitChecks: [],
     signals: [],
     sessions: new FakeMainSessions(),
@@ -212,6 +219,44 @@ describe("changeUnitsOf", () => {
     });
 
     expect(value).toEqual({ before: [false, false], after: [true, true], otherIteration: false });
+  });
+
+  test("a move withdraws the open gates with it, or not at all", async () => {
+    const h = await setup();
+    const requests = sqliteRequestRepositories(h.db);
+    const gate = requestOf("g-1", {
+      kind: "ship-gate",
+      projectId: P,
+      subject: { kind: "change", changeId: A },
+    });
+    await requests.insert(gate, roundOf());
+    const withdrawn = h.units.transact(async (_unit, { gates }) => {
+      await gates.withdrawOpen(A, "the change moved");
+      throw new Error("boom");
+    });
+    await expect(withdrawn).rejects.toThrow("boom");
+    expect((await requests.get(gate.id))?.state.stage).toBe("open");
+    const before = h.bus.published.length;
+
+    must(await h.changes.returnToPhase(A, { phaseId: "build", reason: "more" }, "user"));
+
+    expect((await requests.get(gate.id))?.state).toMatchObject({
+      stage: "withdrawn",
+      reason: "the change returned to build",
+    });
+    expect(h.typesSince(before)).toContain("request.withdrawn");
+  });
+
+  test("the bound plans see the revision written in the same unit", async () => {
+    const h = await setup();
+    const { value } = await h.units.transact(async (unit, { plans }) => {
+      const trx: Store = (unit as AppUnit).trx;
+      const before = await plans.current(A);
+      await sqliteUnitRepositories(trx).savePlan(planOf({ changeId: A, revision: 4 }), 0);
+      return [before, await plans.current(A), await plans.current(B)];
+    });
+    expect(value).toEqual([undefined, 4, undefined]);
+    expect(await planRevisionsOf(sqliteUnitRepositories(h.db)).current(A)).toBe(4);
   });
 
   test("Abandon releases spec locks", async () => {

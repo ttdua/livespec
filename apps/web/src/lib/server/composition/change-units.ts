@@ -4,6 +4,7 @@ import type {
   ChangeClosing,
   ChangeUnits,
   ExitIssue,
+  PlanRevisions,
   StuckRaiser,
 } from "@livespec/changes";
 import type { Clock, DomainError, IdGenerator } from "@livespec/contracts";
@@ -16,6 +17,7 @@ import {
 import {
   gateApprovedInUnit,
   raiseIterationStuckInUnit,
+  withdrawOpenGatesInUnit,
   type InUnitDeps,
   type RequestOrigin,
 } from "@livespec/requests";
@@ -27,6 +29,7 @@ import {
   type ShipInUnitDeps,
 } from "@livespec/shipping";
 import { transact } from "@livespec/store";
+import { planRevisionInUnit, sqliteUnitRepositories, type UnitRepository } from "@livespec/units";
 import * as v from "valibot";
 import { changeIn } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
@@ -106,15 +109,21 @@ function closingIn(deps: DocsInUnitDeps, unit: AppUnit): ChangeClosing {
   };
 }
 
-/** The approval of a gate as the unit sees it. */
+/** The gates of a change, read and written through `unit`. */
 export function boundGatesOf(requests: InUnitDeps, unit: AppUnit): BoundGates {
   return {
     approved: (changeId, phaseId, iteration) =>
       gateApprovedInUnit(requests, unit, changeId, phaseId, iteration),
+    withdrawOpen: (changeId, reason) => withdrawOpenGatesInUnit(requests, unit, changeId, reason),
   };
 }
 
-/** Changes, their docs, gates, shipments and Stuck requests in one transaction of the app database. */
+/** The stored plan revisions, for reads outside any transaction. */
+export function planRevisionsOf(units: Pick<UnitRepository, "plan">): PlanRevisions {
+  return { current: async (changeId) => (await units.plan(changeId))?.revision };
+}
+
+/** Changes, their docs, plans, gates, shipments and Stuck requests in one transaction of the app database. */
 export function changeUnitsOf(deps: {
   store: Store;
   clock: Clock;
@@ -129,6 +138,10 @@ export function changeUnitsOf(deps: {
           closing: closingIn(deps, unit),
           gates: boundGatesOf(deps.requests, unit),
           deltas: { has: (changeId) => hasDeltaInUnit(unit, changeId) },
+          plans: {
+            current: (changeId) =>
+              planRevisionInUnit({ repos: sqliteUnitRepositories }, unit, changeId),
+          },
         }),
       ),
   };

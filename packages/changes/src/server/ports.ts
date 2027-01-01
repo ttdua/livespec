@@ -189,8 +189,17 @@ export type ChangeClosing = {
   }): Promise<"done" | "merge-in-progress">;
 };
 
-/** The approval of a gate, as the unit sees it. */
-export type BoundGates = Pick<GateStatus, "approved">;
+/** The gates of a change, read and written in the unit. */
+export type BoundGates = Pick<GateStatus, "approved"> & {
+  /** Withdraws every open gate of the change with `reason`. */
+  withdrawOpen(changeId: ChangeId, reason: string): Promise<void>;
+};
+
+/** The revision of a change's plan, which rises whenever the plan is revised. */
+export type PlanRevisions = {
+  /** Absent when the change has no plan. */
+  current(changeId: ChangeId): Promise<number | undefined>;
+};
 
 /** The ports that read and write in the unit they were handed out with. */
 export type BoundPorts = Readonly<{
@@ -198,6 +207,7 @@ export type BoundPorts = Readonly<{
   closing: ChangeClosing;
   gates: BoundGates;
   deltas: SpecDeltas;
+  plans: PlanRevisions;
 }>;
 
 export type ChangeUnits = {
