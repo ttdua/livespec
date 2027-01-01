@@ -1,3 +1,7 @@
+## Purpose
+
+The main views of the Shaping review and the Define gate in the request dialog. They show the user the whole brief or spec an approval covers, let the user edit a proposed change and comment on single items, and make sure that an answer is given on the content shown.
+
 ## ADDED Requirements
 
 ### Requirement: Shaping review view
