@@ -177,6 +177,14 @@ const releasedChanges = {
   ),
 };
 
+// Before the unit versions migration (202701110000), for the same reason as `releasedDocs`.
+const releasedUnits = {
+  module: unitsMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(unitsMigrations.migrations).filter(([name]) => name < "202701110000"),
+  ),
+};
+
 // The forge module as an older data directory had it, before the scope report migration.
 // The ack-line migration (202612260000) is newer than the other modules' tables, so older directories lack it.
 const releasedInputs = {
@@ -1080,7 +1088,7 @@ describe("composeApp", () => {
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
-      unitsMigrations,
+      releasedUnits,
       reviewsMigrations,
       scoutsMigrations,
       releasedFixLoop,
@@ -1252,7 +1260,7 @@ describe("composeApp", () => {
       sessionsBeforeTurns,
       shapingsBeforeChangeIssues,
       requestsMigrations,
-      unitsMigrations,
+      releasedUnits,
       orchestratorBeforeRoutedAttempt,
     ]);
     await store.destroy();
@@ -1284,7 +1292,7 @@ describe("composeApp", () => {
       sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
-      unitsMigrations,
+      releasedUnits,
       reviewsMigrations,
       scoutsMigrations,
       orchestratorBeforeClarifications,
@@ -1418,7 +1426,7 @@ describe("composeApp", () => {
       releasedSessions,
       shapingsMigrations,
       requestsMigrations,
-      unitsMigrations,
+      releasedUnits,
       reviewsMigrations,
       scoutsMigrations,
       releasedFixLoop,

@@ -57,13 +57,13 @@ type About = {
   readonly changeId: ChangeId;
   readonly unitId?: UnitId;
   readonly sessionId?: SessionId;
-  readonly planVersion: number;
+  readonly unitVersion?: number;
 };
 
 /** The change, its current phase as the origin, and the change and unit as evidence. */
 async function aboutChange(
   uow: AppUnit,
-  { changeId, unitId, sessionId, planVersion }: About,
+  { changeId, unitId, sessionId, unitVersion }: About,
 ): Promise<
   | {
       subject: NewRequest["subject"];
@@ -75,9 +75,10 @@ async function aboutChange(
   const change = await changeIn(uow, changeId);
   if (change?.state.stage !== "started") return undefined;
   const { phaseId, kind, iteration } = change.state.phase;
-  // A unit is indexed at its plan's version (see `unitItemSource`).
   const unit: NewRequest["content"]["evidence"] =
-    unitId === undefined ? [] : [{ kind: "unit", id: unitId, version: planVersion }];
+    unitId === undefined || unitVersion === undefined
+      ? []
+      : [{ kind: "unit", id: unitId, version: unitVersion }];
   return {
     subject: { kind: "change", changeId, ...(unitId === undefined ? {} : { unitId }) },
     origin: {

@@ -95,13 +95,13 @@ function baseIssue(unit: Unit, plan: UnitPlan | undefined, runs: readonly BaseRu
   return undefined;
 }
 
-function sizeIssues(
+/** The size limits the plan exceeds; a change without a spec delta has none. */
+export function sizeIssues(
   units: readonly Unit[],
   spec: SpecFacts,
   limits: PlanLimitFacts,
-  waived: boolean,
 ): PlanIssue[] {
-  if (!spec.hasDelta || waived) return [];
+  if (!spec.hasDelta) return [];
   const out: PlanIssue[] = [];
   const count = active(units).length;
   if (count > limits.maxUnits) {
@@ -128,8 +128,12 @@ export type PlanIssueFacts = {
   readonly plan: UnitPlan | undefined;
 };
 
-/** Issues of the core checks the phase names, and only those. */
+/**
+ * Issues of the core checks the phase names, and only those; none once the gate is approved,
+ * because the approval checked the plan and closed it.
+ */
 export function planIssues(f: PlanIssueFacts): readonly PlanIssue[] {
+  if (f.gateApproved) return [];
   const named = new Set(f.checks);
   return [
     ...(named.has("units-format") ? formatIssues(f.units, f.spec) : []),
@@ -145,7 +149,7 @@ export function planIssues(f: PlanIssueFacts): readonly PlanIssue[] {
     ...(named.has("verify-red-on-base")
       ? active(f.units).flatMap((u) => baseIssue(u, f.plan, f.baseRuns) ?? [])
       : []),
-    ...(named.has("size-limits") ? sizeIssues(f.units, f.spec, f.limits, f.gateApproved) : []),
+    ...(named.has("size-limits") ? sizeIssues(f.units, f.spec, f.limits) : []),
   ];
 }
 

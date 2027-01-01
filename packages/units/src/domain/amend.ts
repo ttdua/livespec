@@ -140,6 +140,7 @@ function applied(f: ApplyFacts, a: Amendment): Unit | undefined {
     id: f.newId,
     changeId: a.changeId,
     name: a.unitName,
+    version: 1,
     position: f.units.length,
     contract,
     classification: classificationOf(planned, undefined, f.advised),

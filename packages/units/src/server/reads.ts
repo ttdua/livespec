@@ -7,6 +7,7 @@ import {
   type OnBranch,
 } from "../domain/checks.ts";
 import type { BaseRunFact } from "../domain/facts.ts";
+import { planReasons, type PlanReason } from "../domain/review.ts";
 import { mergeShaOf } from "../domain/status.ts";
 import type {
   BaseRunView,
@@ -73,14 +74,13 @@ export type ExitQuery = {
   readonly iteration: number;
 };
 
-/** The issues of the core checks a plan phase names; the size limit waiver is the gate's. */
+/** The issues of the core checks a plan phase names, unless its gate is approved. */
 async function planExitIssues(
   deps: UnitsServiceDeps,
   q: ExitQuery,
   state: UnitsState,
 ): Promise<readonly PlanIssue[]> {
   const { changeId } = q;
-  const sized = q.phase.checks.includes("size-limits");
   return planIssues({
     checks: q.phase.checks,
     units: state.units,
@@ -88,7 +88,25 @@ async function planExitIssues(
     spec: await deps.spec.of(changeId),
     limits: await deps.limits.of(changeId),
     baseRuns: await baseRunsOf(deps, changeId),
-    gateApproved: sized && (await deps.gates.approved(changeId, q.phase.id, q.iteration)),
+    gateApproved: await deps.gates.approved(changeId, q.phase.id, q.iteration),
+  });
+}
+
+/** Why the plan of a change in a phase of kind `plan` needs the user; nothing otherwise. */
+export async function planReview(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+): Promise<readonly PlanReason[]> {
+  const phase = (await deps.changes.get(changeId))?.phase;
+  if (phase?.kind !== "plan") return [];
+  const { plan, units } = await readState(deps, changeId);
+  if (plan === undefined) return [];
+  return planReasons({
+    checks: phase.checks,
+    units,
+    spec: await deps.spec.of(changeId),
+    limits: await deps.limits.of(changeId),
+    gateApproved: await deps.gates.approved(changeId, phase.id, phase.iteration),
   });
 }
 

@@ -69,7 +69,7 @@ async function openAndDecide(
   if (!checked.ok) return checked;
   if (!plan) return refuse("plan-not-locked", "the plan is not locked");
   const key = amendmentKey(plan.changeId, state, r.unitName);
-  const existingUnitId = r.op === "add" ? undefined : units.find((u) => u.name === r.unitName)?.id;
+  const existing = r.op === "add" ? undefined : units.find((u) => u.name === r.unitName);
   const opened = await open.openAmendment({
     projectId: plan.projectId,
     changeId: plan.changeId,
@@ -77,8 +77,7 @@ async function openAndDecide(
     op: r.op,
     reason: r.reason,
     key,
-    planVersion: plan.version + 1,
-    ...(existingUnitId === undefined ? {} : { unitId: existingUnitId }),
+    ...(existing === undefined ? {} : { unitId: existing.id, unitVersion: existing.version }),
     ...(sessionId === undefined ? {} : { sessionId }),
   });
   if (!opened.ok) {

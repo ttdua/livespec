@@ -4,6 +4,8 @@ export interface UnitPlanTable {
   project_id: string;
   change_name: string;
   version: number;
+  revision: number;
+  revised_at: number;
   base_sha: string | null;
   lock: string | null;
 }
@@ -13,6 +15,7 @@ export interface UnitTable {
   id: string;
   change_id: string;
   name: string;
+  version: number;
   position: number;
   contract: string;
   classification: string;
@@ -41,9 +44,17 @@ export interface UnitAmendmentTable {
   state: string;
 }
 
+/** Row of `unit_base_report`: the awaited message about the base runs of a plan. */
+export interface UnitBaseReportTable {
+  change_id: string;
+  seq: number;
+  state: string;
+}
+
 export interface UnitsTables {
   unit_plan: UnitPlanTable;
   unit: UnitTable;
   unit_receipt: UnitReceiptTable;
   unit_amendment: UnitAmendmentTable;
+  unit_base_report: UnitBaseReportTable;
 }

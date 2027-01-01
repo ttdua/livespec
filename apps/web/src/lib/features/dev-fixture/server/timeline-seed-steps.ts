@@ -115,6 +115,7 @@ export async function storePlan(
       id: ports.ids.next("unit"),
       changeId,
       name: plannedUnit.name,
+      version: 1,
       position,
       contract,
       classification: {
@@ -130,7 +131,15 @@ export async function storePlan(
     };
   });
   const lock = { at: ports.clock.now(), phaseId: "build", iteration: 1 };
-  const plan = { changeId, projectId, changeName: change.name, version: 1, lock };
+  const plan = {
+    changeId,
+    projectId,
+    changeName: change.name,
+    version: 1,
+    revision: 1,
+    revisedAt: lock.at,
+    lock,
+  };
   if (!(await ports.units.savePlan(plan, 0))) throw new Error("seed: the plan is already stored");
   await ports.units.putUnits(units);
   return new Map(units.map((unit) => [unit.name, unit]));

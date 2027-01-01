@@ -141,8 +141,8 @@ export type UnitRequestOpener = {
     reason: string;
     sessionId?: SessionId;
     key: string;
-    /** The plan version the transaction is about to write. */
-    planVersion: number;
+    /** The version of the unit; absent for an `add`, which has no unit yet. */
+    unitVersion?: number;
   }): Async<RequestId, "invalid-request">;
   /** Rejects when the request cannot be opened. */
   raiseStuck(req: {
@@ -152,8 +152,8 @@ export type UnitRequestOpener = {
     unitName: string;
     rounds: number;
     key: string;
-    /** The plan version the transaction is about to write. */
-    planVersion: number;
+    /** The version of the stuck unit. */
+    unitVersion: number;
   }): Promise<RequestId>;
   /** Withdraws an open request with `reason`; does nothing for a closed or unknown one. */
   withdrawStuck(requestId: RequestId, reason: string): Promise<void>;

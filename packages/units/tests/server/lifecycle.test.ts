@@ -86,7 +86,10 @@ describe("attachUnitsLifecycle", () => {
   test("the same phase records the fresh iteration", async () => {
     must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.setChange(
-      changeInfo({ phase: { id: "build", kind: "build", iteration: 2 }, pastPlan: true }),
+      changeInfo({
+        phase: { id: "build", kind: "build", iteration: 2, checks: [] },
+        pastPlan: true,
+      }),
     );
     await publish(entered("build"));
     expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "build", iteration: 2 });
@@ -146,7 +149,7 @@ describe("attachUnitsLifecycle", () => {
     await publish(entered("build"));
     h.setChange({
       ...(await h.deps.changes.get(CHANGE))!,
-      phase: { id: "p2", kind: "plan", iteration: 1 },
+      phase: { id: "p2", kind: "plan", iteration: 1, checks: [] },
     });
     expect(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" })).toMatchObject({
       ok: false,

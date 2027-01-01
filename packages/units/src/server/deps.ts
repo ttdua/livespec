@@ -48,7 +48,7 @@ export type { UnitsUnit };
 export const readRepo = (deps: UnitsServiceDeps): UnitRepository => deps.repos(deps.db);
 
 /** Repository bound to the unit's transaction. */
-export function unitRepo(deps: UnitsServiceDeps, uow: UnitsUnit): UnitRepository {
+export function unitRepo(deps: Pick<UnitsServiceDeps, "repos">, uow: UnitsUnit): UnitRepository {
   // Widened to the store type first: a `Transaction` does not narrow to fewer tables directly.
   const trx: Kysely<UnitsDb> = uow.trx;
   return deps.repos(trx);

@@ -378,6 +378,7 @@ export async function seedInlineUnit(
         id: idOf("unit", `unit-${unit.name}`),
         changeId,
         name: unit.name,
+        version: 1,
         position: 0,
         contract: {
           covers: [],

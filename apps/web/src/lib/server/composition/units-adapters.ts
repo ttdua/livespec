@@ -30,11 +30,12 @@ async function infoOf(change: Change, flows: Pick<PackFlows, "flow">): Promise<C
   if (state.stage === "closed") return { ...base, stage: "closed", paused: false, pastPlan: false };
   const { phaseId, kind, iteration } = state.phase;
   const flow = await flows.flow(state.pin.versionId);
+  const checks = flow?.phases.find((p) => p.id === phaseId)?.checks ?? [];
   return {
     ...base,
     stage: "started",
     paused: state.paused,
-    phase: { id: phaseId, kind, iteration },
+    phase: { id: phaseId, kind, iteration, checks },
     pastPlan: isPastPlan(flow, phaseId),
     pinVersionId: state.pin.versionId,
   };

@@ -523,7 +523,7 @@ describe("attempt events and the budget", () => {
     expect(versions).toHaveLength(2 + 10);
     const version = (await h.repo().plan(CHANGE))!.version;
     expect(versions.at(-1)).toBe(version);
-    expect(h.requests.stuck[0]).toMatchObject({ planVersion: version, unitName: "form" });
+    expect(h.requests.stuck[0]).toMatchObject({ unitVersion: 1, unitName: "form" });
   });
 
   test("Failed Stuck request records no round", async () => {

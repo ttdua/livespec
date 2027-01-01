@@ -68,7 +68,7 @@ const ORCH_MODEL: ModelRef = { agentId: idOf("agent", "a0"), modelId: "orch-mode
 const FLOW: Flow = {
   phases: [
     { id: "define", kind: "specify", gate: "human", checks: [] },
-    { id: "plan", kind: "plan", gate: "escalating", checks: [] },
+    { id: "plan", kind: "plan", gate: "escalating", checks: ["size-limits"] },
     { id: "build", kind: "build", gate: "self", checks: [] },
   ],
   changeIterations: 3,
@@ -149,7 +149,7 @@ describe("ChangeFacts", () => {
       name: "per-ip-cap",
       stage: "started",
       paused: false,
-      phase: { id: "plan", kind: "plan", iteration: 2 },
+      phase: { id: "plan", kind: "plan", iteration: 2, checks: ["size-limits"] },
       pastPlan: false,
       pinVersionId: "v1",
     });
@@ -792,7 +792,7 @@ describe("UnitRequests", () => {
     reason: "the verify command is wrong",
     sessionId: S1,
     key: "amend:c1:form:1",
-    planVersion: 7,
+    unitVersion: 7,
   } as const;
   const add = {
     projectId: P1,
@@ -801,7 +801,6 @@ describe("UnitRequests", () => {
     op: "add",
     reason: "missing unit",
     key: "amend:c1:extra:1",
-    planVersion: 7,
   } as const;
   const stuck = {
     projectId: P1,
@@ -810,7 +809,7 @@ describe("UnitRequests", () => {
     unitName: "form",
     rounds: 5,
     key: "stuck:u1:0",
-    planVersion: 7,
+    unitVersion: 7,
   };
 
   test("openAmendment opens an amendment with approve/reject, change and unit evidence, the change origin", async () => {

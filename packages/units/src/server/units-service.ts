@@ -6,7 +6,8 @@ import type { UnitsServiceDeps } from "./deps.ts";
 import * as evidence from "./evidence-commands.ts";
 import type { EvidenceContext } from "./evidence-commands.ts";
 import * as plan from "./plan-commands.ts";
-import { exitIssues, listUnits, type ExitQuery } from "./reads.ts";
+import { exitIssues, listUnits, planReview, type ExitQuery } from "./reads.ts";
+import type { PlanReason } from "../domain/review.ts";
 import { resumeAnswers } from "./resume-answers.ts";
 
 export type WritePlanContext = {
@@ -37,6 +38,8 @@ export type UnitsService = {
     ctx: AmendmentContext,
   ): Async<Amendment, UnitsErrorCode>;
   exitIssues(q: ExitQuery): Promise<readonly PlanIssue[]>;
+  /** Why the plan needs the user, derived on read; nothing outside a plan phase or without a plan. */
+  planReview(changeId: ChangeId): Promise<readonly PlanReason[]>;
   listUnits(changeId: ChangeId): Promise<UnitsView>;
   /**
    * Ends the stuck episodes that are over and applies the answers and withdrawals the event
@@ -60,6 +63,10 @@ export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
     exitIssues: (q) =>
       deps.tracer.span("units.exitIssues", () => exitIssues(deps, q), {
         "change.id": q.changeId,
+      }),
+    planReview: (changeId) =>
+      deps.tracer.span("units.planReview", () => planReview(deps, changeId), {
+        "change.id": changeId,
       }),
     listUnits: (changeId) =>
       deps.tracer.span("units.listUnits", () => listUnits(deps, changeId), {
