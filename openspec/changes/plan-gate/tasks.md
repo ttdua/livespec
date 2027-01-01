@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 A version per unit and a revision of the plan, with the migration
-- [ ] 1.2 Storage-free entry for the edits of a classification
-- [ ] 1.3 Reasons to ask for the Plan gate; no checks for an approved plan
+- [x] 1.1 A version per unit and a revision of the plan, with the migration
+- [x] 1.2 Storage-free entry for the edits of a classification
+- [x] 1.3 Reasons to ask for the Plan gate; no checks for an approved plan
 
 ## 2. Reads inside a caller's transaction
 
