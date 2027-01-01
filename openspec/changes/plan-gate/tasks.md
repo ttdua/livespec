@@ -10,8 +10,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Durable docs: living docs and docs with a delta
-- [ ] 2.2 Verify runner: runs of a change
+- [x] 2.1 Durable docs: living docs and docs with a delta
+- [x] 2.2 Verify runner: runs of a change
 
 ## 3. Requests: gates and the iterations cap
 
