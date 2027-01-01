@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `define-gate-review`
-**Iteration**: `2`
-**Applied at**: `2026-12-31 23:35`
+**Iteration**: `3`
+**Applied at**: `2027-01-01 07:09`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task and final review: `superspec.task-reviewer`)
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `d5251323..23877c10` (the commit of this receipt follows it); iteration 2 is `efb2a521..23877c10`
-- **Count**: `60`, lane merges included
+- **Range**: `d5251323..5b722a33` (the commit of this receipt follows it); iteration 2 is `efb2a521..23877c10`, iteration 3 `c3582724..5b722a33`
+- **Count**: `69`, lane merges included
 - Nothing is pushed.
 
 ---
@@ -33,7 +33,7 @@
 
 ## Checks
 
-All on `23877c10`, one after the other under `caffeinate`. After it only documents changed.
+All on `23877c10` (iteration 2), one after the other under `caffeinate`. The full run after iteration 3 is recorded in verify.md.
 
 | Check | Result |
 |---|---|
@@ -52,7 +52,14 @@ The first verify failed (`91ebdba1`): the raw text of a Define gate left out a f
 - **Root cause:** `raw-files.ts` replaced each reference by its label before it compared the texts. It came from a ruling of the parent in Task 7, made to keep ids off the screen.
 - **Fix:** the stored texts are compared; labels are put in only for showing, and a line that reads the same says `reference changed`. No id reaches the page.
 - With it: the three notices of a gate are asserted on the screen, the remote tests send a request of another kind, "Approval without words" is asserted on the created change, one JSDoc, one sentence of `design.md` and one scenario were corrected.
-- The pairing of lines was quadratic: a rewritten block of 3000 lines took over 12 s. It is linear now.
+- The pairing of lines was quadratic: a rewritten block of 3000 lines took over 12 s. It no longer is.
+
+### Iteration 3
+
+The second verify passed with two warnings (`2b67d997`); the user chose to fix them before finalize.
+
+- A line that moved and changed its reference said nothing about the reference. Removed and added lines are now paired over all shown files, the closest first: in the same replaced part, stored alike anywhere, reading alike in the same file, then in another. A renamed capability, which moves its lines to another file, is covered.
+- Two test files failed in one process, because a stored question left the shared fixture filled. The fixture is emptied before the app is disposed.
 
 ### Run with a real agent
 
@@ -115,7 +122,7 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 
 **Spec changes made during apply**
 - `change-lifecycle` "Creating a change": the context package may hold notes; the code already took them.
-- `ui-review-shaping-define` "Differences of changed items": a line whose reference changed says so, with the scenario "Only a reference changes"; `ui-request-frame` "Small and large delta" names the one more batch its requirement allows (iteration 2).
+- `ui-review-shaping-define` "Differences of changed items": a line whose reference changed says so, with the scenario "Only a reference changes"; `ui-request-frame` "Small and large delta" names the one more batch its requirement allows (iteration 2); "Differences of changed items" covers moved lines too, with the scenario "Moved line with another reference" (iteration 3).
 - `ui-review-shaping-define` "Rename and approve": the priority is checked in the review, the board lists the name. The row of the board is fixed by `ui-board` "Board row content" and shows no priority. Decided on the owner's instruction to follow the business rules.
 
 ---
@@ -135,6 +142,7 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 | 9 | `define-gate-review--task-9` | `681396f6..87b0301c` | PASS after 1 fix round | `95542361` |
 | 10 | `define-gate-review--task-10` | `a86146b0..f77bed30` | CHANGES_REQUESTED for the priority on the board only; settled by the spec change above | `dd2d3a64` |
 | Iteration 2 | `define-gate-review--iter-2` | `efb2a521..41461bfc` | PASS; `41461bfc` read by the parent only | `23877c10` |
+| Iteration 3 | `define-gate-review--iter-3` | `c3582724..6af3a337` | PASS after 2 fix rounds | `5b722a33` |
 | Final review | `define-gate-review--fixes` | `d5251323..dd2d3a64`, fixes `57471a61..99ad58fd` | PASS, fixes PASS | `0dd30d21` |
 
 - Read by the parent only: `c1b15105` (it restores `packages/requests` to the reviewed state), `2879f046` and `f77bed30` (small findings of passed reviews).
@@ -156,7 +164,7 @@ On the tree of `57471a61`, before the fixes of the final review: `pi-acp` with `
 
 - An answer covers the living items a delta changes only while the app fixes `specConcurrency` to `lock`. When `detect` becomes selectable, their versions have to count (design D12).
 - A requirement whose scenarios only changed their order reads `Changed` with every scenario unchanged; the raw text shows it.
-- Raw text: a line that moved and changed its reference at the same time reads as moved only; it is still shown as removed and added.
+- Raw text: a new line that happens to read like a removed line of another requirement, with no closer candidate, says that its reference changed. Identical lines removed in two places, of which one moved, can be paired the wrong way round.
 - Entries: a reference that changed only its version shows as two chips that read the same, one removed and one added.
 - The stored text of a replaced brief can show the id of a change that does not exist. It was so before.
 - A blank comment can stay in the draft when the dialog closes while its box has the focus; it is never sent.
