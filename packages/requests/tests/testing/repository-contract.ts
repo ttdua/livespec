@@ -115,6 +115,13 @@ export function describeRequestRepositoryContract(label: string, setup: Setup): 
       expect(await repo.byKey(idOf("project", "p2"), "k1")).toBeUndefined();
     });
 
+    test("byChangeKey finds by change and key", async () => {
+      await repo.insert(requestOf("a"), roundOf(), "k1");
+      expect((await repo.byChangeKey(C1, "k1"))?.id).toBe(idOf("request", "a"));
+      expect(await repo.byChangeKey(C1, "other")).toBeUndefined();
+      expect(await repo.byChangeKey(idOf("change", "c9"), "k1")).toBeUndefined();
+    });
+
     test("save with a stale version returns false and writes nothing", async () => {
       await repo.insert(requestOf("a"), roundOf());
       const next = requestOf("a", { version: 2, round: 2 });

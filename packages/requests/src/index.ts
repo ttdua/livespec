@@ -33,10 +33,13 @@ export {
   openInUnit,
   raiseIterationStuckInUnit,
   withdrawInUnit,
+  withdrawOpenGatesInUnit,
+  type RaisedStuck,
 } from "./server/in-unit.ts";
 export {
   createRequestsService,
   type IterationStuck,
+  type IterationStuckState,
   type OpenBlocking,
   type RequestQueries,
   type RequestsService,

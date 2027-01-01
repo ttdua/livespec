@@ -36,6 +36,8 @@ export type ItemRef =
 export type RequestRepository = {
   get(id: RequestId): Promise<Request | undefined>;
   byKey(projectId: ProjectId, key: string): Promise<Request | undefined>;
+  /** The request of the change stored with that idempotency key. */
+  byChangeKey(changeId: ChangeId, key: string): Promise<Request | undefined>;
   /** The open gate request of `kind` with that origin. */
   openGate(
     kind: RequestKind,

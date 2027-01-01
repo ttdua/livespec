@@ -304,7 +304,7 @@ export async function raiseStuckStored(h: Harness, cap: IterationStuck): Promise
     raiseIterationStuckInUnit(h.deps, unit, cap),
   );
   await publishAfterCommit(h.bus, events, h.logger);
-  return value;
+  return value.id;
 }
 
 /** Withdraws directly, bypassing the lifecycle. */

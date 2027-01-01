@@ -9,6 +9,7 @@ import {
   openInUnit,
   raiseIterationStuckInUnit,
   withdrawInUnit,
+  withdrawOpenGatesInUnit,
 } from "../../src/server/in-unit.ts";
 import type { IterationStuck } from "../../src/server/requests-service.ts";
 import { validateNewRequest } from "../../src/validate/validate-request.ts";
@@ -25,6 +26,7 @@ import {
   raiseStuckStored,
   setupRequests,
   shapingReview,
+  withdrawStored,
   type Harness,
 } from "./test-support.ts";
 
@@ -201,6 +203,22 @@ describe("raiseIterationStuckInUnit", () => {
     expect(await raiseStuckStored(h, cap({ iterations: 5 }))).not.toBe(first);
   });
 
+  test("says whether the request is stored, the first or asked again", async () => {
+    const first = (await raise(cap())).value;
+    const second = (await raise(cap())).value;
+    expect(first.was).toBe("first");
+    expect(second).toEqual({ id: first.id, was: "stored" });
+    await answerStored(h, first.id, "stop");
+    const third = (await raise(cap())).value;
+    expect(third.was).toBe("again");
+    expect(third.id).not.toBe(first.id);
+    expect((await h.repo().byKey(P1, "stuck:c1:4:2"))?.id).toBe(third.id);
+    await withdrawStored(h, third.id);
+    const fourth = (await raise(cap())).value;
+    expect(fourth.was).toBe("again");
+    expect((await h.repo().byKey(P1, "stuck:c1:4:3"))?.id).toBe(fourth.id);
+  });
+
   test("cites the current change version as evidence", async () => {
     const id = await raiseStuckStored(h, cap({ changeVersion: 5 }));
     const r = present(await h.repo().get(id), "stuck request");
@@ -247,5 +265,55 @@ describe("withdrawInUnit", () => {
 
     expect([...closed.events, ...unknown.events]).toEqual([]);
     expect(await h.repo().get(asked.id)).toEqual(answered);
+  });
+});
+
+describe("withdrawOpenGatesInUnit", () => {
+  const withdrawGates = () =>
+    inUnit((unit) => withdrawOpenGatesInUnit(h.deps, unit, C1, "the change moved"));
+
+  test("Open gate and question", async () => {
+    const planGate = must(await h.service.open(gate("plan-gate")));
+    const asked = must(await h.service.open(question()));
+
+    const { events } = await withdrawGates();
+
+    expect(present(await h.repo().get(planGate.id), "gate").state).toEqual({
+      stage: "withdrawn",
+      reason: "the change moved",
+      at: h.clock.now(),
+    });
+    expect(events.map((e) => [e.type, e.payload])).toEqual([
+      ["request.withdrawn", { requestId: planGate.id }],
+    ]);
+    expect(await h.repo().get(asked.id)).toEqual(asked);
+  });
+
+  test("Rolled back with the caller", async () => {
+    const planGate = must(await h.service.open(gate("plan-gate")));
+    const run = inUnit(async (unit) => {
+      await withdrawOpenGatesInUnit(h.deps, unit, C1, "the change moved");
+      throw new Error("boom");
+    });
+    await expect(run).rejects.toThrow("boom");
+    expect(await h.repo().get(planGate.id)).toEqual(planGate);
+  });
+
+  test("a gate of another iteration that awaits a revision is withdrawn too", async () => {
+    const awaiting = must(await h.service.open(gate("define-gate")));
+    await h
+      .repo()
+      .save(
+        { ...awaiting, state: { stage: "open", awaitingRevision: true }, version: 2 },
+        awaiting.version,
+      );
+    const shipGate = must(await h.service.open(gate("ship-gate", 2)));
+
+    const { events } = await withdrawGates();
+
+    expect(events.map((e) => e.type)).toEqual(["request.withdrawn", "request.withdrawn"]);
+    for (const { id } of [awaiting, shipGate]) {
+      expect(present(await h.repo().get(id), "gate").state.stage).toBe("withdrawn");
+    }
   });
 });

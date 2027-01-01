@@ -21,6 +21,13 @@ export function sqliteRequestRepository(db: Kysely<RequestsTables>): RequestRepo
         .executeTakeFirst();
       return row === undefined ? undefined : rowToRequest(row);
     },
+    async byChangeKey(changeId, key) {
+      const row = await requests()
+        .where("change_id", "=", changeId)
+        .where("idempotency_key", "=", key)
+        .executeTakeFirst();
+      return row === undefined ? undefined : rowToRequest(row);
+    },
     async openGate(kind, changeId, phaseId, iteration) {
       const row = await oldestFirst(
         requests()
