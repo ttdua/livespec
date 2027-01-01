@@ -102,11 +102,16 @@ export function writePlanRefusal(
   return active;
 }
 
-/** The refusal of a write of a plan that is closed by its approval or whose change left the phase. */
+/**
+ * The refusal of a write of a plan that is closed by its approval, or whose change was closed,
+ * paused or left the phase.
+ */
 export function planStateRefusal(state: PlanState): Result<PlanState, UnitsRefusal> {
   if (state === "approved") {
     return refuse("gate-approved", "the Plan gate of this phase iteration is approved");
   }
+  if (state === "closed") return refuse("change-closed", "the change is closed");
+  if (state === "paused") return refuse("change-paused", "the change is paused");
   if (state === "left-plan") {
     return refuse("wrong-phase", "the plan is written in a phase of kind plan");
   }

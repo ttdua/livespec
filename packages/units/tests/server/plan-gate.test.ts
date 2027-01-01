@@ -86,6 +86,10 @@ describe("preparePlanGate", () => {
     expect(started()).toEqual(["form"]);
     expect(codes(gate.failing)).toEqual(["base-run-pending"]);
     expect(gate.reportFollows).toBe(true);
+    expect(gate.runs).toEqual([
+      { unit: "form", state: "running" },
+      { unit: "api", state: "finished", outcome: "red" },
+    ]);
     await runs.end("form");
     await h.runEffects();
     expect(h.reports.sent.map((s) => s.key)).toEqual([
@@ -102,6 +106,7 @@ describe("preparePlanGate", () => {
     const gate = await h.service.preparePlanGate(CHANGE);
     expect(started()).toEqual([]);
     expect(gate).toMatchObject({ failing: [], reportFollows: false });
+    expect(gate.runs).toEqual([{ unit: "form", state: "finished", outcome: "red" }]);
   });
 
   test("a message that is not sent yet stays when there is nothing to start", async () => {
@@ -173,12 +178,14 @@ describe("preparePlanGate", () => {
 
   test("a write that a gate took over still says that a message follows", async () => {
     inPlan(ALL_CHECKS);
+    let taken: unknown;
     h.verify.startBase = async (req) => {
       h.verify.startBase = runs.startBase;
       await runs.startBase(req);
-      await h.service.preparePlanGate(CHANGE);
+      taken = (await h.service.preparePlanGate(CHANGE)).runs;
     };
     expect((await write("form")).reportFollows).toBe(true);
+    expect(taken).toEqual([{ unit: "form", state: "running" }]);
     await runs.end("form");
     await h.runEffects();
     expect(h.reports.sent).toHaveLength(1);
@@ -190,6 +197,41 @@ describe("preparePlanGate", () => {
     h.verify.calls.length = 0;
     expect((await h.service.preparePlanGate(CHANGE)).reportFollows).toBe(true);
     expect(started()).toEqual([]);
+  });
+
+  const rewrite = (verify: string) =>
+    h.service.writePlan(CHANGE, [rawUnit("form", { verify })], { actor: "agent" });
+
+  test("a plan written while the gate is prepared is the one it answers about", async () => {
+    inPlan(ALL_CHECKS);
+    await write("form");
+    const list = h.verify.list.bind(h.verify);
+    h.verify.list = async (changeId) => {
+      h.verify.list = list;
+      const before = await list(changeId);
+      must(await rewrite("bun test new"));
+      return before;
+    };
+    const gate = await h.service.preparePlanGate(CHANGE);
+    expect(gate.plan?.revision).toBe(2);
+    expect(gate.units.map((u) => u.contract.verify)).toEqual(["bun test new"]);
+    expect(gate.runs).toEqual([{ unit: "form", state: "running" }]);
+    expect(gate.reportFollows).toBe(true);
+  });
+
+  test("a plan that keeps being written fails the gate", async () => {
+    inPlan(ALL_CHECKS);
+    await write("form");
+    const list = h.verify.list.bind(h.verify);
+    let writes = 0;
+    const writeAndList: typeof list = async (changeId) => {
+      h.verify.list = list;
+      must(await rewrite(`bun test ${(writes += 1)}`));
+      h.verify.list = writeAndList;
+      return list(changeId);
+    };
+    h.verify.list = writeAndList;
+    await expect(h.service.preparePlanGate(CHANGE)).rejects.toThrow("kept changing");
   });
 
   test("Check the phase does not name", async () => {

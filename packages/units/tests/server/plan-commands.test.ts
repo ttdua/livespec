@@ -142,7 +142,8 @@ describe("a plan closed by its approval", () => {
       changeInfo({ phase: { id: "plan", kind: "plan", iteration, checks: [] }, pastPlan: false }),
     );
   /** Answers the guard with `state` from the transaction of the next write on. */
-  const during = (state: "approved" | "left-plan") => h.requests.guardState.set(CHANGE, state);
+  const during = (state: "approved" | "left-plan" | "closed" | "paused") =>
+    h.requests.guardState.set(CHANGE, state);
 
   test("Plan written after the approval", async () => {
     must(await write(rawPlan("form")));
@@ -177,6 +178,16 @@ describe("a plan closed by its approval", () => {
     must(await write(rawPlan("form")));
     during("left-plan");
     expect(await write(other())).toMatchObject({ ok: false, error: { code: "wrong-phase" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test.each([
+    ["closed" as const, "change-closed"],
+    ["paused" as const, "change-paused"],
+  ])("a change %s during the write is refused as such", async (state, code) => {
+    must(await write(rawPlan("form")));
+    during(state);
+    expect(await write(other())).toMatchObject({ ok: false, error: { code } });
     expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
   });
 

@@ -7,6 +7,7 @@ import {
   doneReport,
   isAnyRunGoing,
   openReport,
+  takenOverReport,
   waitingReport,
   type BaseReport,
   type BaseRunStart,
@@ -17,7 +18,7 @@ import { baseRunsOf } from "./base-runs.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import { errorNameOf } from "./error-name.ts";
 import type { UnitRepository } from "./ports.ts";
-import { storeResume } from "./resume-effect.ts";
+import { rearmResume, storeResume } from "./resume-effect.ts";
 
 export const BASE_RUNS_EFFECT = "units.base-runs";
 
@@ -99,12 +100,6 @@ const warnNotChecked = (deps: UnitsServiceDeps, error: unknown, changeId?: Chang
     errorName: errorNameOf(error),
   });
 
-/**
- * Whether a newer report, which took over from a command, still awaits the runs that are going.
- */
-const isTakenOver = async (deps: UnitsServiceDeps, changeId: ChangeId): Promise<boolean> =>
-  (await readRepo(deps).baseReport(changeId))?.state !== "done";
-
 /** What is answered for runs that cannot be listed: every run asked for may still be going. */
 const unreadStarts = ({ units, failed }: StartedReport): readonly BaseRunStart[] =>
   units.map((u): BaseRunStart => ({
@@ -113,8 +108,19 @@ const unreadStarts = ({ units, failed }: StartedReport): readonly BaseRunStart[]
   }));
 
 /**
+ * Replaces the change's report with one that waits, whatever another command did with it, and
+ * leaves its check to `units.resume`, in one transaction: a message then follows for certain.
+ */
+const takeWaitOver = (deps: UnitsServiceDeps, changeId: ChangeId) =>
+  withReport(deps, changeId, async (current, repo, uow) => {
+    await repo.saveBaseReport(changeId, takenOverReport(current));
+    await rearmResume(uow);
+  });
+
+/**
  * The end of a command whose runs were asked to start: its report waits, and the command ends it
- * itself when no run is going. A check that fails is left to `units.resume` and a message follows.
+ * itself when no run is going. When another report replaced it, the runs are listed again and the
+ * wait is taken back if one is still going. A check that fails also takes the wait over.
  */
 export async function awaitBaseRuns(
   deps: UnitsServiceDeps,
@@ -122,20 +128,24 @@ export async function awaitBaseRuns(
 ): Promise<AwaitedRuns> {
   const { plan, seq, units, failed } = started;
   const { changeId } = plan;
-  const waits = await startWaiting(deps, changeId, seq);
   let runs: readonly BaseRunStart[] | undefined;
+  const list = async (): Promise<readonly BaseRunStart[]> =>
+    (runs = baseRunStarts(units, plan, await baseRunsOf(deps, changeId), failed));
   try {
-    runs = baseRunStarts(units, plan, await baseRunsOf(deps, changeId), failed);
-    if (isAnyRunGoing(runs)) {
-      return { runs, reportFollows: waits || (await isTakenOver(deps, changeId)) };
+    const waits = await startWaiting(deps, changeId, seq);
+    const listed = await list();
+    if (!isAnyRunGoing(listed)) {
+      const reportFollows = waits && (await answerByCommand(deps, changeId, seq));
+      return { runs: listed, reportFollows };
     }
-    if (!waits) return { runs, reportFollows: false };
-    return { runs, reportFollows: await answerByCommand(deps, changeId, seq) };
+    if (waits) return { runs: listed, reportFollows: true };
+    const again = await list();
+    if (!isAnyRunGoing(again)) return { runs: again, reportFollows: false };
   } catch (error) {
     warnNotChecked(deps, error, changeId);
-    await storeResume(deps);
-    return { runs: runs ?? unreadStarts(started), reportFollows: waits };
   }
+  await takeWaitOver(deps, changeId);
+  return { runs: runs ?? unreadStarts(started), reportFollows: true };
 }
 
 /** The state of every base run of the stored plan. */

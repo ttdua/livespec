@@ -245,6 +245,102 @@ describe("Message after the base runs", () => {
     expect(sent()).toEqual([message("- form: red")]);
   });
 
+  /** A command with a newer report takes over while the write starts its run. */
+  const takenOver = () => {
+    h.verify.startBase = async (req) => {
+      await runs.startBase(req);
+      await h.repo().saveBaseReport(CHANGE, { seq: 2, state: "starting" });
+    };
+  };
+
+  /** What happens right after the write listed the runs as running. */
+  const afterList = (then: () => Promise<void>) => {
+    const list = h.verify.list.bind(h.verify);
+    h.verify.list = async (changeId) => {
+      h.verify.list = list;
+      const listed = await list(changeId);
+      await then();
+      return listed;
+    };
+  };
+
+  /** The newer command answers its results itself, which ends its report only. */
+  const endNewerReport = async () => {
+    if ((await h.repo().baseReport(CHANGE))?.seq !== 2) return;
+    await h.repo().saveBaseReport(CHANGE, { seq: 2, state: "done" });
+  };
+
+  test("a write that was taken over and cannot list its runs still gets its message", async () => {
+    takenOver();
+    failNextList(h);
+    const answer = await write([rawUnit("form")]);
+    expect(answer.runs).toEqual([{ unit: "form", state: "running" }]);
+    expect(answer.reportFollows).toBe(true);
+    await endNewerReport();
+    await runs.end("form");
+    await h.runEffects();
+    await h.runEffects();
+    expect(sent()).toEqual([message("- form: red")]);
+  });
+
+  test("runs that ended before the newer report did are answered with their results", async () => {
+    takenOver();
+    afterList(async () => {
+      runs.settle("form");
+      await endNewerReport();
+    });
+    const answer = await write([rawUnit("form")]);
+    expect(answer.runs).toEqual([{ unit: "form", state: "finished", outcome: "red" }]);
+    expect(answer.reportFollows).toBe(false);
+  });
+
+  test("a run still going after the newer report ended gets a message", async () => {
+    takenOver();
+    afterList(endNewerReport);
+    const answer = await write([rawUnit("form")]);
+    expect(answer.runs).toEqual([{ unit: "form", state: "running" }]);
+    expect(answer.reportFollows).toBe(true);
+    await runs.end("form");
+    await h.runEffects();
+    expect(sent()).toEqual([message("- form: red")]);
+  });
+
+  test("the promise holds when the newer command answers its own results later", async () => {
+    takenOver();
+    expect((await write([rawUnit("form")])).reportFollows).toBe(true);
+    await endNewerReport();
+    await runs.end("form");
+    await h.runEffects();
+    expect(sent()).toEqual([message("- form: red")]);
+  });
+
+  test("a report that cannot start to wait is ended without a restart", async () => {
+    let failed = false;
+    const repos = h.deps.repos;
+    const service = createUnitsService({
+      ...h.deps,
+      repos: (db) => {
+        const repo = repos(db);
+        return {
+          ...repo,
+          saveBaseReport: async (changeId, report) => {
+            if (report.state === "waiting" && !failed) {
+              failed = true;
+              throw new Error("not saved");
+            }
+            await repo.saveBaseReport(changeId, report);
+          },
+        };
+      },
+    });
+    const answer = must(await service.writePlan(CHANGE, [rawUnit("form")], { actor: "agent" }));
+    expect(answer.reportFollows).toBe(true);
+    await runs.end("form");
+    await h.runEffects();
+    await h.runEffects();
+    expect(sent()).toEqual([message("- form: red")]);
+  });
+
   test("units.resume leaves a report whose runs are still being started", async () => {
     const reached = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();

@@ -195,7 +195,10 @@ export type BaseRunReports = {
 
 /** Whether a plan may still be written, read in the transaction of the write. */
 export type PlanGuard = {
-  /** `approved` once the gate of the current iteration is; `left-plan` outside a plan phase. */
+  /**
+   * `closed` or `paused` for such a change, `left-plan` outside a plan phase, `approved` once the
+   * gate of the current iteration is.
+   */
   state(changeId: ChangeId): Promise<PlanState>;
 };
 

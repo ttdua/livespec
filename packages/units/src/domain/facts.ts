@@ -19,7 +19,7 @@ export type ChangeInfo = {
 };
 
 /** Whether the plan of a change may still be written. */
-export type PlanState = "writable" | "approved" | "left-plan";
+export type PlanState = "writable" | "approved" | "left-plan" | "closed" | "paused";
 
 /** What the `ChangeSpec` port reports about the change's spec. */
 export type SpecFacts = {

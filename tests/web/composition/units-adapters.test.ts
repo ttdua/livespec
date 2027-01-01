@@ -815,6 +815,15 @@ describe("UnitRequests", () => {
     expect(await stateIn(changeAt("build"))).toBe("left-plan");
   });
 
+  test("the plan guard tells a closed and a paused change apart from one that left plan", async () => {
+    const stateIn = async (change: Change) => {
+      await using w = await world(change);
+      return (await w.requests.transact((_unit, _open, guard) => guard.state(C1))).value;
+    };
+    expect(await stateIn(changeAt("plan", { closed: true }))).toBe("closed");
+    expect(await stateIn(changeAt("plan", { paused: true }))).toBe("paused");
+  });
+
   test("the plan guard answers approved once the gate of the iteration is", async () => {
     await using w = await world(changeAt("plan"));
     const state = async () =>

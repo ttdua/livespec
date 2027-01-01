@@ -164,6 +164,8 @@ function guardIn(requests: InUnitDeps, uow: AppUnit): PlanGuard {
   return {
     state: async (changeId) => {
       const change = await changeIn(uow, changeId);
+      if (change?.state.stage === "closed") return "closed";
+      if (change?.state.stage === "started" && change.state.paused) return "paused";
       if (change?.state.stage !== "started" || change.state.phase.kind !== "plan") {
         return "left-plan";
       }

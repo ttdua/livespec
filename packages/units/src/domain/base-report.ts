@@ -18,6 +18,12 @@ export const openReport = (current: BaseReport | undefined): BaseReport => ({
   state: "starting",
 });
 
+/** The next report, which replaces `current` and owes its message already. */
+export const takenOverReport = (current: BaseReport | undefined): BaseReport => ({
+  ...openReport(current),
+  state: "waiting",
+});
+
 const move = (
   current: BaseReport | undefined,
   seq: number,

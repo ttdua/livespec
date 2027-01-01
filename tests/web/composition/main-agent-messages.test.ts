@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, err, idOf, ok, type SessionId } from "@livespec/contracts";
+import { noopLogger } from "@livespec/contracts/fakes";
 import type { SessionPool } from "@livespec/session-pool/server";
 import { baseRunReportsOf } from "../../../apps/web/src/lib/server/composition/main-agent-messages.ts";
 
@@ -15,14 +16,19 @@ type Enqueue = Parameters<SessionPool["enqueue"]>;
 
 function reports(main: SessionId | undefined, refusal?: "session-not-found" | "invalid-input") {
   const enqueued: Enqueue[] = [];
-  const port = baseRunReportsOf({ current: async () => main }, () => ({
-    enqueue: async (...args: Enqueue) => {
-      enqueued.push(args);
-      // The port reads only whether it was stored.
-      return refusal === undefined ? ok({} as never) : err(domainError(refusal, "not stored"));
-    },
-  }));
-  return { port, enqueued };
+  const warnings: unknown[] = [];
+  const port = baseRunReportsOf(
+    { current: async () => main },
+    () => ({
+      enqueue: async (...args: Enqueue) => {
+        enqueued.push(args);
+        // The port reads only whether it was stored.
+        return refusal === undefined ? ok({} as never) : err(domainError(refusal, "not stored"));
+      },
+    }),
+    { ...noopLogger, warn: (msg, fields) => void warnings.push([msg, fields]) },
+  );
+  return { port, enqueued, warnings };
 }
 
 describe("the message about ended base runs", () => {
@@ -44,15 +50,27 @@ describe("the message about ended base runs", () => {
     ]);
   });
 
-  test("is dropped without a main session", async () => {
-    const { port, enqueued } = reports(undefined);
+  const skipped = (sessionId?: SessionId) => [
+    "base run report skipped",
+    {
+      changeId: MESSAGE.changeId,
+      projectId: MESSAGE.projectId,
+      ...(sessionId && { sessionId }),
+      code: "no-main-session",
+    },
+  ];
+
+  test("is dropped with a warning without a main session", async () => {
+    const { port, enqueued, warnings } = reports(undefined);
     await port.send(MESSAGE);
     expect(enqueued).toEqual([]);
+    expect(warnings).toEqual([skipped()]);
   });
 
-  test("is dropped when the main session is gone", async () => {
-    const { port } = reports(MAIN, "session-not-found");
+  test("is dropped with a warning when the main session is gone", async () => {
+    const { port, warnings } = reports(MAIN, "session-not-found");
     expect(await port.send(MESSAGE)).toBeUndefined();
+    expect(warnings).toEqual([skipped(MAIN)]);
   });
 
   test("rejects when it cannot be stored, so that the effect is retried", async () => {
