@@ -19,6 +19,7 @@ import type {
   ChangeFacts,
   ChangeSpec,
   PlanGates,
+  PlanGuard,
   PlanLimits,
   RequestAnswers,
   RequestOutcome,
@@ -242,6 +243,8 @@ export class FakeUnitRequests implements UnitRequests {
   readonly amendments: (AmendmentReq & { id: RequestId })[] = [];
   readonly stuck: (StuckReq & { id: RequestId })[] = [];
   readonly withdrawn: { id: RequestId; reason: string }[] = [];
+  /** What the `PlanGuard` of a transaction answers; `writable` when unset. */
+  readonly guardState = new Map<ChangeId, Awaited<ReturnType<PlanGuard["state"]>>>();
   private refuse: string | undefined;
   private seq = 0;
 
@@ -250,7 +253,10 @@ export class FakeUnitRequests implements UnitRequests {
     private readonly clock: Clock,
   ) {}
 
-  transact<T>(work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>) {
+  transact<T>(work: (unit: UnitsUnit, open: UnitRequestOpener, guard: PlanGuard) => Promise<T>) {
+    const guard: PlanGuard = {
+      state: async (changeId) => this.guardState.get(changeId) ?? "writable",
+    };
     const open: UnitRequestOpener = {
       openAmendment: (req) => this.openAmendment(req),
       raiseStuck: (req) => this.raiseStuck(req),
@@ -263,7 +269,7 @@ export class FakeUnitRequests implements UnitRequests {
         withdrawn: this.withdrawn.length,
       };
       try {
-        return await work(unit, open);
+        return await work(unit, open, guard);
       } catch (error) {
         this.amendments.length = kept.amendments;
         this.stuck.length = kept.stuck;

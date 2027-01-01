@@ -19,7 +19,7 @@ export function editLines(
   const c = unit.classification;
   return [
     ...(edit.difficulty === c.difficulty ? [] : [`Difficulty: ${edit.difficulty}`]),
-    ...(sameTags(edit.tags, c.tags) ? [] : [`Tags: ${edit.tags.join(", ")}`]),
+    ...(sameTags(edit.tags, c.tags) ? [] : [`Tags: ${edit.tags.join(", ") || "none"}`]),
     ...(edit.buildMode === c.buildMode ? [] : [`Build mode: ${edit.buildMode}`]),
   ];
 }

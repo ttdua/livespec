@@ -31,10 +31,19 @@ const duplicates = (list: readonly ClassificationEdit[]): readonly ContractIssue
       : [{ path: `${i}.unit`, message: `unit "${unit}" is edited twice` }],
   );
 
+const repeatedTags = (list: readonly ClassificationEdit[]): readonly ContractIssue[] =>
+  list.flatMap(({ tags }, i) =>
+    tags.flatMap((tag, j) =>
+      tags.indexOf(tag) === j
+        ? []
+        : [{ path: `${i}.tags.${j}`, message: `tag "${tag}" is given twice` }],
+    ),
+  );
+
 /**
  * Reads the edits of a plan as sent by a client; `undefined` is no edit. Refuses with every
- * invalid path in `details.issues`: a missing or unknown field, an unknown value, or a second
- * edit of one unit.
+ * invalid path in `details.issues`: a missing or unknown field, an unknown value, a repeated tag,
+ * or a second edit of one unit.
  */
 export function parseEdits(
   raw: unknown,
@@ -49,6 +58,6 @@ export function parseEdits(
       })),
     );
   }
-  const repeated = duplicates(parsed.output);
+  const repeated = [...duplicates(parsed.output), ...repeatedTags(parsed.output)];
   return repeated.length > 0 ? refusal(repeated) : ok(parsed.output);
 }

@@ -1,7 +1,7 @@
 import { ok, type Async, type ChangeId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
-import { decideLock, decideUnlock, decideWritePlan } from "../domain/plan.ts";
+import { decideLock, decideUnlock, decideWritePlan, planStateRefusal } from "../domain/plan.ts";
 import type { UnitsErrorCode, UnitsView } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { startBaseRuns } from "./base-runs.ts";
@@ -65,8 +65,11 @@ export async function writePlan(
   const committed = await runPlain(deps, changeId, {
     name: "writePlan",
     gather: (state) => gatherWritePlan(deps, changeId, raw, state),
-    decide: (state, input) =>
-      plainDecision(decideWritePlan(state.plan, state.units, input.planned, input.f)),
+    decide: async (state, input, _open, guard) => {
+      const open = planStateRefusal(await guard.state(changeId));
+      if (!open.ok) return open;
+      return plainDecision(decideWritePlan(state.plan, state.units, input.planned, input.f));
+    },
   });
   if (!committed.ok) return committed;
   const { plan, followUps } = committed.value;

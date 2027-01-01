@@ -53,6 +53,15 @@ export function describeUnitRepositoryContract(label: string, setup: Setup): voi
       expect((await repo.plan(CHANGE))?.version).toBe(2);
     });
 
+    test("the versions of a unit and of its plan round-trip", async () => {
+      const unit = unitOf("a", { version: 4 });
+      const plan = planOf({ version: 3, revision: 2, revisedAt: new Date(7) });
+      await repo.putUnits([unit]);
+      await repo.savePlan(plan, 0);
+      expect(await repo.unitById(unit.id)).toEqual(unit);
+      expect(await repo.plan(CHANGE)).toEqual(plan);
+    });
+
     test("plan without a base sha or lock round-trips", async () => {
       const { baseSha: _base, ...bare } = planOf();
       await repo.savePlan(bare, 0);

@@ -14,7 +14,7 @@ import type { ReviewFacts } from "../domain/status.ts";
 import { detachedRequests } from "../domain/stuck.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../domain/unit.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
-import type { UnitRepository, UnitRequestOpener } from "./ports.ts";
+import type { PlanGuard, UnitRepository, UnitRequestOpener } from "./ports.ts";
 import { withStuckRequest } from "./with-stuck-request.ts";
 import { numberChanges } from "../domain/versions.ts";
 import { createUnitMutex, type UnitMutex } from "./unit-mutex.ts";
@@ -63,7 +63,12 @@ export type PlainCommand<F, V> = {
    * Decides on the state reloaded inside the unit. It may write through `open` only, and only
    * once every check has passed: a returned refusal still commits.
    */
-  decide(state: UnitsState, facts: F, open: UnitRequestOpener): Decision<V> | Promise<Decision<V>>;
+  decide(
+    state: UnitsState,
+    facts: F,
+    open: UnitRequestOpener,
+    guard: PlanGuard,
+  ): Decision<V> | Promise<Decision<V>>;
 };
 
 export type EffectCommand<P, E, F, V> = {
@@ -163,7 +168,11 @@ function numbered(deps: UnitsServiceDeps, before: UnitsState, d: UnitsDecision):
   return { ...rest, ...numberChanges(before, { ...rest, plan }, deps.clock.now()) };
 }
 
-type Decide<S, V> = (state: S, open: UnitRequestOpener) => Decision<V> | Promise<Decision<V>>;
+type Decide<S, V> = (
+  state: S,
+  open: UnitRequestOpener,
+  guard: PlanGuard,
+) => Decision<V> | Promise<Decision<V>>;
 
 /**
  * Reloads in one unit, decides when the plan version is still `expected`, opens the Stuck
@@ -175,11 +184,11 @@ async function commit<S extends UnitsState, V>(
   load: (repo: UnitRepository) => Promise<S>,
   decide: Decide<S, V>,
 ) {
-  return deps.requests.transact(async (uow, open): Promise<Attempt<V>> => {
+  return deps.requests.transact(async (uow, open, guard): Promise<Attempt<V>> => {
     const repo = unitRepo(deps, uow);
     const state = await load(repo);
     if (versionOf(state.plan) !== expected) return { kind: "stale" };
-    const decision = await decide(state, open);
+    const decision = await decide(state, open, guard);
     if (!decision.ok) return { kind: "done", result: decision };
     const { value } = decision.value;
     const raised = await withStuckRequest(open, state.units, decision.value.change);
@@ -253,7 +262,8 @@ export function runPlain<F, V>(
         if (!facts.ok) return { kind: "done", result: facts };
         return {
           expected: versionOf(state.plan),
-          decide: (s: UnitsState, open: UnitRequestOpener) => cmd.decide(s, facts.value, open),
+          decide: (s: UnitsState, open: UnitRequestOpener, guard: PlanGuard) =>
+            cmd.decide(s, facts.value, open, guard),
         };
       },
       load,

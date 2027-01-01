@@ -13,7 +13,7 @@ import {
   type NextPlan,
   type UnitsRefusal,
 } from "./decision.ts";
-import type { ChangeInfo, SpecFacts } from "./facts.ts";
+import type { ChangeInfo, PlanState, SpecFacts } from "./facts.ts";
 import { withoutStuck } from "./stuck.ts";
 import type { PlannedUnit, Unit, UnitPlan } from "./unit.ts";
 
@@ -100,6 +100,17 @@ export function writePlanRefusal(
   }
   if (plan?.lock) return refuse("plan-locked", "the plan is locked");
   return active;
+}
+
+/** The refusal of a write of a plan that is closed by its approval or whose change left the phase. */
+export function planStateRefusal(state: PlanState): Result<PlanState, UnitsRefusal> {
+  if (state === "approved") {
+    return refuse("gate-approved", "the Plan gate of this phase iteration is approved");
+  }
+  if (state === "left-plan") {
+    return refuse("wrong-phase", "the plan is written in a phase of kind plan");
+  }
+  return ok(state);
 }
 
 /** Write the whole plan; matched by name, dropped units restored, left-out units dropped. */

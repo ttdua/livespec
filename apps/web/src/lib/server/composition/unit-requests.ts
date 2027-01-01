@@ -9,6 +9,7 @@ import {
   type UnitId,
 } from "@livespec/contracts";
 import {
+  gateApprovedInUnit,
   openInUnit,
   withdrawInUnit,
   type InUnitDeps,
@@ -18,6 +19,7 @@ import {
 } from "@livespec/requests";
 import { transact } from "@livespec/store";
 import type {
+  PlanGuard,
   RequestAnswers,
   RequestOutcome,
   UnitRequestOpener,
@@ -157,11 +159,28 @@ function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
   };
 }
 
+/** Whether the change's plan may be written, as the transaction of `uow` sees it. */
+function guardIn(requests: InUnitDeps, uow: AppUnit): PlanGuard {
+  return {
+    state: async (changeId) => {
+      const change = await changeIn(uow, changeId);
+      if (change?.state.stage !== "started" || change.state.phase.kind !== "plan") {
+        return "left-plan";
+      }
+      const { phaseId, iteration } = change.state.phase;
+      const approved = await gateApprovedInUnit(requests, uow, changeId, phaseId, iteration);
+      return approved ? "approved" : "writable";
+    },
+  };
+}
+
 /** Units and their requests in one transaction of the app database, idempotent by key. */
 export function unitRequestsOf(deps: UnitRequestsDeps): UnitRequests {
   return {
     transact: (work) =>
-      transact(deps.store, deps.clock, (uow: AppUnit) => work(uow, openerIn(deps.requests, uow))),
+      transact(deps.store, deps.clock, (uow: AppUnit) =>
+        work(uow, openerIn(deps.requests, uow), guardIn(deps.requests, uow)),
+      ),
   };
 }
 

@@ -18,6 +18,9 @@ export type ChangeInfo = {
   readonly pinVersionId?: string;
 };
 
+/** Whether the plan of a change may still be written. */
+export type PlanState = "writable" | "approved" | "left-plan";
+
 /** What the `ChangeSpec` port reports about the change's spec. */
 export type SpecFacts = {
   readonly hasDelta: boolean;

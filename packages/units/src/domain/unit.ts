@@ -119,6 +119,7 @@ export type UnitsErrorCode =
   | "change-paused"
   | "wrong-phase"
   | "plan-locked"
+  | "gate-approved"
   | "plan-not-locked"
   | "invalid-plan"
   | "invalid-amendment"

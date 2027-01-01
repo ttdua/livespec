@@ -131,6 +131,61 @@ describe("writePlan", () => {
   });
 });
 
+describe("a plan closed by its approval", () => {
+  const storedVerify = async () => (await h.repo().units(CHANGE)).map((u) => u.contract.verify);
+  const other = () => [rawUnit("form", { verify: "bun test other.test.ts" })];
+  const inPlan = (iteration: number) =>
+    h.setChange(
+      changeInfo({ phase: { id: "plan", kind: "plan", iteration, checks: [] }, pastPlan: false }),
+    );
+  /** Answers the guard with `state` from the transaction of the next write on. */
+  const during = (state: "approved" | "left-plan") => h.requests.guardState.set(CHANGE, state);
+
+  test("Plan written after the approval", async () => {
+    must(await write(rawPlan("form")));
+    h.gates.approve(CHANGE, "plan", 1);
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "gate-approved" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test("the same plan written again after the approval is refused before the advisor", async () => {
+    must(await write(rawPlan("form")));
+    h.gates.approve(CHANGE, "plan", 1);
+    h.advisor.calls.length = 0;
+    expect(await write([rawUnit("new")])).toMatchObject({
+      ok: false,
+      error: { code: "gate-approved" },
+    });
+    expect(await write(rawPlan("form"))).toMatchObject({
+      ok: false,
+      error: { code: "gate-approved" },
+    });
+    expect(h.advisor.calls).toEqual([]);
+  });
+
+  test("Approved during the write", async () => {
+    must(await write(rawPlan("form")));
+    during("approved");
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "gate-approved" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test("Left during the write", async () => {
+    must(await write(rawPlan("form")));
+    during("left-plan");
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "wrong-phase" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test("New iteration", async () => {
+    must(await write(rawPlan("form")));
+    h.gates.approve(CHANGE, "plan", 1);
+    inPlan(2);
+    must(await write(other()));
+    expect(await storedVerify()).toEqual(["bun test other.test.ts"]);
+  });
+});
+
 describe("versions of a written plan", () => {
   const written = async () => {
     const view = await h.service.listUnits(CHANGE);

@@ -43,6 +43,10 @@ describe("parseEdits", () => {
     expect(pathsOf([{ ...edit, tags: ["backend", "magic"] }])).toEqual(["0.tags.1"]);
   });
 
+  test("refuses a repeated tag", () => {
+    expect(pathsOf([{ ...edit, tags: ["backend", "data", "backend"] }])).toEqual(["0.tags.2"]);
+  });
+
   test("refuses a patch and a value that is no list", () => {
     expect(pathsOf([{ unit: api.id, difficulty: "high" }])).toEqual(["0.tags", "0.buildMode"]);
     expect(pathsOf(null)).toEqual([""]);
@@ -57,6 +61,10 @@ describe("editLines", () => {
     ]);
     expect(editLines(api, { ...edit, tags: ["backend"] })).toEqual(["Tags: backend"]);
     expect(editLines(api, edit)).toEqual([]);
+  });
+
+  test("says none when every tag is removed", () => {
+    expect(editLines(api, { ...edit, tags: [] })).toEqual(["Tags: none"]);
   });
 
   test("tags in another order are no change", () => {

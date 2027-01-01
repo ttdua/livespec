@@ -14,7 +14,7 @@ import type {
 } from "@livespec/contracts";
 import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
-import type { ChangeInfo, SpecFacts } from "../domain/facts.ts";
+import type { ChangeInfo, PlanState, SpecFacts } from "../domain/facts.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, VerifyResult } from "../domain/unit.ts";
 import type { UnitsTables } from "../store/schema.ts";
 
@@ -177,6 +177,12 @@ export type RequestAnswers = {
   outcomes(ids: readonly RequestId[]): Promise<RequestOutcomes>;
 };
 
+/** Whether a plan may still be written, read in the transaction of the write. */
+export type PlanGuard = {
+  /** `approved` once the gate of the current iteration is; `left-plan` outside a plan phase. */
+  state(changeId: ChangeId): Promise<PlanState>;
+};
+
 export type UnitRequests = {
   /**
    * Runs `work` in one transaction that holds both the units and the requests; `open` writes
@@ -185,7 +191,7 @@ export type UnitRequests = {
    * back both. The caller publishes the returned events.
    */
   transact<T>(
-    work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>,
+    work: (unit: UnitsUnit, open: UnitRequestOpener, guard: PlanGuard) => Promise<T>,
   ): Promise<TransactResult<T, DomainEvent>>;
 };
 
