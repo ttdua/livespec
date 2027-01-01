@@ -132,7 +132,8 @@ export async function mergeIssues(
 type ReturnFacts = Readonly<{
   flow: Flow;
   latest?: LatestStuck;
-  episode: StuckEpisode;
+  /** Stuck requests already used to pass the cap. */
+  spentEpisodes: number;
 }>;
 
 type StuckEpisode = Readonly<{
@@ -160,27 +161,25 @@ async function gatherReturnFacts(
   change: Change,
 ): Promise<ChangeResult<ReturnFacts>> {
   const state = change.state;
-  if (state.stage !== "started") return ok({ flow: NO_FLOW, episode: stuckEpisode([]) });
+  if (state.stage !== "started") return ok({ flow: NO_FLOW, spentEpisodes: 0 });
   const flow = await pinnedFlow(deps, state.pin.versionId);
   if (!flow.ok) return flow;
-  const episode = stuckEpisode(await readRepo(deps).timeline(change.id));
-  const iterations = capIterations(state, flow.value, episode.spent.size);
+  const spentEpisodes = stuckEpisode(await readRepo(deps).timeline(change.id)).spent.size;
+  const iterations = capIterations(state, flow.value, spentEpisodes);
   const latest = await deps.stuck.latest({ changeId: change.id, iterations });
-  return ok({ flow: flow.value, episode, ...(latest && { latest }) });
+  return ok({ flow: flow.value, spentEpisodes, ...(latest && { latest }) });
 }
 
 /**
  * The effect of a return, refused while the change's merge is being completed. One that moves
  * withdraws the open gates of the change. An over-cap one raises its Stuck request and stores the
- * `stuck-raised` row, unless the episode has one (`isRowStored`) and the request was not asked
- * again.
+ * `stuck-raised` row, unless the episode has one and the request was not asked again.
  */
 async function fromReturn(
   decision: ReturnType<typeof decideReturn>,
-  { stuck, closing, gates }: BoundPorts,
+  { stuck, closing, gates, repo }: UnitContext,
   change: Change,
   request: ReturnRequest,
-  isRowStored: boolean,
 ): Promise<Effect<ReturnOutcome>> {
   if (!decision.ok) return refused(decision.error);
   const { id: changeId, projectId } = change;
@@ -198,7 +197,9 @@ async function fromReturn(
   }
   const { iterations } = value;
   const raised = await stuck.raise({ changeId, iterations, reason: request.reason });
-  const row = isRowStored && raised.was !== "again" ? { steps: [], events: [] } : { steps, events };
+  const episode = stuckEpisode(await repo.timeline(changeId));
+  const row =
+    episode.raised && raised.was !== "again" ? { steps: [], events: [] } : { steps, events };
   return { ...row, result: ok({ kind: "stuck-raised", requestId: raised.id }) };
 }
 
@@ -218,10 +219,10 @@ export async function returnToPhase(
         reason: request.reason,
         ...(facts.latest && { latest: facts.latest }),
         ...(request.stuckRequestId && { named: request.stuckRequestId }),
-        spentEpisodes: facts.episode.spent.size,
+        spentEpisodes: facts.spentEpisodes,
       };
       const decision = decideReturn(change, facts.flow, input, ctx.f);
-      return fromReturn(decision, ctx, change, request, facts.episode.raised);
+      return fromReturn(decision, ctx, change, request);
     },
   });
   if (ran.result.ok && ran.result.value.kind === "moved") {

@@ -19,16 +19,9 @@ export function resumeInputKey(id: ChangeId, steps: readonly TimelineStep[]): st
   return newest && `change:${id}:resumed:${newest.seq}`;
 }
 
-export const RESUMED_TEXT = [
-  "This change was resumed.",
-  "Read its status with `get_status` and go on with the work of its current phase.",
-  "If a dependency had held `next_phase`, call it again.",
-].join(" ");
+export const RESUMED_TEXT =
+  "The change was resumed. Read get_status and continue. If a dependency held next_phase, call it again.";
 
 /** What the main agent reads once `merged`, its last open dependency, is merged. */
-export const unblockedText = (merged: Pick<Change, "id" | "name">): string =>
-  [
-    `The change \`${merged.name}\` (${merged.id}), which this change depends on, is merged.`,
-    "No dependency blocks this change any more.",
-    "If `next_phase` was refused, call it again.",
-  ].join(" ");
+export const unblockedText = (merged: Pick<Change, "name">): string =>
+  `The dependency ${merged.name} is merged. No dependency blocks this change any more. If next_phase was refused for it, call it again.`;

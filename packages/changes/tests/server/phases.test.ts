@@ -494,6 +494,25 @@ describe("Change iterations cap", () => {
     expect(h.stuck.raised).toHaveLength(1);
   });
 
+  test("an over-cap return run before the transaction opens leaves one row and one request", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    let other: ReturnOutcome | undefined;
+    const units: ChangeUnits = {
+      transact: async (work) => {
+        other ??= must(await returnTo(h, change.id, "define"));
+        return h.deps.units.transact(work);
+      },
+    };
+    const service = createChangesService({ ...h.deps, units });
+    const request = { phaseId: "define", reason: "back to define" };
+    const first = must(await service.returnToPhase(change.id, request, "agent"));
+    expect(first).toEqual(present(other, "the other return"));
+    const rows = (await h.service.timeline(change.id)).filter((s) => s.kind === "stuck-raised");
+    expect(rows).toHaveLength(1);
+    expect(h.stuck.raised).toHaveLength(1);
+  });
+
   test("Failed row leaves no Stuck request", async () => {
     const h = await setup({
       repos: (db) => {

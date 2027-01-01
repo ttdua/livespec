@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { ChangeId } from "@livespec/contracts";
+import { domainError, err, type ChangeId } from "@livespec/contracts";
 import { createEffectDispatcher } from "@livespec/store";
 import { createChangesService } from "../../src/server/changes-service.ts";
 import { CHANGE_MESSAGE_EFFECT, changeEffectHandlers } from "../../src/server/messages.ts";
-import type { ChangeUnits } from "../../src/server/ports.ts";
+import type { ChangeUnits, InputSink } from "../../src/server/ports.ts";
 import {
   codeOf,
   create,
@@ -69,9 +69,9 @@ describe("Message on Resume", () => {
       { projectId, sessionId: await sessionOf(h, id), class: "instruction" },
     ]);
     expect(sent[0]?.trigger).toBeUndefined();
-    expect(sent[0]?.text).toContain("resumed");
-    expect(sent[0]?.text).toContain("`get_status`");
-    expect(sent[0]?.text).toContain("`next_phase`");
+    expect(sent[0]?.text).toBe(
+      "The change was resumed. Read get_status and continue. If a dependency held next_phase, call it again.",
+    );
   });
 
   test("Paused again before the message", async () => {
@@ -158,6 +158,32 @@ describe("Message on Resume", () => {
     ]);
   });
 
+  test("a session that is gone ends the effect with a warning and no retry", async () => {
+    const h = await setup();
+    const { id, projectId } = await started(h, "x");
+    const sessionId = await sessionOf(h, id);
+    await pauseAndResume(h, id);
+    let attempts = 0;
+    const sink: InputSink = h.inputs;
+    sink.enqueue = async () => {
+      attempts += 1;
+      return err(domainError("session-not-found", "gone"));
+    };
+    h.logger.logs.length = 0;
+    await runEffects(h);
+    h.clock.advance(60_000);
+    expect(await runEffects(h)).toBe(0);
+    expect(attempts).toBe(1);
+    expect(await effects(h)).toMatchObject([{ state: "done", last_error: null }]);
+    expect(h.logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "change message skipped",
+        fields: { changeId: id, projectId, sessionId, code: "no-main-session" },
+      },
+    ]);
+  });
+
   test("an enqueue failure is retried and its stored error holds a code only", async () => {
     const h = await setup();
     const { id } = await started(h, "x");
@@ -234,9 +260,9 @@ describe("Message after the last dependency is merged", () => {
     const sent = messages(h, b.id);
     expect(sent).toMatchObject([{ sessionId: await sessionOf(h, b.id), class: "signal" }]);
     expect(sent[0]?.trigger).toBeUndefined();
-    expect(sent[0]?.text).toContain(c.name);
-    expect(sent[0]?.text).toContain("No dependency blocks this change any more.");
-    expect(sent[0]?.text).toContain("`next_phase`");
+    expect(sent[0]?.text).toBe(
+      `The dependency ${c.name} is merged. No dependency blocks this change any more. If next_phase was refused for it, call it again.`,
+    );
     expect(phaseOf(must(await h.service.nextPhase(b.id, "agent"))).phaseId).toBe("build");
   });
 

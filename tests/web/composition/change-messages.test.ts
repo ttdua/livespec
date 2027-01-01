@@ -51,7 +51,7 @@ describe("messages that wake the main agent", () => {
     must(await changes.pause(changeId, "user"));
     must(await changes.resume(changeId, "user"));
     await until(
-      () => port.delivered(s1).some((i) => i.text.includes("This change was resumed.")),
+      () => port.delivered(s1).some((i) => i.text.includes("The change was resumed.")),
       "resume message",
     );
     expect(await queuedFor(app, s1, ":resumed:")).toMatchObject([{ class: "instruction" }]);
@@ -93,7 +93,7 @@ describe("messages that wake the main agent", () => {
     const { app, port, s1, changes, dependency } = await waiting();
     must(await changes.recordMerge(dependency, "abc"));
     await until(
-      () => port.delivered(s1).some((i) => i.text.includes("`base-api`")),
+      () => port.delivered(s1).some((i) => i.text.includes("dependency base-api is merged")),
       "dependency message",
     );
     expect(await queuedFor(app, s1, ":unblocked:")).toMatchObject([{ class: "signal" }]);
@@ -130,6 +130,6 @@ describe("messages that wake the main agent", () => {
       .slice(before)
       .map((i) => i.text);
     expect(texts.filter((t) => t.includes("continue please"))).toHaveLength(1);
-    expect(texts.filter((t) => t.includes("`base-api`"))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes("dependency base-api is merged"))).toHaveLength(1);
   });
 });
