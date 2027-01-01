@@ -1,9 +1,11 @@
 import type { ChangeId, PhaseKind, UnitId } from "@livespec/contracts";
+import type { Kysely } from "kysely";
 import { evaluatePhase } from "../domain/clean.ts";
 import type { ReviewIssue } from "../domain/errors.ts";
 import type { Finding } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
-import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
+import { readRepo, type ReviewsDb, type ReviewsServiceDeps, type ReviewsUnit } from "./deps.ts";
+import type { ReviewRepository } from "./ports.ts";
 
 /** Structural match of `changes`' `PhaseExitCheck`. */
 export type ReviewsExitCheck = {
@@ -63,40 +65,48 @@ export function exitCheck(deps: ReviewsServiceDeps): ReviewsExitCheck {
   };
 }
 
+/** The report of a phase's rounds and findings, read through `repo`. */
+async function reportOfPhase(repo: ReviewRepository, q: { changeId: ChangeId; phaseId: string }) {
+  const rounds = (await repo.roundsOfChange(q.changeId)).filter((r) => r.phaseId === q.phaseId);
+  const ids = new Set<string>(rounds.map((r) => r.id));
+  const all = rounds.length === 0 ? [] : await repo.findingsOfChange(q.changeId);
+  const reported = all
+    .filter((f) => ids.has(f.roundId))
+    .map((f) => ({
+      id: f.id,
+      title: f.title,
+      severity: f.severity,
+      ...(f.disposition === undefined ? {} : { disposition: f.disposition.kind }),
+      open: isOpen(f),
+    }));
+  const running = rounds
+    .filter((r) => r.state === "open")
+    .map((r) => ({
+      id: `round:${r.id}`,
+      title: "Review in progress",
+      severity: "major",
+      open: true,
+    }));
+  const reviewed = rounds.some((r) => r.state !== "cancelled") || reported.length > 0;
+  return { ran: reviewed, findings: [...reported, ...running] };
+}
+
+/** The report of a phase's findings as a caller's unit sees them. */
+export function findingsReportInUnit(
+  deps: Pick<ReviewsServiceDeps, "repos">,
+  unit: ReviewsUnit,
+  q: { changeId: ChangeId; phaseId: string },
+): Promise<Awaited<ReturnType<typeof reportOfPhase>>> {
+  const trx: Kysely<ReviewsDb> = unit.trx;
+  return reportOfPhase(deps.repos(trx), q);
+}
+
 export function reviewFindings(deps: ReviewsServiceDeps): ReviewsFindingsReport {
   return {
     ofPhase: (q) =>
-      deps.tracer.span(
-        "reviews.ofPhase",
-        async () => {
-          const repo = readRepo(deps);
-          const rounds = (await repo.roundsOfChange(q.changeId)).filter(
-            (r) => r.phaseId === q.phaseId,
-          );
-          const ids = new Set<string>(rounds.map((r) => r.id));
-          const all = rounds.length === 0 ? [] : await repo.findingsOfChange(q.changeId);
-          const reported = all
-            .filter((f) => ids.has(f.roundId))
-            .map((f) => ({
-              id: f.id,
-              title: f.title,
-              severity: f.severity,
-              ...(f.disposition === undefined ? {} : { disposition: f.disposition.kind }),
-              open: isOpen(f),
-            }));
-          const running = rounds
-            .filter((r) => r.state === "open")
-            .map((r) => ({
-              id: `round:${r.id}`,
-              title: "Review in progress",
-              severity: "major",
-              open: true,
-            }));
-          const reviewed = rounds.some((r) => r.state !== "cancelled") || reported.length > 0;
-          return { ran: reviewed, findings: [...reported, ...running] };
-        },
-        { "change.id": q.changeId },
-      ),
+      deps.tracer.span("reviews.ofPhase", () => reportOfPhase(readRepo(deps), q), {
+        "change.id": q.changeId,
+      }),
   };
 }
 

@@ -13,7 +13,6 @@ const refs: readonly Reference[] = [
 test("loading asks once for the cited items and returns only the unread ones", async () => {
   const calls: (readonly ForgeItemRef[])[] = [];
   const resolver = evidenceResolverOf(
-    { byIds: async () => [] },
     { resolveMany: async () => [] },
     {
       load: async (_projectId, items) => {

@@ -1,10 +1,12 @@
 import type { Async, ChangeId, DocId, DomainEvent, ProjectId } from "@livespec/contracts";
 import type { UnitOfWork } from "@livespec/store";
+import { validate, type ValidationIssue } from "../domain/validate.ts";
 import { docsTxOf } from "../store/docs-repository.ts";
 import type { DocsDb } from "../store/schema.ts";
 import type { ApplyDeps, ApplyResult } from "./apply.ts";
 import { applyInTx, deltaEvents, discardInTx } from "./change-lifecycle.ts";
-import type { DeltaWrite, DurableDocsDeps } from "./durable-docs.ts";
+import { docsOf, draftOf } from "./draft.ts";
+import type { DeltaWrite, DurableDocsDeps, SpecDraft } from "./durable-docs.ts";
 import { writeDelta } from "./write-delta.ts";
 
 /** What writing or closing a delta inside a caller's unit needs. */
@@ -67,4 +69,22 @@ export async function writeDeltaInUnit(
 /** Whether the change's delta holds an operation, as the unit sees it. */
 export async function hasDeltaInUnit(unit: DocsUnit, c: ChangeId): Promise<boolean> {
   return (await docsTxOf(unit).ops(c)).length > 0;
+}
+
+/** The change's draft as the unit sees it, as `DurableDocs.draft` answers it. */
+export function draftInUnit(
+  unit: DocsUnit,
+  p: ProjectId,
+  c: ChangeId,
+): Promise<SpecDraft | undefined> {
+  return draftOf(docsTxOf(unit), p, c);
+}
+
+/** The validation issues of the docs with the change's delta applied, as the unit sees them. */
+export async function docIssuesInUnit(
+  unit: DocsUnit,
+  p: ProjectId,
+  c: ChangeId,
+): Promise<readonly ValidationIssue[]> {
+  return validate(await docsOf(docsTxOf(unit), p, c));
 }

@@ -21,17 +21,21 @@ import type {
   ReviewFinding,
 } from "../../src/domain/request.ts";
 import type {
+  AnswerChecks,
   AnswerDrafts,
+  AnswerUnits,
   AskerSessions,
   DefineGateConditions,
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
   RequestUnit,
+  ReviewApproval,
   ReviewedShaping,
   ReviewedShapings,
   ReviewFindings,
 } from "../../src/server/ports.ts";
+import type { InlineComment } from "../../src/domain/request.ts";
 import type { RequestsTables } from "../../src/store/schema.ts";
 
 /** Unknown references resolve `current` at their own version unless set otherwise. */
@@ -166,6 +170,9 @@ export type FakeReviewDecision = {
   shapingId: ShapingId;
   requestId: RequestId;
   note?: string;
+  notes?: string;
+  comments?: readonly InlineComment[];
+  proposal?: unknown;
 };
 
 type Refusal = { code: string; message: string; details?: Record<string, unknown> };
@@ -179,11 +186,17 @@ export class FakeReviewedShapings implements ReviewedShapings {
   readonly decisions: FakeReviewDecision[] = [];
   private refusal: Refusal | undefined;
   private events = 0;
+  private nameTaken = false;
 
   constructor(
     private readonly db: Kysely<OutboxTables & RequestsTables>,
     private readonly clock: Clock,
   ) {}
+
+  /** The next approval answers that a shown name is taken, after it was recorded. */
+  takeName(): void {
+    this.nameTaken = true;
+  }
 
   /** The next decision is refused after it was recorded, once. */
   refuse(code: string, message: string, details?: Record<string, unknown>): void {
@@ -207,9 +220,17 @@ export class FakeReviewedShapings implements ReviewedShapings {
   private boundTo(unit: RequestUnit): ReviewedShaping {
     return {
       version: async (id) => this.versions.get(id) ?? 1,
-      approve: async (req) => this.decide(unit, { kind: "approve", ...req }),
+      approve: async (req) => this.approve(unit, { kind: "approve", ...req }),
       requestChanges: async (req) => this.decide(unit, { kind: "request-changes", ...req }),
     };
+  }
+
+  private approve(unit: RequestUnit, decision: FakeReviewDecision): ReviewApproval {
+    const decided = this.decide(unit, decision);
+    const taken = this.nameTaken;
+    this.nameTaken = false;
+    if (taken) return { kind: "names-changed" };
+    return decided.ok ? { kind: "approved" } : { kind: "refused", error: decided.error };
   }
 
   private decide(unit: RequestUnit, decision: FakeReviewDecision) {
@@ -235,6 +256,71 @@ export class FakeReviewedShapings implements ReviewedShapings {
     return refusal === undefined
       ? ok(undefined)
       : err(domainError(refusal.code, refusal.message, refusal.details));
+  }
+}
+
+/**
+ * Runs a real transaction on `db` with checks over the given fakes. `reads` lists the checks read
+ * through a unit.
+ */
+export class FakeAnswerUnits implements AnswerUnits {
+  readonly reads: ("evidence" | "findings" | "conditions")[] = [];
+  private hook: (() => Promise<void> | void) | undefined;
+
+  constructor(
+    private readonly db: Kysely<OutboxTables & RequestsTables>,
+    private readonly clock: Clock,
+    private readonly fakes: {
+      evidence: FakeEvidenceResolver;
+      findings: FakeReviewFindings;
+      conditions: FakeDefineGateConditions;
+    },
+  ) {}
+
+  /** Runs `hook` once, before the next transaction opens. */
+  beforeStore(hook: () => Promise<void> | void): void {
+    this.hook = hook;
+  }
+
+  /** The reads of the fakes that did not go through a unit. */
+  readsOutside(): number {
+    const { evidence, findings, conditions } = this.fakes;
+    return (
+      evidence.calls.length + findings.calls.length + conditions.calls.length - this.reads.length
+    );
+  }
+
+  async transact<T>(
+    work: (unit: RequestUnit, checks: AnswerChecks) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>> {
+    const hook = this.hook;
+    this.hook = undefined;
+    await hook?.();
+    return transact(this.db, this.clock, (unit: RequestUnit) => work(unit, this.checks()));
+  }
+
+  private checks(): AnswerChecks {
+    const { evidence, findings, conditions } = this.fakes;
+    return {
+      evidence: {
+        resolveMany: (projectId, refs) => {
+          this.reads.push("evidence");
+          return evidence.resolveMany(projectId, refs);
+        },
+      },
+      findings: {
+        ofPhase: (query) => {
+          this.reads.push("findings");
+          return findings.ofPhase(query);
+        },
+      },
+      conditions: {
+        refusal: (query) => {
+          this.reads.push("conditions");
+          return conditions.refusal(query);
+        },
+      },
+    };
   }
 }
 

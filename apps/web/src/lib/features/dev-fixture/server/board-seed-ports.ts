@@ -13,6 +13,7 @@ import {
   UserAnswersToken,
 } from "#lib/server/composition/tokens.ts";
 import type { PackSource } from "@livespec/packs";
+import { approvalOrder } from "@livespec/shapings/proposal";
 import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
 import { unwrap, type BoardSeedPorts } from "./board-seed-steps.ts";
@@ -65,6 +66,23 @@ async function raiseShapingLimit(scope: Resolver, limit: number): Promise<void> 
   if (!changed.ok) throw new Error(changed.error.message);
 }
 
+/** The stored brief's own values, shown under the names the changes would get now. */
+export async function ownProposal(scope: Resolver, id: ShapingId) {
+  const { brief, projectId } = unwrap(await scope.resolve(ShapingsToken).get(id));
+  const changes = brief?.changes ?? [];
+  const order = approvalOrder(changes);
+  const names = await scope.resolve(ChangesToken).previewNames(
+    projectId,
+    order.flatMap((i) => changes[i]?.base ?? []),
+  );
+  return changes.map(({ base, priority, dependsOn }, i) => ({
+    base,
+    priority,
+    dependsOn,
+    name: names[order.indexOf(i)] ?? base,
+  }));
+}
+
 async function approveReview(scope: Resolver, id: ShapingId): Promise<void> {
   const { state } = unwrap(await scope.resolve(ShapingsToken).get(id));
   if (state.stage !== "active" || state.review === undefined) {
@@ -73,9 +91,11 @@ async function approveReview(scope: Resolver, id: ShapingId): Promise<void> {
   const { requestId } = state.review;
   const { contentVersion } = unwrap(await scope.resolve(RequestsToken).get(requestId));
   unwrap(
-    await scope
-      .resolve(UserAnswersToken)
-      .answer(requestId, { optionId: "approve", contentVersion }),
+    await scope.resolve(UserAnswersToken).answer(requestId, {
+      optionId: "approve",
+      proposal: await ownProposal(scope, id),
+      contentVersion,
+    }),
   );
 }
 

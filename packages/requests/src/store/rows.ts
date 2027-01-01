@@ -37,7 +37,9 @@ const ContentSchema = v.object({
   briefing: v.array(v.object({ text: v.string(), evidence: v.array(ReferenceSchema) })),
   allowOwnAnswer: v.boolean(),
 });
-const CommentsSchema = v.array(v.object({ target: v.string(), text: v.string() }));
+const CommentsSchema = v.array(
+  v.object({ target: v.string(), text: v.string(), label: v.exactOptional(v.string()) }),
+);
 const OriginSchema = v.object({
   phaseId: v.optional(v.string()),
   phaseKind: v.optional(v.picklist(PHASE_KINDS)),

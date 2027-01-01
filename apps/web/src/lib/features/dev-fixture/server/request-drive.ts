@@ -3,6 +3,13 @@ import type { RequestView } from "@livespec/requests";
 import type { RequestStep } from "../schemas/request-seed.ts";
 import { unwrap } from "./board-seed-steps.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
+import {
+  editDraft,
+  emptyDraft,
+  mergeGateChange,
+  retargetReference,
+  takeName,
+} from "./review-drive.ts";
 import { writeSpecDelta } from "./specs-seed.ts";
 import { CITED_REQUIREMENT } from "./request-seed.ts";
 
@@ -50,6 +57,9 @@ async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep)
   if (step.kind === "edit-requirement") {
     return editRequirement(ports, target.projectId);
   }
+  if (step.kind === "take-name") {
+    return takeName(ports, target.projectId, step.name);
+  }
   if (step.kind === "withdraw") {
     unwrap(await ports.requests.withdraw(target.requestId, step.reason));
     return;
@@ -60,6 +70,14 @@ async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep)
   } else if (step.kind === "revise") {
     const { content } = view;
     await reviseContent(ports, view, { ...content, ask: step.ask ?? content.ask });
+  } else if (step.kind === "edit-draft") {
+    await editDraft(ports, view, step.edit);
+  } else if (step.kind === "empty-draft") {
+    await emptyDraft(ports, view);
+  } else if (step.kind === "retarget-reference") {
+    await retargetReference(ports, view);
+  } else if (step.kind === "merge") {
+    await mergeGateChange(ports, view);
   } else if (step.kind === "remove-option") {
     await removeOption(ports, view, step.optionId);
   } else {

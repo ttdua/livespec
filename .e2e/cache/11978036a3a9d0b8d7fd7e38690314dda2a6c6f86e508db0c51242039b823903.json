@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T11:23:40.484Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "uncheck checkbox \"rate-limit\" in \"Depends on\"",
+        "target": {
+          "role": "checkbox",
+          "name": "rate-limit",
+          "within": "Depends on"
+        },
+        "checked": false
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-shaping.journey.ts::Dependency%20graph%20of%20a%20brief%20%2F%20Graph%20follows%20the%20edits",
+      "targetId": "journeys",
+      "instructionDigest": "8f8d9c6d6a77efb08e6a3556b880e07650920800c222171c10a7a22f419c6934",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Unchecked rate-limit under Depends on for the per-ip-cap proposed change; the checkbox is now unchecked and the Dependencies graph entries disappeared.",
+    "startPath": "/?d=request:01a2cbd7-4e33-7425-91c1-927f00378ec4",
+    "endPath": "/?d=request:01a2cbd7-4e33-7425-91c1-927f00378ec4",
+    "endAnchors": [
+      {
+        "role": "checkbox",
+        "name": "rate-limit"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "checkbox",
+        "name": "rate-limit",
+        "states": ["checked"]
+      },
+      {
+        "role": "heading",
+        "name": "Dependencies"
+      },
+      {
+        "text": "after rate-limit"
+      },
+      {
+        "role": "region",
+        "name": "Dependencies"
+      },
+      {
+        "role": "listitem",
+        "name": "rate-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "per-ip-cap after rate-limit"
+      }
+    ],
+    "endWaitMs": 12404,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -7,6 +7,7 @@ export { shapingRows } from "./domain/shaping-rows.ts";
 export { rowDetail } from "./domain/row-detail.ts";
 export { shapingRowDetail } from "./domain/shaping-row-detail.ts";
 export { sessionLabel } from "./domain/session-label.ts";
+export { evidenceText } from "./domain/evidence.ts";
 export type { ListedChange } from "./domain/related-items.ts";
 export { changeRelated, sessionRelated, type ChangeRelatedInput } from "./domain/related.ts";
 export {

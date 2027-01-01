@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T11:24:15.551Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Close\" in \"Approve the brief of Shaping \\\"Rate limi…\"",
+        "target": {
+          "role": "button",
+          "name": "Close",
+          "within": "Approve the brief of Shaping \"Rate limits\"?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-shaping.journey.ts::Editing%20proposed%20changes%20%2F%20Edits%20survive%20closing",
+      "targetId": "journeys",
+      "instructionDigest": "8c3720cf01874e7251d1df6bbebe94752a446052b9f137f20c38e6945b0fe197",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Closed the review dialog using its Close control; the review is no longer open and the Chat dialog is visible.",
+    "startPath": "/projects/01a2cbd7-ad7b-74f6-ac3d-08beed4c16f6?d=chat%3A01a2cbd7-ad7b-74f6-ac3d-08beed4c16f6&d=request%3A01a2cbd7-ad85-778a-ae15-579b1eaf362e",
+    "endPath": "/projects/01a2cbd7-ad7b-74f6-ac3d-08beed4c16f6?d=chat:01a2cbd7-ad7b-74f6-ac3d-08beed4c16f6",
+    "endAnchors": [
+      {
+        "text": "(1) livespec"
+      },
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "listitem",
+        "name": "No messages yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "text": "request"
+      },
+      {
+        "text": "open"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Approve the brief of Shaping \"Rate limits\"?"
+      },
+      {
+        "role": "link",
+        "name": "Approve the brief of Shaping \"Rate limits\"?"
+      },
+      {
+        "text": "Shaping review"
+      },
+      {
+        "text": "in review"
+      },
+      {
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
+      },
+      {
+        "role": "heading",
+        "name": "Why now"
+      },
+      {
+        "role": "heading",
+        "name": "Evidence"
+      }
+    ],
+    "endWaitMs": 12117,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

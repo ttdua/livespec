@@ -1,6 +1,7 @@
 import type { MainSessions } from "@livespec/changes";
 import type { ForgePort, Logger } from "@livespec/contracts";
 import type { EffectHandlerContribution } from "../../../../apps/web/src/lib/server/composition/wire-effects.ts";
+import { ownProposal } from "../../../../apps/web/src/lib/features/dev-fixture/server/board-seed-ports.ts";
 import { verifyFakes } from "../verify-fakes.ts";
 import {
   ManualClock,
@@ -222,6 +223,10 @@ export async function answerReview(
   const { id, contentVersion } = await reviewOf(app, shapingId);
   const answers = app.resolve(UserAnswersToken);
   return answer === "approve"
-    ? answers.answer(id, { optionId: "approve", contentVersion })
+    ? answers.answer(id, {
+        optionId: "approve",
+        proposal: await ownProposal(app, shapingId),
+        contentVersion,
+      })
     : answers.requestChanges(id, { notes: answer.notes, contentVersion });
 }

@@ -1,11 +1,13 @@
 import { chatKind } from "#lib/features/chat/kinds.ts";
 import "#lib/features/chat/actions.ts";
+import { defineGateViews } from "#lib/features/define-gate/index.ts";
 import { registerDialogKinds } from "#lib/features/dialogs/index.ts";
 import {
   registerRequestViews,
   requestKind,
   requestKindViews,
 } from "#lib/features/requests/index.ts";
+import { shapingReviewViews } from "#lib/features/shaping-review/index.ts";
 import { specKinds } from "#lib/features/specs/index.ts";
 import { timelineKinds } from "#lib/features/timelines/index.ts";
 import { devExtensions } from "#dev-extensions";
@@ -22,5 +24,5 @@ export async function registerAppDialogKinds(): Promise<void> {
     ...timelineKinds,
     ...devExtensions.dialogKinds,
   ]);
-  registerRequestViews(requestKindViews);
+  registerRequestViews([...requestKindViews, ...defineGateViews, ...shapingReviewViews]);
 }

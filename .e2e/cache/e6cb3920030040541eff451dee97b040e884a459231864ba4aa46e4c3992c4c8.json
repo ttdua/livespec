@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-30T12:03:31.207Z",
+  "createdAt": "2026-12-31T06:10:26.577Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Expanded the Define (2) timeline row. Its Brief, Report, and Documents details are visible, including the return-from-build context and added capability and requirement.",
-    "startPath": "/?d=change:01a2c6d5-6a78-742a-b2b0-92af2453d6c3",
-    "endPath": "/?d=change:01a2c6d5-6a78-742a-b2b0-92af2453d6c3",
+    "summary": "Define (2) is expanded. Its Brief, Report, and Documents sections are visible, including capability rate-limit and requirement Cap.",
+    "startPath": "/?d=change:01a2cab8-3eb0-7131-887d-fde5ed18dfa0",
+    "endPath": "/?d=change:01a2cab8-3eb0-7131-887d-fde5ed18dfa0",
     "endAnchors": [
       {
         "role": "button",
@@ -38,7 +38,7 @@
         "states": ["expanded"]
       },
       {
-        "text": "<phase-entered version=\"6\"> ## Facts Phase: define (kind: specify) Iteration: 2 Gate: human Checks: spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change ## Returned from an earlier phase Returned from: build <data source=\"return-reason\"> U3 needs a requirement chang…"
+        "text": "<phase-entered version=\"7\"> ## Facts Phase: define (kind: specify) Iteration: 2 Gate: human Checks: spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change ## Returned from an earlier phase Returned from: build <data source=\"return-reason\"> U3 needs a requirement chang…"
       },
       {
         "role": "listitem",
@@ -63,7 +63,7 @@
         "name": "Define (2) done agent · just now U3 needs a requirement change"
       }
     ],
-    "endWaitMs": 13074,
+    "endWaitMs": 10098,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

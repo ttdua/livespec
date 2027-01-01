@@ -27,6 +27,13 @@ import { answerReview, approvable, issueSource, setup } from "./support/app-setu
 /** A second review of the Shaping, standing for the rows the caller writes through the unit. */
 const WRITTEN = idOf("request", "written-in-the-unit");
 
+/** An approval of `BRIEF` as the user sends it, with nothing edited and no words. */
+const UNEDITED = {
+  notes: "",
+  comments: [],
+  proposal: [{ base: "per-ip-cap", priority: "normal", dependsOn: [], name: "per-ip-cap" }],
+};
+
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const dispose of disposers.splice(0).toReversed()) await dispose();
@@ -109,9 +116,8 @@ describe("reviewedShapingsOf", () => {
     const h = await inReview();
     const { events } = await h.adapter.transact(async (unit, shaping) => {
       const { shapingId, requestId } = h;
-      expect(await shaping.approve({ shapingId, requestId })).toEqual({
-        ok: true,
-        value: undefined,
+      expect(await shaping.approve({ shapingId, requestId, ...UNEDITED })).toEqual({
+        kind: "approved",
       });
       await h.openReview(unit);
     });
@@ -129,7 +135,7 @@ describe("reviewedShapingsOf", () => {
     const run = h.adapter.transact(async (unit, shaping) => {
       await h.openReview(unit);
       const { shapingId, requestId } = h;
-      expect((await shaping.approve({ shapingId, requestId })).ok).toBe(true);
+      expect((await shaping.approve({ shapingId, requestId, ...UNEDITED })).kind).toBe("approved");
       throw new Error("boom");
     });
     await expect(run).rejects.toThrow("boom");
@@ -154,9 +160,28 @@ describe("reviewedShapingsOf", () => {
   test("a refusal keeps the Shaping's code", async () => {
     const h = await inReview();
     const { value } = await h.adapter.transact((_unit, shaping) =>
-      shaping.approve({ shapingId: h.shapingId, requestId: idOf("request", "other") }),
+      shaping.approve({
+        shapingId: h.shapingId,
+        requestId: idOf("request", "other"),
+        ...UNEDITED,
+      }),
     );
-    expect(!value.ok && value.error.code).toBe("not-in-review");
+    expect(value.kind === "refused" && value.error.code).toBe("not-in-review");
+  });
+
+  test("a taken name is reported as names that changed", async () => {
+    const h = await inReview();
+    const [shown] = UNEDITED.proposal;
+    const proposal = [{ ...shown, name: "per-ip-cap-2" }];
+    const { value } = await h.adapter.transact((_unit, shaping) =>
+      shaping.approve({
+        shapingId: h.shapingId,
+        requestId: h.requestId,
+        ...UNEDITED,
+        proposal,
+      }),
+    );
+    expect(value).toEqual({ kind: "names-changed" });
   });
 
   test("the limit is read before the transaction", async () => {
@@ -179,7 +204,7 @@ describe("reviewedShapingsOf", () => {
     await adapter.transact(async (_unit, shaping) => {
       expect(reads).toBe(1);
       const { shapingId, requestId } = h;
-      expect((await shaping.approve({ shapingId, requestId })).ok).toBe(true);
+      expect((await shaping.approve({ shapingId, requestId, ...UNEDITED })).kind).toBe("approved");
     });
     expect(reads).toBe(1);
   });
@@ -190,6 +215,7 @@ describe("reviewedShapingsOf", () => {
     if (!read.ok) throw new Error(read.error.code);
     const answered = await h.app.resolve(UserAnswersToken).answer(h.requestId, {
       optionId: "approve",
+      proposal: UNEDITED.proposal,
       contentVersion: read.value.contentVersion,
     });
     expect(answered.ok && answered.value.state.stage).toBe("answered");

@@ -19,11 +19,13 @@ export const optionViews = (options: readonly RequestOption[]): readonly OptionV
     requiresNotes: requiresNotes === true,
   }));
 
-const changesNotes = (r: RequestView): string =>
-  r.rounds
-    .filter((round) => round.outcome === "changes-requested")
+function lastChanges(r: RequestView) {
+  const round = r.rounds
+    .filter((entry) => entry.outcome === "changes-requested")
     .toSorted((a, b) => a.round - b.round)
-    .at(-1)?.notes ?? "";
+    .at(-1);
+  return { notes: round?.notes ?? "", comments: round?.comments ?? [] };
+}
 
 function outcomeOf(
   r: RequestView,
@@ -33,17 +35,17 @@ function outcomeOf(
     return { kind: "withdrawn", reason: state.reason, at: state.at.toISOString() };
   }
   if (state.stage === "changes-requested") {
-    return { kind: "changes-requested", notes: changesNotes(r), at: state.at.toISOString() };
+    return { kind: "changes-requested", ...lastChanges(r), at: state.at.toISOString() };
   }
-  const { optionId, ownAnswer, notes, at } = state.answer;
+  const { optionId, ownAnswer, notes, comments, at } = state.answer;
   const text = ownAnswer ?? r.content.options.find((o) => o.id === optionId)?.label ?? "";
-  return { kind: "answered", text, notes, at: at.toISOString() };
+  return { kind: "answered", text, notes, comments, at: at.toISOString() };
 }
 
 /** What the bottom of the dialog is: the answer form, the awaited revision or the outcome. */
 export function answerMode(r: RequestView): AnswerMode {
   if (r.state.stage !== "open") return { kind: "closed", outcome: outcomeOf(r, r.state) };
-  if (r.state.awaitingRevision) return { kind: "awaiting", notes: changesNotes(r) };
+  if (r.state.awaitingRevision) return { kind: "awaiting", ...lastChanges(r) };
   return {
     kind: "form",
     options: optionViews(r.content.options),

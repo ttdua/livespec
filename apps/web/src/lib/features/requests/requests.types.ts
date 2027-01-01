@@ -11,6 +11,7 @@ export interface AnswerDraftHook {
   setOwnAnswer(text: string): void;
   setNotes(text: string): void;
   setComments(comments: AnswerDraft["comments"]): void;
+  setEdits(edits: unknown): void;
   /** Drops the draft and a save that is still pending; rejects when the stored one stays. */
   clear(): Promise<void>;
 }

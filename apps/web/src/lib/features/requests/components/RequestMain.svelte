@@ -6,8 +6,9 @@
   import { useAnswerDraft } from "../hooks/use-answer-draft.svelte.ts";
   import { useDiscussion } from "../hooks/use-discussion.svelte.ts";
   import { useRequestPanel } from "../hooks/use-request-panel.svelte.ts";
+  import { useShownContent } from "../hooks/use-shown-content.svelte.ts";
   import { useSubmitLock } from "../hooks/use-submit-lock.svelte.ts";
-  import { requestView } from "../request-views.ts";
+  import { briefingShown, requestView } from "../request-views.ts";
   import AnswerArea from "./AnswerArea.svelte";
   import Briefing from "./Briefing.svelte";
   import Discussion from "./Discussion.svelte";
@@ -23,6 +24,7 @@
     () => panel.view?.answer,
   );
   const lock = useSubmitLock();
+  const shown = useShownContent();
   const message = useDiscussion(() => item.ref.id, uid, lock);
   const live = liveItem(
     () => item.version,
@@ -70,9 +72,9 @@
           This request has no view of its own yet. Check the evidence before you answer.
         </p>
       {:else if registered.Main !== undefined}
-        <registered.Main {view} {draft} {stale} />
+        <registered.Main {view} {draft} {stale} {shown} sending={lock.sending === "answer"} />
       {/if}
-      {#if view.claims.length > 0}
+      {#if briefingShown(registered, view.claims.length)}
         <Briefing projectId={view.projectId} claims={view.claims} {live} />
       {/if}
       <Discussion
@@ -84,7 +86,7 @@
       />
     </div>
   </ScrollArea>
-  <AnswerArea {view} {draft} {lock} {stale} itemVersion={item.version} {dialogKey} {top} />
+  <AnswerArea {view} {draft} {lock} {shown} {stale} itemVersion={item.version} {dialogKey} {top} />
 {:else if panel.failed}
   <p role="alert" class="p-4 text-destructive">Request unavailable</p>
 {:else}

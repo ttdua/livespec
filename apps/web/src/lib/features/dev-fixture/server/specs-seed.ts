@@ -75,7 +75,7 @@ async function apply(deps: SpecsSeedDeps, projectId: ProjectId, changeId: Change
 }
 
 /** `then` is set through `Reflect`: a `then` key written in code trips the no-thenable lint rule. */
-function scenario(name: string): Content {
+export function scenario(name: string): Content {
   const built: Content = { name, when: ["a client sends a request"] };
   Reflect.set(built, "then", ["the limit is checked"]);
   return built;

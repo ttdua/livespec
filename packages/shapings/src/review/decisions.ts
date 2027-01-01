@@ -10,7 +10,7 @@ import type { UnitOfWork } from "@livespec/store";
 import { referenceVersion } from "../domain/reference-version.ts";
 import { checkAnsweredReview, checkReviewDecision, type ReviewOp } from "../domain/review-guard.ts";
 import type { Shaping, ShapingErrorCode } from "../domain/shaping.ts";
-import { prepareApproval } from "../server/approve.ts";
+import { prepareApproval, type ApprovalInput } from "../server/approve.ts";
 import { prepareRequestChanges } from "../server/commands.ts";
 import { unitRepo, type ShapingsServiceDeps } from "../server/deps.ts";
 import {
@@ -61,19 +61,20 @@ async function decideInUnit<DB extends ShapingsDb>(
 }
 
 /**
- * Approves the brief in review as the user, inside the caller's `unit`: creates and amends its
- * changes and activates queued Shapings. A refusal may already have written, so the caller must
+ * Approves the brief in review as the user, inside the caller's `unit`: applies the reviewed
+ * proposal, creates and amends its changes with the notes and comments, stores the approved brief
+ * and activates queued Shapings. A refusal may already have written, so the caller must
  * roll `unit` back on it. Events are recorded on `unit`; the caller publishes them after commit.
  */
 export const approveInUnit = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   unit: UnitOfWork<DB, DomainEvent>,
-  req: ReviewDecisionRequest,
+  req: ReviewDecisionRequest & ApprovalInput,
 ): Async<Shaping, ShapingErrorCode> =>
   decideInUnit(unitCtxOf(deps, unit, "user", req.limit), req, {
     spanName: "shapings.approve",
     op: "approve",
-    prepare: prepareApproval,
+    prepare: prepareApproval(req),
   });
 
 /**

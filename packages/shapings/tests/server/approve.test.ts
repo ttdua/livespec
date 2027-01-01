@@ -13,6 +13,7 @@ import {
   present,
   proposed,
   setupShapings,
+  stateOf,
   type Harness,
 } from "./test-support.ts";
 
@@ -382,5 +383,190 @@ describe("refusal messages hold no internal id", () => {
     const refused = await approveReview(hh.deps, ghost);
     expect(messageOf(refused)).toBe("the shaping was not found");
     expect(refused.ok ? undefined : refused.error.details).toEqual({ shapingId: ghost });
+  });
+});
+
+const shown = (base: string, over: Record<string, unknown> = {}) => ({
+  base,
+  priority: "normal",
+  dependsOn: [],
+  name: base,
+  ...over,
+});
+const two = () =>
+  brief({
+    changes: [
+      proposed("rate-limit", { covers: [12] }),
+      proposed("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
+    ],
+  });
+const taken = (hh: Harness, name: string) =>
+  hh.changes.seed(hh.store.db, {
+    projectId: P1,
+    id: changeId(`c-${name}`),
+    name,
+    stage: "not-started",
+  });
+
+describe("reviewed proposal", () => {
+  test("Edited proposal is what is created", async () => {
+    const hh = await setup();
+    const s = await inReview(hh, two());
+    const proposal = [shown("request-limit", { priority: "high" }), shown("per-ip-cap")];
+    const approved = must(await approveReview(hh.deps, s.id, undefined, { proposal }));
+    const [first, second] = await hh.changes.changes(hh.store.db);
+    expect(first).toMatchObject({ name: "request-limit", priority: "high" });
+    expect(second).toMatchObject({ name: "per-ip-cap", dependsOn: [] });
+    expect(present(first, "first").context.summary).toContain("Intent of rate-limit");
+    expect(present(second, "second").context.summary).toContain("Intent of per-ip-cap");
+    const edited = [
+      { base: "request-limit", priority: "high", intent: "Intent of rate-limit" },
+      { base: "per-ip-cap", dependsOn: [] },
+    ];
+    expect(approved.brief?.changes).toMatchObject(edited);
+    expect(must(await hh.service.get(s.id)).brief?.changes).toMatchObject(edited);
+  });
+
+  test("Name taken after it was shown", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    await taken(hh, "rate-limit");
+    const before = await stateOf(hh);
+    const r = await approveReview(hh.deps, s.id, undefined, { proposal: [shown("rate-limit")] });
+    expect(codeOf(r)).toBe("names-changed");
+    expect(r.ok === false && r.error.details).toEqual({
+      names: [{ shown: "rate-limit", actual: "rate-limit-2" }],
+    });
+    expect(await stateOf(hh)).toEqual(before);
+    expect(must(await hh.service.get(s.id)).status).toBe("waiting-for-you");
+  });
+
+  test("Shown suffix is accepted", async () => {
+    const hh = await setup();
+    await taken(hh, "rate-limit");
+    const s = await inReview(hh);
+    const proposal = [shown("rate-limit", { name: "rate-limit-2" })];
+    must(await approveReview(hh.deps, s.id, undefined, { proposal }));
+    expect((await hh.changes.changes(hh.store.db)).map((c) => c.name)).toEqual(["rate-limit-2"]);
+  });
+
+  test("Removing a dependency on an unknown change", async () => {
+    const hh = await setup();
+    const b = brief({
+      changes: [proposed("rate-limit", { covers: [12], dependsOn: [{ change: "ghost" }] })],
+    });
+    const s = await inReview(hh, b);
+    must(await approveReview(hh.deps, s.id, undefined, { proposal: [shown("rate-limit")] }));
+    expect(await hh.changes.changes(hh.store.db)).toMatchObject([
+      { name: "rate-limit", dependsOn: [] },
+    ]);
+  });
+
+  test("swapped names are created as shown", async () => {
+    const hh = await setup();
+    const s = await inReview(hh, two());
+    const proposal = [shown("per-ip-cap"), shown("rate-limit", { dependsOn: [{ proposed: 0 }] })];
+    const approved = must(await approveReview(hh.deps, s.id, undefined, { proposal }));
+    expect(approved.state).toMatchObject({
+      outcome: {
+        created: [
+          { index: 0, name: "per-ip-cap" },
+          { index: 1, name: "rate-limit" },
+        ],
+      },
+    });
+  });
+
+  test("a missing proposal is refused before the amended change is looked at", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage: "started",
+    });
+    const b = brief({ amendments: [{ changeId: "c-1", note: "n", covers: [] }] });
+    const s = await inReview(hh, b);
+    const r = await approveReview(hh.deps, s.id, undefined, { proposal: undefined });
+    expect(codeOf(r)).toBe("invalid-brief");
+  });
+});
+
+describe("words of an approval", () => {
+  test("Notes reach every change", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    const s = await inReview(hh, {
+      ...two(),
+      amendments: [{ changeId: "c-1", note: "also cover #12", covers: [] }],
+    });
+    const comments = [{ target: "proposed/rate-limit", text: "Per route, please" }];
+    const proposal = [
+      shown("request-limit"),
+      shown("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
+    ];
+    const words = { notes: "Keep the X header", comments, proposal };
+    must(await approveReview(hh.deps, s.id, undefined, words));
+    expect((await hh.changes.changes(hh.store.db)).map((c) => c.context.notes)).toEqual([
+      ["Keep the X header", "Comment: Per route, please"],
+      ["Keep the X header"],
+    ]);
+    expect(await hh.changes.notes(hh.store.db)).toEqual([
+      { change_id: "c-1", note: "also cover #12" },
+      { change_id: "c-1", note: "Keep the X header" },
+    ]);
+  });
+
+  test("Comment reaches its change", async () => {
+    const hh = await setup();
+    const s = await inReview(hh, two());
+    const comments = [{ target: "proposed/rate-limit", text: "Per route, please" }];
+    const proposal = [
+      shown("request-limit"),
+      shown("per-ip-cap", { dependsOn: [{ proposed: 0 }] }),
+    ];
+    must(await approveReview(hh.deps, s.id, undefined, { comments, proposal }));
+    const changes = await hh.changes.changes(hh.store.db);
+    expect(changes.map((c) => [c.name, c.context.notes])).toEqual([
+      ["request-limit", ["Comment: Per route, please"]],
+      ["per-ip-cap", []],
+    ]);
+  });
+
+  test("Approval without words", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    const s = await inReview(
+      hh,
+      brief({ amendments: [{ changeId: "c-1", note: "also cover #12", covers: [] }] }),
+    );
+    must(await approveReview(hh.deps, s.id));
+    const [created] = await hh.changes.changes(hh.store.db);
+    const { context } = present(created, "created change");
+    expect(context.summary).toContain("Intent of rate-limit");
+    expect(context.references).toContain("issue#12@v1");
+    expect(context.notes).toEqual([]);
+    expect(await hh.changes.notes(hh.store.db)).toEqual([
+      { change_id: "c-1", note: "also cover #12" },
+    ]);
+  });
+
+  test("No change to receive the notes", async () => {
+    const hh = await setup();
+    const s = await inReview(hh, { decisions: [], changes: [], noChangeReason: "already fixed" });
+    const approved = must(await approveReview(hh.deps, s.id, undefined, { notes: "Thanks" }));
+    expect(approved.state).toMatchObject({ outcome: { created: [], amended: [] } });
+    expect(await hh.changes.changes(hh.store.db)).toEqual([]);
+    expect(await hh.changes.notes(hh.store.db)).toEqual([]);
   });
 });

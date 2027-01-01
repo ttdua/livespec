@@ -59,6 +59,17 @@ describe("answer preflight", () => {
     expect(preflight({ choice: "option:skip", notes: "why" })).toEqual([]);
   });
 
+  test("a proposal and the labels of comments pass", () => {
+    const comments = [
+      { target: "t", label: "Burst", text: "c" },
+      { target: "u", text: "d" },
+    ];
+    const sent = { ...data, proposal: "[]", comments };
+
+    expect(v.parse(answerPreflightSchema(mode), sent)).toStrictEqual(sent);
+    expect(v.parse(answerFormSchema, data).proposal).toBe("");
+  });
+
   test("a malformed request id is an issue", () => {
     expect(v.is(answerFormSchema, { ...data, id: "a b" })).toBe(false);
   });

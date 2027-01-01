@@ -10,6 +10,7 @@ export const REFUSAL_COPY = {
   noMessage: "Write a message first.",
   longMessage: "The message is too long.",
   stale: "The content changed since you read it. Reload to see it.",
+  namesTaken: "A name was taken in the meantime. Check the new names and submit again.",
   unknownOption: "This answer is no longer offered. Reload to see the new options.",
   closed: "This request is already closed.",
   awaitingRevision: "This request waits for a revision.",
@@ -43,16 +44,26 @@ function invalidAnswer(choice: Choice): AnswerRefusal {
   return { path: "notes", message };
 }
 
+type Refused = Readonly<{
+  code: RequestErrorCode;
+  message: string;
+  details?: Readonly<Record<string, unknown>>;
+}>;
+
 /** How the dialog shows the service's refusal of an answer with `choice`. */
-export function answerRefusal(
-  error: { code: RequestErrorCode; message: string },
-  choice: Choice,
-): AnswerRefusal {
+export function answerRefusal(error: Refused, choice: Choice): AnswerRefusal {
+  if (error.code === "stale" && error.details?.["reason"] === "names") {
+    return { path: undefined, message: REFUSAL_COPY.namesTaken };
+  }
   if (error.code === "stale") return { path: "contentVersion", message: REFUSAL_COPY.stale };
   if (error.code === "unknown-option") {
     return { path: "choice", message: REFUSAL_COPY.unknownOption };
   }
-  if (error.code === "invalid-answer") return invalidAnswer(choice);
+  if (error.code === "invalid-answer") {
+    return error.details?.["reason"] === "proposal"
+      ? { path: undefined, message: REFUSAL_COPY.notSent }
+      : invalidAnswer(choice);
+  }
   const message =
     error.code === "shaping-refused"
       ? error.message
@@ -71,10 +82,7 @@ export function refusalTarget(
 }
 
 /** `answerRefusal` for the submitted text of a choice, which may be missing or malformed. */
-export function submittedAnswerRefusal(
-  error: { code: RequestErrorCode; message: string },
-  rawChoice: string,
-): AnswerRefusal {
+export function submittedAnswerRefusal(error: Refused, rawChoice: string): AnswerRefusal {
   const choice = parseChoice(rawChoice);
   return choice === undefined
     ? { path: "choice", message: REFUSAL_COPY.noChoice }

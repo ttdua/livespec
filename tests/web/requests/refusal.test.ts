@@ -27,6 +27,15 @@ describe("refusal of an answer", () => {
     });
   });
 
+  test("Shown name taken before the submit", () => {
+    const error = { code: "stale", message: "domain text", details: { reason: "names" } } as const;
+
+    expect(answerRefusal(error, option)).toEqual({
+      path: undefined,
+      message: "A name was taken in the meantime. Check the new names and submit again.",
+    });
+  });
+
   test("removed option", () => {
     expect(refused("unknown-option")).toEqual({
       path: "choice",
@@ -45,6 +54,19 @@ describe("refusal of an answer", () => {
     expect(refused("invalid-answer", { kind: "changes" })).toEqual({
       path: "notes",
       message: "Say what should change.",
+    });
+  });
+
+  test("a refused proposal", () => {
+    const error = {
+      code: "invalid-answer",
+      message: "domain text",
+      details: { reason: "proposal" },
+    } as const;
+
+    expect(answerRefusal(error, option)).toEqual({
+      path: undefined,
+      message: "Your answer was not sent. Try again.",
     });
   });
 

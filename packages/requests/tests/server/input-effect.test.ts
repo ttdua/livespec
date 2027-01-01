@@ -10,11 +10,11 @@ import {
   P1,
   S1,
   must,
+  openedReview,
   present,
   question,
   raiseStuckStored,
   setupRequests,
-  shapingReview,
   type Harness,
 } from "./test-support.ts";
 
@@ -53,7 +53,7 @@ async function raised(): Promise<Request> {
 }
 
 /** A stored Shaping review, so it has no asker. */
-const review = async (): Promise<Request> => must(await h.service.open(shapingReview()));
+const review = (): Promise<Request> => openedReview(h);
 
 test("the input goes to the asker with its trigger", async () => {
   const trigger = { kind: "gate", id: "request:x:round:1" } as const;

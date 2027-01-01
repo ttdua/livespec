@@ -1,6 +1,6 @@
 import type { RequestKind } from "@livespec/contracts";
 import type { Component } from "svelte";
-import type { RequestDialogView } from "./domain.ts";
+import type { RequestDialogView, ShownContent } from "./domain.ts";
 import type { AnswerDraftHook } from "./requests.types.ts";
 
 /**
@@ -14,12 +14,22 @@ export type RequestViewProps = {
   draft: AnswerDraftHook;
   /** "Content changed" is shown. */
   stale: boolean;
+  /** An answer is on its way; comments and edits must not change. */
+  sending: boolean;
+  shown: {
+    /** Call it whenever what the view shows or adds to an answer changes. */
+    report(content: ShownContent): void;
+    /** Rises with each refused answer: what was read besides the content may be old. */
+    readonly refusals: number;
+  };
 };
 
 /** What a request kind adds to the common frame; a kind that needs no view omits `Main`. */
 export interface RequestKindView {
   readonly kind: RequestKind;
   readonly Main?: Component<RequestViewProps>;
+  /** The view shows the briefing itself, so the frame leaves out its own area. */
+  readonly showsBriefing?: true;
 }
 
 const views = new Map<RequestKind, RequestKindView>();
@@ -41,3 +51,7 @@ export function registerRequestViews(list: readonly RequestKindView[]): void {
 export function requestView(kind: RequestKind): RequestKindView | undefined {
   return views.get(kind);
 }
+
+/** The frame shows the area with the agent's briefing. */
+export const briefingShown = (view: RequestKindView | undefined, claims: number): boolean =>
+  view?.showsBriefing !== true && claims > 0;

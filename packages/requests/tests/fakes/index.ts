@@ -1,5 +1,6 @@
 export { inMemoryRequestRepositories } from "./repository.ts";
 export {
+  FakeAnswerUnits,
   FakeAskerSessions,
   FakeEvidenceResolver,
   FakeMainSessionOf,

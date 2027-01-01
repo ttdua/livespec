@@ -137,6 +137,23 @@ describe("answer", () => {
     expect(res.ok).toBe(true);
   });
 
+  test("Comments of an approval reach the asker", async () => {
+    const g = must(await h.service.open(gate("define-gate")));
+    const comments = [{ target: "requirement/d-1", label: "Per-IP cap", text: "Name the limit" }];
+    must(
+      await user.answer(g.id, {
+        optionId: "approve",
+        notes: "Good",
+        comments,
+        contentVersion: await versionOf(g.id),
+      }),
+    );
+    await h.runInputs();
+    expect(h.inputs.inputs.map((i) => [i.sessionId, i.class, i.text])).toEqual([
+      [S1, "answer", "Chose: Approve\nNotes: Good\nPer-IP cap (requirement/d-1): Name the limit"],
+    ]);
+  });
+
   test("a refused answer keeps the draft", async () => {
     const r = must(await h.service.open(question()));
     expect(codeOf(await user.answer(r.id, { optionId: "zzz", contentVersion: "x" }))).toBe(
@@ -393,5 +410,75 @@ describe("conditions of a Define gate", () => {
       must(await user.answer(r.id, { optionId, contentVersion: await versionOf(r.id) }));
     }
     expect(h.conditions.calls).toEqual([]);
+  });
+});
+
+describe("an answer is checked where it is stored", () => {
+  const open = async (raw: unknown) => must(await h.service.open(raw));
+  const approval = async (id: RequestId) => ({
+    optionId: "approve",
+    contentVersion: await versionOf(id),
+  });
+
+  async function expectStillOpen(id: RequestId): Promise<void> {
+    expect(await stored(id)).toMatchObject({
+      round: 1,
+      state: { stage: "open", awaitingRevision: false },
+    });
+    expect(h.drafts.cleared).toEqual([]);
+    expect(await h.inputEffects()).toEqual([]);
+  }
+
+  test("Draft edited while an approval is submitted", async () => {
+    const g = await open(gate("define-gate"));
+    const input = await approval(g.id);
+    h.answerUnits.beforeStore(() => h.evidence.set(doc(), "changed", 4));
+    expect(codeOf(await user.answer(g.id, input))).toBe("stale");
+    await expectStillOpen(g.id);
+  });
+
+  test("Draft edited while Request changes is submitted", async () => {
+    const g = await open(gate("define-gate"));
+    const contentVersion = await versionOf(g.id);
+    h.answerUnits.beforeStore(() => h.evidence.set(doc(), "changed", 4));
+    const res = await user.requestChanges(g.id, { notes: "Split it", contentVersion });
+    expect(codeOf(res)).toBe("stale");
+    await expectStillOpen(g.id);
+  });
+
+  test("Finding opened while an approval is submitted", async () => {
+    const g = await open(gate("plan-gate"));
+    const input = await approval(g.id);
+    h.answerUnits.beforeStore(() =>
+      h.findings.set({ changeId: C1, phaseId: "plan", iteration: 1, review: "plan" }, [
+        { id: "f1", title: "t", severity: "major", open: true },
+      ]),
+    );
+    expect(codeOf(await user.answer(g.id, input))).toBe("open-findings");
+    await expectStillOpen(g.id);
+  });
+
+  test("Checks run in the transaction", async () => {
+    for (const [raw, optionId, reads] of [
+      [question(), "a", ["evidence"]],
+      [gate("define-gate"), "approve", ["evidence", "findings", "conditions"]],
+      [gate("plan-gate"), "approve", ["evidence", "findings"]],
+    ] as const) {
+      const r = await open(raw);
+      const contentVersion = await versionOf(r.id);
+      const outside = h.answerUnits.readsOutside();
+      const from = h.answerUnits.reads.length;
+      must(await user.answer(r.id, { optionId, contentVersion }));
+      expect(h.answerUnits.reads.slice(from)).toEqual([...reads]);
+      expect(h.answerUnits.readsOutside()).toBe(outside);
+    }
+  });
+
+  test("Proposal on another kind", async () => {
+    const r = await open(question());
+    const contentVersion = await versionOf(r.id);
+    const res = await user.answer(r.id, { optionId: "a", proposal: [], contentVersion });
+    expect(codeOf(res)).toBe("invalid-answer");
+    await expectStillOpen(r.id);
   });
 });

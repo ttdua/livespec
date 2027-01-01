@@ -1,15 +1,29 @@
 import { err, ok, type ChangeId } from "@livespec/contracts";
 import { issuesByChange } from "../domain/change-issues.ts";
 import { approvalOrder, decideApproved } from "../domain/approval.ts";
+import {
+  approvalWords,
+  type ApprovalComment,
+  type ApprovalWords,
+} from "../domain/approval-words.ts";
 import { contextOf, latestSources } from "../domain/context.ts";
 import { refuse } from "../domain/decision.ts";
 import { planEffects } from "../domain/effects.ts";
 import { invalidBrief } from "../domain/issues.ts";
+import { applyProposal } from "../domain/proposal.ts";
 import { checkReviewDecision } from "../domain/review-guard.ts";
 import type { Brief, Shaping, ShapingIssue, ShapingOutcome } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
 import type { ChangeStageOf } from "./ports.ts";
 import { Rollback, type Prepared, type ShapingResult, type UnitCtx } from "./run-command.ts";
+
+/** What the user sends with an approval. */
+export type ApprovalInput = Readonly<{
+  notes: string;
+  comments: readonly ApprovalComment[];
+  /** The reviewed proposal, checked here; needed when the brief proposes changes. */
+  proposal?: unknown;
+}>;
 
 type Stages = ReadonlyMap<ChangeId, ChangeStageOf | "missing">;
 
@@ -56,6 +70,7 @@ async function createAll<DB extends ShapingsDb>(
   ctx: UnitCtx<DB>,
   shaping: Shaping,
   brief: Brief,
+  words: ApprovalWords,
 ): Promise<ShapingOutcome["created"]> {
   const sources = await ctx.repo.sources(shaping.id);
   const findings = await ctx.repo.findings(shaping.id);
@@ -73,7 +88,10 @@ async function createAll<DB extends ShapingsDb>(
       priority: proposed.priority,
       dependsOn,
       shapingId: shaping.id,
-      context: contextOf(shaping, index, sources, findings),
+      context: {
+        ...contextOf(shaping, index, sources, findings),
+        notes: words.byIndex[index] ?? [],
+      },
       key: `shaping:${shaping.id}:${shaping.round}:${index}`,
     });
     if (!created.ok) {
@@ -89,18 +107,34 @@ async function createAll<DB extends ShapingsDb>(
   return [...made].toSorted(([a], [b]) => a - b).map(([index, c]) => ({ ...c, index }));
 }
 
+/** Throws `Rollback` when a change did not get the name shown for it; `shown` is in brief order. */
+function checkNames(created: ShapingOutcome["created"], shown: readonly string[]): void {
+  const names = created.flatMap(({ index, name }) => {
+    const wanted = shown[index];
+    return wanted === undefined || wanted === name ? [] : [{ shown: wanted, actual: name }];
+  });
+  if (names.length === 0) return;
+  throw new Rollback({
+    code: "names-changed",
+    message: "a change can no longer get the name that was shown",
+    details: { names },
+  });
+}
+
 async function amendAll<DB extends ShapingsDb>(
   shaping: Shaping,
   ctx: UnitCtx<DB>,
   brief: Brief,
   stages: Stages,
+  notes: readonly string[],
 ): Promise<ShapingOutcome["amended"]> {
   const amended: { id: ChangeId; name: string }[] = [];
   for (const a of brief.amendments) {
     const found = stages.get(a.changeId);
     const name = found === undefined || found === "missing" ? "" : found.name;
-    const done = await ctx.deps.changes.appendNote(ctx.uow, a.changeId, a.note);
-    if (!done.ok) {
+    for (const note of [a.note, ...notes]) {
+      const done = await ctx.deps.changes.appendNote(ctx.uow, a.changeId, note);
+      if (done.ok) continue;
       ctx.deps.logger.warn("change amendment refused", {
         shapingId: shaping.id,
         step: `amend:${a.changeId}`,
@@ -117,38 +151,47 @@ async function amendAll<DB extends ShapingsDb>(
   return amended;
 }
 
-/** Creates and amends the changes of the brief in review; throws `Rollback` when one is refused. */
-export async function prepareApproval<DB extends ShapingsDb>(
-  ctx: UnitCtx<DB>,
-  before: Shaping,
-): Promise<ShapingResult<Prepared>> {
-  const guard = checkReviewDecision(before, ctx.f.actor, "approve");
-  if (!guard.ok) return guard;
-  const brief = before.brief;
-  if (brief === undefined) return refuse("not-in-review", "the brief is not in review");
-  const stages = await ctx.deps.changes.stages(ctx.uow, before.projectId, namedChanges(brief));
-  const refused = checkNamed(brief, stages);
-  if (refused !== undefined) return refused;
-  const created = await createAll(ctx, before, brief);
-  const amended = await amendAll(before, ctx, brief, stages);
-  const outcome: ShapingOutcome = {
-    created,
-    amended,
-    ...(brief.noChangeReason === undefined ? {} : { noChangeReason: brief.noChangeReason }),
-  };
-  const decision = decideApproved(before, outcome, ctx.f);
-  if (!decision.ok) return decision;
-  const sources = latestSources(await ctx.repo.sources(before.id));
-  for (const effect of planEffects(before, sources, outcome)) {
-    await ctx.uow.enqueueEffect({
-      kind: effect.kind,
-      idempotencyKey: effect.key,
-      payload: effect.payload,
+/**
+ * Applies the reviewed proposal to the brief in review, then creates and amends its changes with
+ * the words of `input`. Throws `Rollback` when a change is refused or gets another name than shown.
+ */
+export const prepareApproval =
+  (input: ApprovalInput) =>
+  async <DB extends ShapingsDb>(
+    ctx: UnitCtx<DB>,
+    before: Shaping,
+  ): Promise<ShapingResult<Prepared>> => {
+    const guard = checkReviewDecision(before, ctx.f.actor, "approve");
+    if (!guard.ok) return guard;
+    if (before.brief === undefined) return refuse("not-in-review", "the brief is not in review");
+    const reviewed = applyProposal(before.brief, input.proposal);
+    if (!reviewed.ok) return reviewed;
+    const { brief, names } = reviewed.value;
+    const stages = await ctx.deps.changes.stages(ctx.uow, before.projectId, namedChanges(brief));
+    const refused = checkNamed(brief, stages);
+    if (refused !== undefined) return refused;
+    const words = approvalWords(before.brief, input.notes, input.comments);
+    const created = await createAll(ctx, { ...before, brief }, brief, words);
+    checkNames(created, names);
+    const amended = await amendAll(before, ctx, brief, stages, words.everyChange);
+    const outcome: ShapingOutcome = {
+      created,
+      amended,
+      ...(brief.noChangeReason === undefined ? {} : { noChangeReason: brief.noChangeReason }),
+    };
+    const decision = decideApproved(before, brief, outcome, ctx.f);
+    if (!decision.ok) return decision;
+    const sources = latestSources(await ctx.repo.sources(before.id));
+    for (const effect of planEffects({ ...before, brief }, sources, outcome)) {
+      await ctx.uow.enqueueEffect({
+        kind: effect.kind,
+        idempotencyKey: effect.key,
+        payload: effect.payload,
+      });
+    }
+    return ok({
+      outcome: decision.value,
+      frees: true,
+      write: (repo) => repo.addChangeIssues(before.projectId, issuesByChange([{ brief, outcome }])),
     });
-  }
-  return ok({
-    outcome: decision.value,
-    frees: true,
-    write: (repo) => repo.addChangeIssues(before.projectId, issuesByChange([{ brief, outcome }])),
-  });
-}
+  };

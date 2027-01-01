@@ -9,13 +9,16 @@ export const requestIdSchema = v.pipe(
   v.check((id) => parseId("request", id).ok, "Malformed request id"),
 );
 
-const comments = v.array(v.object({ target: v.string(), text: v.string() }));
+const comments = v.array(
+  v.object({ target: v.string(), label: v.exactOptional(v.string()), text: v.string() }),
+);
 
 export const answerDraftSchema: v.GenericSchema<unknown, AnswerDraft> = v.object({
   choice: v.nullable(v.string()),
   ownAnswer: v.string(),
   notes: v.string(),
   comments,
+  edits: v.exactOptional(v.unknown()),
 });
 
 export const answerFormSchema = v.object({
@@ -25,6 +28,8 @@ export const answerFormSchema = v.object({
   notes: v.optional(v.string(), ""),
   contentVersion: v.string(),
   comments: v.optional(comments),
+  /** The reviewed proposal as JSON text, `""` for none. */
+  proposal: v.optional(v.string(), ""),
 });
 
 export type AnswerFormData = v.InferOutput<typeof answerFormSchema>;

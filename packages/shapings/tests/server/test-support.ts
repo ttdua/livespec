@@ -1,6 +1,7 @@
 import {
   err,
   idOf,
+  isRecord,
   type DomainEvent,
   type IdGenerator,
   type LogFields,
@@ -38,6 +39,7 @@ import {
   requestChangesInUnit,
   type ReviewDecisionRequest,
 } from "../../src/review/index.ts";
+import type { ApprovalInput } from "../../src/server/approve.ts";
 import {
   shapingsMigrations,
   sqliteShapingRepositories,
@@ -296,12 +298,54 @@ async function decideReview<DB extends ShapingsDb>(
   }
 }
 
-/** Approves under the stored review request, or under `requestId` when given. */
-export const approveReview = <DB extends ShapingsDb>(
+/** The brief's own values, each change shown under `names.get(base)` or its base name. */
+async function ownProposal<DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  id: ShapingId,
+  names: ReadonlyMap<string, string> = new Map(),
+) {
+  const changes = (await readRepo(deps).get(id))?.brief?.changes;
+  return changes?.map(({ base, priority, dependsOn }) => ({
+    base,
+    priority,
+    dependsOn,
+    name: names.get(base) ?? base,
+  }));
+}
+
+/** The names a `names-changed` refusal says the changes would get, by the name shown. */
+function actualNames(result: ShapingResult<Shaping>): ReadonlyMap<string, string> | undefined {
+  if (result.ok || result.error.code !== "names-changed") return undefined;
+  const names = result.error.details?.names;
+  if (!Array.isArray(names)) return undefined;
+  return new Map(
+    names.flatMap((entry: unknown): [string, string][] =>
+      isRecord(entry) && typeof entry.shown === "string" && typeof entry.actual === "string"
+        ? [[entry.shown, entry.actual]]
+        : [],
+    ),
+  );
+}
+
+/**
+ * Approves under the stored review request, or under `requestId` when given. Without a proposal
+ * in `words` it sends the brief's own values, shown under the names the changes would get.
+ */
+export async function approveReview<DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   id: ShapingId,
   requestId?: RequestId,
-) => decideReview(deps, id, requestId, (unit, req) => approveInUnit(deps, unit, req));
+  words: Partial<ApprovalInput> = {},
+) {
+  const approve = (proposal: unknown) =>
+    decideReview(deps, id, requestId, (unit, req) =>
+      approveInUnit(deps, unit, { notes: "", comments: [], ...words, ...req, proposal }),
+    );
+  if ("proposal" in words) return approve(words.proposal);
+  const first = await approve(await ownProposal(deps, id));
+  const names = actualNames(first);
+  return names === undefined ? first : approve(await ownProposal(deps, id, names));
+}
 
 /** Requests changes under the stored review request, or under `requestId` when given. */
 export const requestReviewChanges = <DB extends ShapingsDb>(

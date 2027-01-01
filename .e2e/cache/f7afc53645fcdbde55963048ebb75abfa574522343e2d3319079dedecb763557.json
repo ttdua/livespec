@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-31T15:34:06.551Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Raw text\" in \"Spec changes\"",
+        "target": {
+          "role": "button",
+          "name": "Raw text",
+          "within": "Spec changes"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/review-define-gate.check.ts::Only%20a%20reference%20changes",
+      "targetId": "technical",
+      "instructionDigest": "4d6c6ebc1cd273fa2dcf32f52d04e031162dfe2f09fbcffe1afd7434d4fded49",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Raw text in Spec changes; it is now selected and the raw spec diff text is displayed.",
+    "startPath": "/?d=request:01a2ccbc-87af-73a3-99a9-558433cd9288",
+    "endPath": "/?d=request:01a2ccbc-87af-73a3-99a9-558433cd9288",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Entries"
+      },
+      {
+        "role": "button",
+        "name": "Raw text",
+        "states": ["pressed"]
+      },
+      {
+        "role": "heading",
+        "name": "specs/glossary.md"
+      },
+      {
+        "role": "heading",
+        "name": "specs/rate-limit/spec.md"
+      },
+      {
+        "text": "reference changed"
+      },
+      {
+        "text": "# Glossary - **Cap**: The most requests allowed. - **Unit**: One counted request. - **Window**: The time a cap counts over."
+      },
+      {
+        "text": "--- paths: [\"src/limits/**\"] --- # rate-limit Specification ## Purpose Caps requests. ## Requirements ### Requirement: Per-IP cap Each IP SHALL be capped, answers cached. Each client IP SHALL be capped, answers cached. #### Scenario: Per-IP cap holds - **WHEN** a client sends a request - **THEN** t…"
+      },
+      {
+        "text": "Bursts SHALL be absorbed, as Per-IP cap, seed-docs, #12 Rate limit bug explain."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Entries",
+        "states": ["pressed"]
+      },
+      {
+        "role": "button",
+        "name": "Raw text"
+      },
+      {
+        "role": "heading",
+        "name": "Capability rate-limit"
+      },
+      {
+        "text": "Requirement"
+      },
+      {
+        "text": "Changed"
+      },
+      {
+        "role": "heading",
+        "name": "Text"
+      },
+      {
+        "text": "Each"
+      },
+      {
+        "text": "client"
+      }
+    ],
+    "endWaitMs": 13806,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

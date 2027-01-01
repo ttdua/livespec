@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { CHANGE } from "../testing/builders.ts";
+import { transact } from "@livespec/store";
+import { findingsReportInUnit } from "../../src/index.ts";
+import { unitRepo } from "../../src/server/deps.ts";
+import { CHANGE, findingOf, roundOf } from "../testing/builders.ts";
 import { findingItem, must, setupReviews, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -188,5 +191,51 @@ describe("unitReviews.ofChange", () => {
 
   test("a change without unit rounds reports nothing", async () => {
     expect((await h.service.unitReviews.ofChange(CHANGE)).size).toBe(0);
+  });
+});
+
+describe("findingsReportInUnit", () => {
+  const phaseQuery = { changeId: CHANGE, phaseId: "review" };
+
+  test("Unit sees a finding of its own transaction", async () => {
+    const report = await transact(h.store.db, h.clock, async (unit) => {
+      const repo = unitRepo(h.deps, unit);
+      const r = roundOf("in-unit");
+      await repo.insertRound(r);
+      await repo.insertFindings([findingOf("in-unit-finding", r)]);
+      return findingsReportInUnit(h.deps, unit, phaseQuery);
+    });
+    expect(report.value.ran).toBe(true);
+    expect(report.value.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: idOf("finding", "in-unit-finding"), open: true }),
+      ]),
+    );
+  });
+
+  test("Same report as the adapter", async () => {
+    const { ids } = await round({}, [findingItem(), findingItem({ title: "Other" })]);
+    must(
+      await h.service.closeFindings(CHANGE, [
+        { findingId: ids[0], kind: "rejected", reason: "not real" },
+        { findingId: ids[1], kind: "rejected", reason: "not real" },
+      ]),
+    );
+    const { round: running } = await round({}, [], false);
+    const { value } = await transact(h.store.db, h.clock, (unit) =>
+      findingsReportInUnit({ repos: h.deps.repos }, unit, phaseQuery),
+    );
+    const adapter = await h.service.reviewFindings.ofPhase({
+      ...phaseQuery,
+      iteration: 1,
+      review: "plan",
+    });
+    expect(value.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ids[0], disposition: "rejected", open: false }),
+        expect.objectContaining({ id: `round:${running.id}`, open: true }),
+      ]),
+    );
+    expect(value).toEqual(adapter);
   });
 });

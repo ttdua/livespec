@@ -38,10 +38,11 @@ export { createReviewsService, type ReviewsService } from "./server/reviews-serv
 export { reviewEffectHandlers } from "./server/effect-handlers.ts";
 export { attachReviewsLifecycle } from "./server/lifecycle.ts";
 export type { DeferredRow, FindingView, IncomingFinding, RoundView } from "./server/reads.ts";
-export type {
-  ReviewsExitCheck,
-  ReviewsFindingsReport,
-  ReviewsUnitReviews,
+export {
+  findingsReportInUnit,
+  type ReviewsExitCheck,
+  type ReviewsFindingsReport,
+  type ReviewsUnitReviews,
 } from "./server/adapters.ts";
 export { findingItemSource } from "./server/item-source.ts";
 export { findingOfHandoffKey, handoffKey } from "./domain/handoff-key.ts";

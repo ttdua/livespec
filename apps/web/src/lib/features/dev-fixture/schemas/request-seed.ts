@@ -12,6 +12,13 @@ export const REQUEST_SCENARIOS = [
   "withdrawn",
   "small",
   "large",
+  "plan-gate",
+  "define-gate",
+  "define-gate-large",
+  "define-gate-round-2",
+  "shaping-review",
+  "shaping-review-taken",
+  "shaping-review-no-change",
 ] as const;
 
 export type RequestScenario = (typeof REQUEST_SCENARIOS)[number];
@@ -27,6 +34,11 @@ const requestStepSchema = variant("kind", [
   object({ kind: literal("edit-requirement") }),
   object({ kind: literal("answer"), optionId: text }),
   object({ kind: literal("withdraw"), reason: text }),
+  object({ kind: literal("edit-draft"), edit: picklist(["text", "rename", "remove-scenario"]) }),
+  object({ kind: literal("take-name"), name: text }),
+  object({ kind: literal("empty-draft") }),
+  object({ kind: literal("retarget-reference") }),
+  object({ kind: literal("merge") }),
 ]);
 
 export type RequestStep = Readonly<InferOutput<typeof requestStepSchema>>;
