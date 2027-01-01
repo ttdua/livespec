@@ -170,9 +170,10 @@ async function gatherReturnFacts(
 }
 
 /**
- * The effect of a return, refused while the change's merge is being completed; one that moves
- * withdraws the open gates of the change, an over-cap one raises its Stuck request
- * and stores the row of the cap unless it is stored (`isRowStored`) and no new request was opened.
+ * The effect of a return, refused while the change's merge is being completed. One that moves
+ * withdraws the open gates of the change. An over-cap one raises its Stuck request and stores the
+ * `stuck-raised` row, unless the episode has one (`isRowStored`) and the request was not asked
+ * again.
  */
 async function fromReturn(
   decision: ReturnType<typeof decideReturn>,

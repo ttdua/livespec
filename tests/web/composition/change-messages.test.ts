@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { sqliteChangeRepositories } from "@livespec/changes";
 import { FakeGateStatus } from "@livespec/changes/fakes";
-import type { ChangeId, SessionId } from "@livespec/contracts";
+import { idOf, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { noUnitIssues } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-gates.ts";
 import {
   ChangesToken,
+  ClockToken,
   EffectDispatcherToken,
+  EventBusToken,
+  IdGeneratorToken,
   InputQueueToken,
   ProjectsToken,
   StoreToken,
@@ -27,6 +30,18 @@ const queuedFor = async (app: Scope, sessionId: SessionId, part: string) =>
   (await app.resolve(InputQueueToken).list({ sessionId })).filter((i) =>
     i.idempotencyKey.includes(part),
   );
+
+/** Waits for one pass of the pool's scheduler, which any resumed change starts. */
+const schedulerPass = (app: Scope, projectId: ProjectId) =>
+  app.resolve(EventBusToken).publish([
+    {
+      id: app.resolve(IdGeneratorToken).next("event"),
+      type: "change.resumed",
+      occurredAt: app.resolve(ClockToken).now(),
+      projectId,
+      payload: { changeId: idOf("change", "unrelated") },
+    },
+  ]);
 
 describe("messages that wake the main agent", () => {
   test("Resume wakes an idle main session through the outbox", async () => {
@@ -103,6 +118,7 @@ describe("messages that wake the main agent", () => {
 
     must(await changes.recordMerge(dependency, "abc"));
     await app.resolve(EffectDispatcherToken).wake();
+    await schedulerPass(app, projectId);
     expect(await queuedFor(app, s1, ":unblocked:")).toMatchObject([{ state: "queued" }]);
     expect(await stateOf(app, changeId, s1)).toBe("idle");
     expect(port.delivered(s1)).toHaveLength(before);
