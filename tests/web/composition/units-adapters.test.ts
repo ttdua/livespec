@@ -30,6 +30,7 @@ import { capability, deltaOp, requirement } from "@livespec/durable-docs/testing
 import type { PackVersion } from "@livespec/packs";
 import type { Project } from "@livespec/projects";
 import { requestsMigrations, sqliteRequestRepositories } from "@livespec/requests";
+import { requestOf, roundOf } from "@livespec/requests/testing";
 import {
   RepoWorkspace,
   type ChangeRef,
@@ -779,9 +780,48 @@ describe("UnitRequests", () => {
       requests,
       stored: (key: string) => sqliteRequestRepositories(store.db).byKey(P1, key),
       byId: (id: RequestId) => sqliteRequestRepositories(store.db).get(id),
+      /** Stores the approved Plan gate of the phase iteration `changeAt("plan")` is in. */
+      approvePlanGate: () =>
+        sqliteRequestRepositories(store.db).insert(
+          requestOf("plan-gate", {
+            projectId: P1,
+            kind: "plan-gate",
+            subject: { kind: "change", changeId: C1 },
+            origin: { phaseId: "plan", phaseKind: "plan", iteration: 2 },
+            state: {
+              stage: "answered",
+              answer: {
+                optionId: "approve",
+                notes: "",
+                comments: [],
+                actor: "user",
+                at: new Date(0),
+              },
+            },
+          }),
+          roundOf(),
+        ),
       [Symbol.asyncDispose]: () => store.dispose(),
     };
   }
+
+  test("the plan guard reads the phase and the approval inside its transaction", async () => {
+    const stateIn = async (change: Change) => {
+      await using w = await world(change);
+      const { value } = await w.requests.transact((_unit, _open, guard) => guard.state(C1));
+      return value;
+    };
+    expect(await stateIn(changeAt("plan"))).toBe("writable");
+    expect(await stateIn(changeAt("build"))).toBe("left-plan");
+  });
+
+  test("the plan guard answers approved once the gate of the iteration is", async () => {
+    await using w = await world(changeAt("plan"));
+    const state = async () =>
+      (await w.requests.transact((_unit, _open, guard) => guard.state(C1))).value;
+    await w.approvePlanGate();
+    expect(await state()).toBe("approved");
+  });
 
   const edit = {
     projectId: P1,

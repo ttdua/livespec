@@ -15,6 +15,7 @@ import type { UnitsDb } from "../../src/server/deps.ts";
 import type { ChangeInfo, SpecFacts } from "../../src/domain/facts.ts";
 import type { VerifyResult } from "../../src/domain/unit.ts";
 import type {
+  BaseRunReports,
   BuildModeAdvisor,
   ChangeFacts,
   ChangeSpec,
@@ -34,6 +35,22 @@ import type {
 } from "../../src/server/ports.ts";
 
 const NO_SPEC: SpecFacts = { hasDelta: false, known: new Map(), delta: [], capabilities: 0 };
+
+/** Records the messages sent; `failNext` makes one send reject. */
+export class FakeBaseRunReports implements BaseRunReports {
+  readonly sent: Parameters<BaseRunReports["send"]>[0][] = [];
+  private failing = false;
+  failNext(): void {
+    this.failing = true;
+  }
+  async send(req: Parameters<BaseRunReports["send"]>[0]) {
+    if (this.failing) {
+      this.failing = false;
+      throw new Error("input not stored");
+    }
+    this.sent.push(req);
+  }
+}
 
 /** An unset change is unknown (`get` returns undefined). */
 export class FakeChangeFacts implements ChangeFacts {
@@ -209,7 +226,7 @@ export class FakeVerifyRuns implements VerifyRuns {
       }
     );
   }
-  async startBase(req: { unit: string; command: string }): Promise<void> {
+  async startBase(req: Parameters<VerifyRuns["startBase"]>[0]): Promise<void> {
     this.calls.push({ kind: "startBase", unit: req.unit, command: req.command });
   }
   async list(changeId: ChangeId) {

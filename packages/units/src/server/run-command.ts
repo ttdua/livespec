@@ -13,6 +13,7 @@ import type { ChangeInfo } from "../domain/facts.ts";
 import type { ReviewFacts } from "../domain/status.ts";
 import { detachedRequests } from "../domain/stuck.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../domain/unit.ts";
+import { openBaseReport } from "./base-reports.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import type { PlanGuard, UnitRepository, UnitRequestOpener } from "./ports.ts";
 import { withStuckRequest } from "./with-stuck-request.ts";
@@ -48,11 +49,16 @@ export type Decision<V> = Result<
   UnitsRefusal
 >;
 
-/** What a committed command returns: its value, the follow-ups to run and the saved plan. */
+/**
+ * What a committed command returns: its value, the follow-ups to run, the saved plan and the base
+ * report it opened.
+ */
 export type Committed<V> = {
   readonly value: V;
   readonly followUps: readonly FollowUp[];
   readonly plan?: UnitPlan;
+  /** Seq of the report opened with the write. */
+  readonly report?: number;
 };
 
 export type PlainCommand<F, V> = {
@@ -161,7 +167,8 @@ type Attempt<V> =
   | { readonly kind: "stale" }
   | { readonly kind: "done"; readonly result: Result<Committed<V>, UnitsRefusal> };
 
-type Numbered = Omit<UnitsDecision, "plan"> & { readonly plan?: UnitPlan };
+/** A decision whose unit versions and plan revision are numbered. */
+export type Numbered = Omit<UnitsDecision, "plan"> & { readonly plan?: UnitPlan };
 
 /** The decision with its unit versions and plan revision, ready to be saved. */
 function numbered(deps: UnitsServiceDeps, before: UnitsState, d: UnitsDecision): Numbered {
@@ -175,6 +182,16 @@ type Decide<S, V> = (
   open: UnitRequestOpener,
   guard: PlanGuard,
 ) => Decision<V> | Promise<Decision<V>>;
+
+/** The saved plan, and the base report opened for a write that asks for one. */
+async function savedOf(
+  repo: UnitRepository,
+  { plan, opensReport }: Numbered,
+): Promise<{ plan?: UnitPlan; report?: number }> {
+  if (plan === undefined) return {};
+  if (opensReport !== true) return { plan };
+  return { plan, report: await openBaseReport(repo, plan.changeId) };
+}
 
 /**
  * Reloads in one unit, decides when the plan version is still `expected`, opens the Stuck
@@ -199,7 +216,7 @@ async function commit<S extends UnitsState, V>(
       await open.withdrawStuck(requestId, reason);
     }
     await writeDecision(deps, repo, uow, state.plan, change);
-    const saved = change.plan === undefined ? {} : { plan: change.plan };
+    const saved = await savedOf(repo, change);
     return { kind: "done", result: ok({ value, followUps: change.followUps, ...saved }) };
   });
 }

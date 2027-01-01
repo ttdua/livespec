@@ -1,4 +1,5 @@
 import type { EventBus, PhaseKind } from "@livespec/contracts";
+import { checkReportOrDefer } from "./base-reports.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 import { applyOrDefer, checkEpisodesOrDefer } from "./resume-answers.ts";
 import type { UnitsService } from "./units-service.ts";
@@ -13,7 +14,8 @@ const isPlanSide = (kind: PhaseKind): boolean => kind === "specify" || kind === 
  * specify or plan phase; the service re-reads the change, so a stale event changes nothing.
  * Request answers and withdrawals apply or reject amendments and answer Stuck requests; events
  * of other requests change nothing. Every change of a change's reviews or units ends its stuck
- * episodes that are over. A failed request outcome or episode check is logged and left to a
+ * episodes that are over. A finished Verify run ends the awaited message about base runs when no
+ * run is going. A failed request outcome, episode check or run check is logged and left to a
  * `units.resume` effect; any other failing handler is reported by the bus. Returns the
  * unsubscribe function.
  */
@@ -38,6 +40,7 @@ export function attachUnitsLifecycle(
       applyOrDefer(deps, event.payload.requestId, { kind: "withdrawn" }),
     ),
     bus.subscribe("reviews.changed", (event) => checkEpisodesOrDefer(deps, event.payload.changeId)),
+    bus.subscribe("verify.finished", (event) => checkReportOrDefer(deps, event.payload.changeId)),
     bus.subscribe("units.changed", (event) => checkEpisodesOrDefer(deps, event.payload.changeId)),
   ];
   return () => {

@@ -1,5 +1,6 @@
 export { inMemoryUnitRepositories } from "./repository.ts";
 export {
+  FakeBaseRunReports,
   FakeBuildModeAdvisor,
   FakeChangeFacts,
   FakeChangeSpec,

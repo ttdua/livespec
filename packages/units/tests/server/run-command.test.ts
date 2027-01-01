@@ -89,7 +89,7 @@ function stubStart(
 let h: Harness;
 
 async function planAndLock(): Promise<UnitId> {
-  const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+  const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
   h.setPhase("build");
   await h.service.lock(CHANGE);
   const id = view.units[0]?.id;
@@ -110,7 +110,7 @@ describe("runPlain", () => {
       },
     });
     h = await setupUnits({ changes: reading });
-    const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     expect(view.plan?.version).toBe(1);
   }, 5000);
 

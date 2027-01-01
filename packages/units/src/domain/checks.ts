@@ -63,9 +63,15 @@ function classificationIssues(units: readonly Unit[]): PlanIssue[] {
   });
 }
 
+/** What a base run is matched by: the unit name and its current command. */
+export type BaseRunTarget = {
+  readonly name: string;
+  readonly contract: { readonly verify: string };
+};
+
 /** The latest base run of `unit` on the plan's base sha with the unit's current command. */
 export function latestBaseRun(
-  unit: Unit,
+  unit: BaseRunTarget,
   plan: UnitPlan | undefined,
   runs: readonly BaseRunFact[],
 ): BaseRunFact | undefined {

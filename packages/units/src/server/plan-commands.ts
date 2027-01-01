@@ -4,11 +4,15 @@ import type { ChangeInfo } from "../domain/facts.ts";
 import { decideLock, decideUnlock, decideWritePlan, planStateRefusal } from "../domain/plan.ts";
 import type { UnitsErrorCode, UnitsView } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
+import { awaitBaseRuns, type AwaitedRuns } from "./base-reports.ts";
 import { startBaseRuns } from "./base-runs.ts";
 import { listUnits } from "./reads.ts";
 import { plainDecision, readState, runPlain, type UnitsState } from "./run-command.ts";
 import { cleanDoneWorktrees } from "./worktree-cleanup.ts";
 import { gatherWritePlan } from "./write-plan-facts.ts";
+
+/** A stored plan with the state of its base runs. */
+export type PlanWrite = AwaitedRuns & { readonly view: UnitsView };
 
 /** Whether the change is back at or before its plan phase while its plan is locked. */
 const lockedBehindPlan = (state: UnitsState, change: ChangeInfo | undefined): boolean =>
@@ -60,7 +64,7 @@ export async function writePlan(
   deps: UnitsServiceDeps,
   changeId: ChangeId,
   raw: unknown,
-): Async<UnitsView, UnitsErrorCode> {
+): Async<PlanWrite, UnitsErrorCode> {
   await unlockIfBack(deps, changeId);
   const committed = await runPlain(deps, changeId, {
     name: "writePlan",
@@ -72,7 +76,12 @@ export async function writePlan(
     },
   });
   if (!committed.ok) return committed;
-  const { plan, followUps } = committed.value;
-  if (plan !== undefined) await startBaseRuns(deps, plan, followUps);
-  return ok(await listUnits(deps, changeId));
+  const { plan, report, followUps } = committed.value;
+  if (plan === undefined || report === undefined) {
+    throw new Error(`the plan write of change ${changeId} stored no plan or report`);
+  }
+  const failed = await startBaseRuns(deps, plan, followUps);
+  const units = followUps.map((f) => ({ name: f.unit, contract: { verify: f.command } }));
+  const awaited = await awaitBaseRuns(deps, { plan, seq: report, units, failed });
+  return ok({ view: await listUnits(deps, changeId), ...awaited });
 }

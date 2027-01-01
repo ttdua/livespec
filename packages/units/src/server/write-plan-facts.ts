@@ -70,17 +70,17 @@ const invalidPlan = (issues: readonly { path: string; message: string }[]) =>
 async function planStateOf(
   deps: UnitsServiceDeps,
   changeId: ChangeId,
-  change: ChangeInfo,
+  { phase }: ChangeInfo,
 ): Promise<PlanState> {
-  const phase = change.phase;
   if (phase === undefined) return "left-plan";
   const approved = await deps.gates.approved(changeId, phase.id, phase.iteration);
   return approved ? "approved" : "writable";
 }
 
 /**
- * Gathers a plan write outside any unit, refusing in spec order: change state, then the shape
- * and contracts of every unit, then a failing change branch read; the advisor runs last.
+ * Gathers a plan write outside any unit, refusing in spec order: change state, then an approved
+ * gate, then the shape and contracts of every unit, then a failing change branch read; the advisor
+ * runs last.
  */
 export async function gatherWritePlan(
   deps: UnitsServiceDeps,

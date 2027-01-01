@@ -13,7 +13,10 @@ afterEach(async () => {
   await h.dispose();
 });
 
-const write = (raw: unknown) => h.service.writePlan(CHANGE, raw, { actor: "agent" });
+const write = async (raw: unknown) => {
+  const written = await h.service.writePlan(CHANGE, raw, { actor: "agent" });
+  return written.ok ? { ok: true as const, value: written.value.view } : written;
+};
 const baseCalls = () => h.verify.calls.filter((c) => c.kind === "startBase");
 
 describe("writePlan", () => {

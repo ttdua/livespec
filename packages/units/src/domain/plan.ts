@@ -148,6 +148,7 @@ export function decideWritePlan(
         return before === undefined || !sameUnit(before, u);
       }),
       followUps,
+      opensReport: true,
     }),
   );
 }

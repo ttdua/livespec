@@ -33,6 +33,8 @@ export type UnitsDecision = {
   readonly amendments: readonly Amendment[];
   readonly events: readonly DomainEvent[];
   readonly followUps: readonly FollowUp[];
+  /** The write replaces the awaited report about the base runs, in its own transaction. */
+  readonly opensReport?: boolean;
   /** A unit that needs its Stuck request opened in the transaction that writes this decision. */
   readonly stuck?: { readonly unitId: UnitId; readonly rounds: number };
 };

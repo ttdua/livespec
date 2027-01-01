@@ -62,7 +62,7 @@ const withDelta = (scenarios = ["ok", "expired"]) =>
 
 describe("exitIssues for a plan phase", () => {
   test("only the named checks run", async () => {
-    const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     withDelta();
     h.verify.setList(CHANGE, [baseRun("form", { result: verifyRun("green") })]);
     expect(codes(await planExit(["units-format"]))).toEqual([]);
@@ -77,7 +77,7 @@ describe("exitIssues for a plan phase", () => {
   });
 
   test("a running base run is pending; red on base passes", async () => {
-    const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.verify.setList(CHANGE, [running("form")]);
     expect(codes(await planExit(["verify-red-on-base"]))).toEqual([
       ["base-run-pending", view.units[0]!.id],
