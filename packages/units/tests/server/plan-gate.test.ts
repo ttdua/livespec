@@ -122,10 +122,10 @@ describe("preparePlanGate", () => {
     expect(gate.reportFollows).toBe(true);
     await runs.end("form");
     await h.runEffects();
-    expect(h.reports.sent.map((s) => s.key)).toEqual([`units:base-runs:${CHANGE}:1`]);
+    expect(h.reports.sent.map((s) => s.key)).toEqual([`units:base-runs:${CHANGE}:2`]);
   });
 
-  test("a run that ends while the gate is prepared still gets its message", async () => {
+  test("a run that ends while the gate is prepared is answered by the gate", async () => {
     inPlan(ALL_CHECKS);
     await write("form");
     const list = h.verify.list.bind(h.verify);
@@ -135,9 +135,10 @@ describe("preparePlanGate", () => {
       await runs.end("form");
       return before;
     };
-    expect((await h.service.preparePlanGate(CHANGE)).reportFollows).toBe(true);
+    const gate = await h.service.preparePlanGate(CHANGE);
+    expect(gate).toMatchObject({ failing: [], reportFollows: false });
     await h.runEffects();
-    expect(h.reports.sent.map((s) => s.key)).toEqual([`units:base-runs:${CHANGE}:1`]);
+    expect(h.reports.sent).toEqual([]);
   });
 
   test("a run whose report nobody awaits gets one", async () => {
@@ -148,6 +149,26 @@ describe("preparePlanGate", () => {
     await runs.end("form");
     await h.runEffects();
     expect(h.reports.sent.map((s) => s.key)).toEqual([`units:base-runs:${CHANGE}:2`]);
+  });
+
+  test("a gate prepared while the write still checks its runs keeps its promise", async () => {
+    inPlan(ALL_CHECKS);
+    const list = h.verify.list.bind(h.verify);
+    let promised: boolean | undefined;
+    h.verify.startBase = async (req) => {
+      await runs.startBase(req);
+      h.verify.list = async (changeId) => {
+        h.verify.list = list;
+        promised = (await h.service.preparePlanGate(CHANGE)).reportFollows;
+        runs.settle("form");
+        return list(changeId);
+      };
+    };
+    await write("form");
+    await runs.publish();
+    await h.runEffects();
+    expect(promised).toBe(true);
+    expect(h.reports.sent).toHaveLength(1);
   });
 
   test("a message that is owed follows also when the phase does not name the check", async () => {

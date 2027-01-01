@@ -5,7 +5,7 @@ import { planGateIssues, type PlanGateIssues } from "../domain/plan-gate.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import { awaitBaseRuns, openBaseReport } from "./base-reports.ts";
 import { baseRunsOf, startBaseRuns, unitsWithoutResult } from "./base-runs.ts";
-import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
+import { unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import { readState } from "./run-command.ts";
 
 /** Whether the plan can be put to the user, with what it was decided on. */
@@ -28,8 +28,8 @@ async function openReportFor(deps: UnitsServiceDeps, plan: UnitPlan): Promise<nu
 
 /**
  * Starts the base run of every unit without a result when the phase checks them; whether a message
- * follows. With nothing to start, a run that is going follows from the report that was awaited
- * before the runs were listed, and a new report is opened only when none was.
+ * follows. A run that is going is waited for with a new report too, so that no other command can
+ * end the wait this one answers with.
  */
 async function retryRuns(
   deps: UnitsServiceDeps,
@@ -37,16 +37,13 @@ async function retryRuns(
   units: readonly Unit[],
   checks: readonly string[],
 ): Promise<boolean> {
-  const owed = (await readRepo(deps).baseReport(plan.changeId))?.state === "waiting";
   const runs = await baseRunsOf(deps, plan.changeId);
   const without = checks.includes("verify-red-on-base")
     ? unitsWithoutResult(plan, units, runs)
     : [];
   const live = units.filter((u) => !u.dropped);
-  if (without.length === 0) {
-    if (!live.some((u) => latestBaseRun(u, plan, runs)?.state === "running")) return false;
-    if (owed) return true;
-  }
+  const going = live.some((u) => latestBaseRun(u, plan, runs)?.state === "running");
+  if (without.length === 0 && !going) return false;
   const seq = await openReportFor(deps, plan);
   if (seq === undefined) return false;
   const requests = without.map((u) => ({ unit: u.name, command: u.contract.verify }));
