@@ -228,6 +228,23 @@ describe("Message after the base runs", () => {
     expect(sent()).toEqual([message("- form: red")]);
   });
 
+  test("a message follows when a finished run ends the report before the command does", async () => {
+    h.verify.startBase = async (req) => {
+      await runs.startBase(req);
+      runs.settle(req.unit);
+    };
+    const list = h.verify.list.bind(h.verify);
+    h.verify.list = async (changeId) => {
+      h.verify.list = list;
+      const listed = await list(changeId);
+      await runs.publish();
+      return listed;
+    };
+    expect((await write([rawUnit("form")])).reportFollows).toBe(true);
+    await h.runEffects();
+    expect(sent()).toEqual([message("- form: red")]);
+  });
+
   test("units.resume leaves a report whose runs are still being started", async () => {
     const reached = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
