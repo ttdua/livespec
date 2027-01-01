@@ -54,8 +54,20 @@ export function composeDevApp(dir: string): Promise<Scope> {
 }
 
 /**
+ * Empties the in-memory forge, git and call counters a seed fills. The stored rows stay, which
+ * `resetFixtureState` would delete.
+ */
+function emptySharedFakes(): void {
+  const { forge, git, counters } = fixtureHandles();
+  forge.reset();
+  git.reset();
+  counters.reset();
+}
+
+/**
  * A data directory holding one stored question, seeded through the services, for a server started
- * on it. The caller removes it with `dispose`.
+ * on it. The caller removes it with `dispose`. The fakes this process shares are left empty, also
+ * when the seed fails.
  */
 export async function storedQuestion() {
   const dir = await mkdtemp(join(tmpdir(), "livespec-question-"));
@@ -70,6 +82,7 @@ export async function storedQuestion() {
     };
     return { dir, id: ids["request"] ?? "", dispose };
   } finally {
+    emptySharedFakes();
     resetAppScopeForTest();
     await app.dispose();
   }
