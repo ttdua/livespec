@@ -88,28 +88,41 @@ describe("FakeChangeUnits", () => {
       throw new Error("boom");
     });
     await expect(run).rejects.toThrow("boom");
-    expect(requests.raised.map((r) => r.id)).toEqual([kept]);
+    expect(requests.raised.map((r) => r.id)).toEqual([kept.id]);
     expect(closings.calls).toEqual([{ kind: "returned", projectId: project, changeId: a }]);
   });
 });
 
 describe("FakeStuckRequests", () => {
-  test("raise is idempotent per change and iterations", async () => {
+  test("raise answers the open request of the change and iterations", async () => {
     const s = new FakeStuckRequests();
     const one = await s.raise({ changeId: a, iterations: 3, reason: "r" });
     const two = await s.raise({ changeId: a, iterations: 3, reason: "r" });
     const three = await s.raise({ changeId: a, iterations: 4, reason: "r" });
-    expect(two).toBe(one);
-    expect(three).not.toBe(one);
+    expect(one.was).toBe("first");
+    expect(two).toEqual({ id: one.id, was: "stored" });
+    expect(three.id).not.toBe(one.id);
     expect(s.raised).toHaveLength(2);
   });
 
-  test("answer follows setAnswer, and another change's request is not allowing", async () => {
+  test("raise asks again only after an answer that does not allow the return", async () => {
     const s = new FakeStuckRequests();
-    const id = await s.raise({ changeId: a, iterations: 3, reason: "r" });
-    expect(await s.answer({ changeId: a, id })).toBe("pending");
-    s.setAnswer(id, "allowing");
-    expect(await s.answer({ changeId: a, id })).toBe("allowing");
-    expect(await s.answer({ changeId: b, id })).toBe("not-allowing");
+    const cap = { changeId: a, iterations: 3 };
+    const one = await s.raise({ ...cap, reason: "r" });
+    s.setAnswer(one.id, "not-allowing");
+    const two = await s.raise({ ...cap, reason: "r2" });
+    expect(two.was).toBe("again");
+    expect(two.id).not.toBe(one.id);
+    s.setAnswer(two.id, "allowing");
+    expect(await s.raise({ ...cap, reason: "r3" })).toEqual({ id: two.id, was: "stored" });
+    expect(await s.latest(cap)).toEqual({ id: two.id, answer: "allowing" });
+  });
+
+  test("latest follows setAnswer, per change and iterations", async () => {
+    const s = new FakeStuckRequests();
+    expect(await s.latest({ changeId: a, iterations: 3 })).toBeUndefined();
+    const { id } = await s.raise({ changeId: a, iterations: 3, reason: "r" });
+    expect(await s.latest({ changeId: a, iterations: 3 })).toEqual({ id, answer: "pending" });
+    expect(await s.latest({ changeId: b, iterations: 3 })).toBeUndefined();
   });
 });

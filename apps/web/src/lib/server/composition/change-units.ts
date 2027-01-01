@@ -51,7 +51,7 @@ async function raiseForChange(
 ) {
   const change = await changeIn(unit, req.changeId);
   if (change === undefined) throw new Error(`stuck request of unknown change ${req.changeId}`);
-  const { id } = await raiseIterationStuckInUnit(requests, unit, {
+  return raiseIterationStuckInUnit(requests, unit, {
     projectId: change.projectId,
     changeId: change.id,
     changeVersion: change.version,
@@ -59,7 +59,6 @@ async function raiseForChange(
     iterations: req.iterations,
     reason: req.reason,
   });
-  return id;
 }
 
 const listOf = <T extends v.GenericSchema>(item: T) => v.pipe(v.array(item), v.nonEmpty());

@@ -20,6 +20,7 @@ import type {
   StepKind,
   TimelineStep,
 } from "../domain/change.ts";
+import type { LatestStuck } from "../domain/return.ts";
 import type { ChangesDb, ChangesTables } from "../store/schema.ts";
 
 /** `openOnly` leaves out the steps of closed changes. */
@@ -152,9 +153,15 @@ export type PhaseEntries = {
 
 export type ChangeUnit = UnitOfWork<OutboxTables & ChangesTables, DomainEvent>;
 
-/** Raises the Stuck request of the iterations cap, once per change and iteration count. */
+/** `stored`: the request was already there; `first` and `again` opened one. */
+export type RaisedStuck = Readonly<{ id: RequestId; was: "stored" | "first" | "again" }>;
+
+/**
+ * Raises the Stuck request of the iterations cap. Answers the newest one of the change and
+ * iteration count while it is open or allows the return, else opens the next one.
+ */
 export type StuckRaiser = {
-  raise(req: { changeId: ChangeId; iterations: number; reason: string }): Promise<RequestId>;
+  raise(req: { changeId: ChangeId; iterations: number; reason: string }): Promise<RaisedStuck>;
 };
 
 /**
@@ -224,10 +231,8 @@ export type ChangeUnits = {
 };
 
 export type StuckRequests = {
-  answer(req: {
-    changeId: ChangeId;
-    id: RequestId;
-  }): Promise<"allowing" | "not-allowing" | "pending">;
+  /** The newest Stuck request of the iterations cap for that count, if one was raised. */
+  latest(req: { changeId: ChangeId; iterations: number }): Promise<LatestStuck | undefined>;
 };
 
 /** A review finding linked to a change; delivered with its context package at Start. */

@@ -12,6 +12,7 @@ import {
 import { transact, type OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../../src/domain/change.ts";
+import type { LatestStuck } from "../../src/domain/return.ts";
 import type { ChangesTables } from "../../src/store/schema.ts";
 import type {
   BoundGates,
@@ -288,7 +289,7 @@ export class FakePhaseEntries implements PhaseEntries {
 /** Keeps stuck requests in memory. */
 export class FakeStuckRequests implements StuckRequests, StuckRaiser {
   readonly raised: { id: RequestId; changeId: ChangeId; iterations: number; reason: string }[] = [];
-  private readonly answers = new Map<RequestId, "allowing" | "not-allowing" | "pending">();
+  private readonly answers = new Map<RequestId, LatestStuck["answer"]>();
 
   /** Returns a function that drops the requests raised since this call. */
   checkpoint(): () => void {
@@ -296,22 +297,27 @@ export class FakeStuckRequests implements StuckRequests, StuckRaiser {
     return () => void this.raised.splice(0, this.raised.length, ...before);
   }
 
-  async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
-    const known = this.raised.find(
-      (r) => r.changeId === req.changeId && r.iterations === req.iterations,
+  private newest(changeId: ChangeId, iterations: number): LatestStuck | undefined {
+    const found = this.raised.findLast(
+      (r) => r.changeId === changeId && r.iterations === iterations,
     );
-    if (known !== undefined) return known.id;
+    return found && { id: found.id, answer: this.answers.get(found.id) ?? "pending" };
+  }
+  async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
+    const newest = this.newest(req.changeId, req.iterations);
+    if (newest !== undefined && newest.answer !== "not-allowing") {
+      return { id: newest.id, was: "stored" as const };
+    }
     const id = idOf("request", `stuck-${this.raised.length + 1}`);
     this.raised.push({ id, ...req });
-    return id;
+    return { id, was: newest === undefined ? ("first" as const) : ("again" as const) };
   }
-  setAnswer(id: RequestId, answer: "allowing" | "not-allowing" | "pending"): void {
+  /** `not-allowing` stands for `stop` and for a withdrawn request. */
+  setAnswer(id: RequestId, answer: LatestStuck["answer"]): void {
     this.answers.set(id, answer);
   }
-  async answer(req: { changeId: ChangeId; id: RequestId }) {
-    const owner = this.raised.find((r) => r.id === req.id);
-    if (owner === undefined || owner.changeId !== req.changeId) return "not-allowing";
-    return this.answers.get(req.id) ?? "pending";
+  async latest(req: { changeId: ChangeId; iterations: number }) {
+    return this.newest(req.changeId, req.iterations);
   }
 }
 

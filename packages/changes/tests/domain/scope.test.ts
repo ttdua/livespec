@@ -45,7 +45,7 @@ describe("scopeState", () => {
       return r.value.change;
     };
     const back = (c: ReturnType<typeof startedAt>, phaseId: string) => {
-      const r = decideReturn(c, FLOW, { phaseId, reason: "r", stuckAlreadyRaised: false }, facts());
+      const r = decideReturn(c, FLOW, { phaseId, reason: "r" }, facts());
       if (!r.ok || r.value.kind !== "moved") throw new Error("move expected");
       return r.value.change;
     };

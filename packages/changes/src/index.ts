@@ -7,7 +7,12 @@ export type { Decision, Facts, NewStep, Outcome } from "./domain/decision.ts";
 export * from "./domain/lifecycle.ts";
 export { exitIssues, type ExitFacts } from "./domain/exit-issues.ts";
 export { decideNextPhase, decideMerge, type MoveDecision } from "./domain/phase-moves.ts";
-export { decideReturn, type ReturnDecision, type ReturnInput } from "./domain/return.ts";
+export {
+  decideReturn,
+  type LatestStuck,
+  type ReturnDecision,
+  type ReturnInput,
+} from "./domain/return.ts";
 export { deriveStatus, type StatusContext } from "./domain/status.ts";
 export { decideScope, scopeState } from "./domain/scope.ts";
 export { changesMigrations, sqliteChangeRepositories, type ChangesTables } from "./store/index.ts";

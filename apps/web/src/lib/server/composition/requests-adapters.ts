@@ -165,9 +165,9 @@ export function gateStatusOf(
 export const changeIn = (unit: ChangeUnit, id: ChangeId) =>
   sqliteChangeRepositories(unit.trx).get(id);
 
-/** The stored answers of the Stuck requests of the iterations cap. */
-export function stuckRequestsOf(queries: Pick<RequestQueries, "stuckAnswer">): StuckRequests {
-  return { answer: ({ changeId, id }) => queries.stuckAnswer(changeId, id) };
+/** The stored Stuck requests of the iterations cap. */
+export function stuckRequestsOf(queries: Pick<RequestQueries, "iterationStuck">): StuckRequests {
+  return { latest: ({ changeId, iterations }) => queries.iterationStuck(changeId, iterations) };
 }
 
 /** `open-request` with the ask as detail, per open blocking request of a change. */
