@@ -81,6 +81,7 @@
 | `ShapingReviewView` | new | `{ requestId; projectId; version: string; contentVersion: string; content: { kind: "brief"; brief: Brief; findings: readonly Finding[]; changeNames: Readonly<Record<string, string>>; names: readonly string[]; closed: boolean } \| { kind: "replaced"; briefing: readonly string[] } }` | no |
 | `ProposalComment` | new | the entry type of `proposalComments`; exported with it, missing from the plan until the final review | yes (`/proposal`) |
 | `RawBlock`, `RawSpecFile`, `textLines` | new / modified | `{ lines: TextDiff; referenceChanged: boolean }`; `{ path: string; blocks: readonly RawBlock[] }`, which replaces `files: { path; lines }` of `DefineGateView`; `(text: string) => readonly string[]`; internal, iteration 2 | no |
+| `changedReferences` | new | `(diffs: readonly TextDiff[]) => ReadonlySet<TextDiff[number]>` in `features/define-gate/domain/reference-marks.ts`; internal, iteration 3 | no |
 | `CommentBox` `closed`, `CapabilityGroup.key`, `DefineGateToken`, `ShapingReviewToken` | new | a closed gate shows earlier comments without an editor; a stable list key; the services of the two views; internal, added during apply | no |
 | `getDefineGate`, `getShapingReview` | new | `query(requestIdSchema)`; 404 for an unknown request or another kind | no |
 | `previewNames` | new | `query({ requestId, edits: ProposalEdit[] })` → `readonly string[] \| null`: names in brief order, `null` when the edits do not fit the brief or break a rule | no |

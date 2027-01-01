@@ -1,11 +1,11 @@
 # Verification Report
 
 **Change**: `define-gate-review`
-**Verified at**: `2027-01-01 00:12`
-**Iteration**: `2`
-**Verifier**: `superspec.verifier` collected the evidence; the parent ran the test suites and reproduced both warnings
+**Verified at**: `2027-01-01 07:41`
+**Iteration**: `3`
+**Verifier**: `superspec.verifier` collected the evidence; the parent ran the test suites
 
-**Outcome**: `PASS_WITH_WARNINGS`
+**Outcome**: `PASS`
 
 ---
 
@@ -92,7 +92,7 @@ Paths: `R/` = `packages/requests/src/`, `S/` = `packages/shapings/src/`, `W/` = 
 | Define gate view | `F/define-gate/components/DefineGateMain.svelte:32-33`; `domain/gate-view.ts:59` | Pass |
 | Entries of the spec delta | `F/define-gate/domain/spec-entries.ts:134-214` | Pass |
 | Gate whose drafts moved on | `domain/gate-view.ts:40-56`; `components/SpecDelta.svelte:23-26` | Pass |
-| Differences of changed items | `F/define-gate/domain/raw-files.ts:28-87`; `F/define-gate/components/RawSpec.svelte`; `F/references/domain/text-diff.ts:28,155-160` | Pass, see W1 |
+| Differences of changed items | `F/define-gate/domain/raw-files.ts:10-61`; `F/define-gate/domain/reference-marks.ts:111-147`; `F/define-gate/components/RawSpec.svelte:19`; `F/references/domain/text-diff.ts:28,155-160` | Pass |
 | Drafts newer than the question | `domain/gate-view.ts:33`; `DefineGateMain.svelte:22-26` | Pass |
 | Inline comments on reviewed items | `F/requests/components/CommentBox.svelte:34-49`; `use-comments.svelte.ts` | Pass |
 | Comments belong to their item | `F/define-gate/domain/comment-targets.ts`; `F/requests/components/LostComments.svelte`; `F/requests/domain/comments.ts:34` | Pass |
@@ -102,12 +102,12 @@ Paths: `R/` = `packages/requests/src/`, `S/` = `packages/shapings/src/`, `W/` = 
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (159)
-- [x] The project tests were run fresh for this verify, on `e492df0e`, 2026-12-31 23:35 to 2027-01-01 00:06
+- [x] Every scenario maps to a test (160)
+- [x] The project tests were run fresh for this verify, on `4aa48620`, 2027-01-01 07:10 to 07:38
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | 14069 pass, 0 fail, 4 skip |
+| `task check` | 0 | 14083 pass, 0 fail, 4 skip |
 | `task test:os` | 0 | 35 pass, 0 fail, 2 skip |
 | `task e2e:technical:replay` | 0 | 349 passed (349), 452 steps replayed |
 | `task e2e:journeys:replay` | 0 | 320 passed (320), 439 steps replayed |
@@ -210,9 +210,10 @@ The test title equals the scenario name (journeys: `<Requirement> / <name>`) unl
 
 Nothing is mismatched or not comparable. Both deviations listed in `apply.md` (`decideApproved`, `ProposalComment`) are in the table and in the code.
 
-- `RawBlock`, `RawSpecFile`, `textLines` (iteration 2): match.
+- Iteration 3: "Moved line with another reference", `T/web/define-gate/raw-files.test.ts:163`.
+- `RawBlock`, `RawSpecFile`, `textLines` (iteration 2), `changedReferences` (iteration 3): match.
 
-**Drift warnings** (non-blocking): the fixture row of plan.md lacks three drive steps (S1).
+**Drift warnings** (non-blocking): none.
 
 ---
 
@@ -220,15 +221,19 @@ Nothing is mismatched or not comparable. Both deviations listed in `apply.md` (`
 
 - [x] Working tree is clean (`git status --porcelain` empty)
 
-**Commit range**: `d5251323..23877c10` (60 commits); `e492df0e` after it changes documents only
+**Commit range**: `d5251323..5b722a33` (69 commits); after it only documents changed
 
 ---
 
 ## Issues
 
-### Iteration 1
+### Earlier iterations
 
-C1, W1 and S1 to S5 are resolved. C1 was probed for a reference that changes only its target or only its version, in a requirement, a scenario line, a capability purpose, a glossary term and a decision: each is listed and marked, and the data of the raw view holds no id and no `ref:`.
+- **Iteration 1** (FAIL): C1, W1 and S1 to S5, resolved in iteration 2.
+- **Iteration 2** (PASS_WITH_WARNINGS): resolved in iteration 3.
+  - W1, a moved line that says nothing about its changed reference: probed by the verifier for a moved and retargeted line, a line that only moved, a renamed capability, an unrelated new line in an earlier file and a dropped reference. Each line of both texts is shown once and in order; no id and no `ref:` in the result.
+  - W2, test files that fail in one process: pass in both orders.
+  - S1, S2: corrected in plan.md and apply.md.
 
 ### CRITICAL
 
@@ -236,15 +241,11 @@ None.
 
 ### WARNING
 
-- **W1. A line that moved and changed its reference says nothing about the reference.** `raw-files.ts` pairs lines only where a removed part is followed by an added one. The change stays visible as a removed and an added line, but both read the same, so it looks like a mere move. The requirement says without exception that such a line SHALL say so. Reproduced by the parent. Listed in apply.md.
-  - Recommendation: narrow the sentence of the requirement to a line that is replaced in place, or pair over the whole file.
-- **W2. Two test files fail when they run in one process.** `bun test tests/web/define-gate/define-gate-remote.test.ts tests/web/dev-fixture/dev-compose-restart.test.ts` fails with "number 12 is already used"; `storedQuestion()` in `tests/web/support/dev-app.ts` leaves the shared fixture forge filled. New in iteration 2. `task test:unit` runs with `--parallel` and passes.
-  - Recommendation: reset the fixture before `storedQuestion()` disposes its app.
+None.
 
 ### SUGGESTION
 
-- **S1.** Add `empty-draft`, `retarget-reference` and `merge` to the fixture row of the Contracts in plan.md.
-- **S2.** apply.md says the pairing of lines "is linear now". Lines that all read alike still cost a scan each. Soften the sentence.
+None open. The verifier missed `changedReferences` in the Contracts of plan.md; it was added with this report.
 
 ### Outside this change
 
@@ -254,15 +255,15 @@ None.
 
 ## Not verified
 
-- The run with a real agent was not repeated after iteration 2.
+- The run with a real agent was not repeated after iterations 2 and 3, which changed only the raw text of the Define gate, tests and documents.
 - The acceptance of milestone M1 (a real agent in the browser, a restart in between) is outside this change's checks and still open.
 
 ---
 
 ## Overall Decision
 
-- [ ] PASS
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2
+- [x] PASS: proceed with `/opsx-continue` to finalize
+- [ ] PASS_WITH_WARNINGS
 - [ ] FAIL
 
-**Next step**: `/opsx-continue` in this worktree to finalize, then `/opsx-archive`. W1 and W2 can be fixed before the pull request.
+**Next step**: `/opsx-continue` in this worktree to finalize, then `/opsx-archive`.
