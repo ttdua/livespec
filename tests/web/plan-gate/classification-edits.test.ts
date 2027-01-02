@@ -126,6 +126,20 @@ describe("classification edits", () => {
     ]);
   });
 
+  test("Tag added by the user is sent once when a rewrite has added it too", () => {
+    const edits = withEdit(units, undefined, form, {
+      tags: ["frontend", "data"],
+      difficulty: "high",
+    });
+    const rewritten = shownUnit("form", { tags: ["frontend", "data"], inferred: ["frontend"] });
+
+    const { approval } = reportOf([api, rewritten], edits, undefined);
+
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      sent({ difficulty: "high", tags: ["frontend", "data"] }),
+    ]);
+  });
+
   test("Tag removed by the user stays removed after a rewrite that still has it", () => {
     const tagged = shownUnit("form", { tags: ["frontend", "data"], inferred: ["frontend"] });
     const edits = withEdit([api, tagged], undefined, tagged, { tags: ["frontend"] });

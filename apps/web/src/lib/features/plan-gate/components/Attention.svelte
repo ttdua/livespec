@@ -17,7 +17,11 @@
       {#each items as item, i (i)}
         <li class={["flex gap-2 break-words", item.blocks && "text-destructive"]}>
           {#if item.blocks}
-            <TriangleAlertIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <TriangleAlertIcon
+              class="mt-0.5 size-4 shrink-0"
+              role="img"
+              aria-label="Blocks the approval"
+            />
           {/if}
           <span>{item.text}</span>
         </li>

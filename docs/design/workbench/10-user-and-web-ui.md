@@ -288,7 +288,7 @@ domain derives states from facts.
 | Object | Rating | Values | Drives | Set by |
 |---|---|---|---|---|
 | Unit | difficulty | low, medium, high | worker model and thinking level (mapping in Settings), reviewers | main agent in `write_plan`, user can override on the plan gate |
-| Unit | tags | security-review, data, frontend, ... | extra reviewers, plan gate escalation | rules, user override |
+| Unit | tags | security-review, data, frontend, ... | extra reviewers, plan gate escalation | main agent in `write_plan`, rules, user override |
 | Change | priority | see open question | order in which the orchestrator gives worker slots to changes | open question |
 | Change | size | derived: unit count, capabilities, files | shown only; size limits | derived |
 
@@ -582,7 +582,7 @@ without one is shown as unsupported.
 |---|---|---|---|
 | **Shaping review** | approve these changes? | sources (issues, messages), related issues found, findings with evidence and status, the user's decisions from the discussion | per proposed change: intent, scope, out of scope, affected requirements, priority, dependencies (graph); editable |
 | **Define gate** | is this the right behavior? | shaping brief, related issues, current version of each affected capability, decisions and constraints that apply, glossary | structured spec delta (New / Changed / Removed blocks, WHEN/THEN cards); inline comments per requirement or scenario; toggle raw `spec.md` diff |
-| **Plan gate** | is this a sensible way to build it? | approved spec delta, base run per unit, what needs attention | unit table, dependency graph, coverage matrix (gaps highlighted); difficulty, tags, build mode editable |
+| **Plan gate** | is this a sensible way to build it? | coverage of the approved spec delta, base run per unit, what needs attention | unit table, dependency graph, coverage matrix (gaps highlighted); difficulty, tags, build mode editable |
 | **Question** | the question | as in section 2 | candidates with consequences |
 | **Stuck** | which way out? | the unit contract, every attempt with its diff and failing output, Verify command, the agent's hypothesis, related findings | 2–3 options with consequences; attempt budget shown |
 | **Amendment** | may this locked unit change? | why (the finding, question or discovery that caused it), dependent units | old vs new unit side by side; effect on dependents |

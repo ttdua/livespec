@@ -468,6 +468,7 @@ describe("approval of a Plan gate", () => {
     failing = true;
     await expect(user.answer(g.id, input)).rejects.toThrow("disk full");
     expect(h.plans.calls).toHaveLength(1);
+    expect(h.plans.applied).toHaveLength(1);
     expect(await planEdits()).toEqual([]);
     expect((await stored(g.id)).state).toEqual({ stage: "open", awaitingRevision: false });
     expect(await h.inputEffects()).toEqual([]);

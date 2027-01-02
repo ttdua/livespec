@@ -67,14 +67,14 @@ describe("Plan tool", () => {
 
   test("long scenario names, files and verify commands reach the service", async () => {
     const s = planning();
-    const long = "x".repeat(3000);
+    const long = "x".repeat(50_000);
 
     const result = await s.call("write_plan", {
       units: [
         unit("form", {
           scenarios: [{ requirement: "r1", name: long }],
-          files: [`src/${long}.ts`],
-          verify: `bun test ${long}`,
+          files: [long],
+          verify: long,
         }),
       ],
     });
@@ -82,8 +82,8 @@ describe("Plan tool", () => {
     expect(result.outcome).toBe("ok");
     expect(s.ports.calls.plans[0]?.units[0]).toMatchObject({
       scenarios: [{ name: long }],
-      files: [`src/${long}.ts`],
-      verify: `bun test ${long}`,
+      files: [long],
+      verify: long,
     });
   });
 
