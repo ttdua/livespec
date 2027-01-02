@@ -9,18 +9,9 @@ import { isUnread } from "./unread-input.ts";
 
 const DEFAULT_CHANGE_ITERATIONS = 3;
 
-/** Pin from the packs service; flow from the pinned version's manifest. */
-export function packFlowsOf(
-  packs: Pick<PacksService, "resolvePin">,
-  repo: Pick<PackRepository, "version">,
-): PackFlows {
+/** The flow from the pinned version's manifest. */
+export function packFlowReadsOf(repo: Pick<PackRepository, "version">): Pick<PackFlows, "flow"> {
   return {
-    pin: async (projectId) => {
-      const pin = await packs.resolvePin(projectId);
-      return pin.ok
-        ? ok({ packId: pin.value.packId, versionId: pin.value.versionId, number: pin.value.number })
-        : pin;
-    },
     flow: async (versionId) => {
       const version = await repo.version(versionId);
       if (version === undefined) return undefined;
@@ -33,6 +24,22 @@ export function packFlowsOf(
         })),
         changeIterations: version.manifest.loops.change_iterations ?? DEFAULT_CHANGE_ITERATIONS,
       };
+    },
+  };
+}
+
+/** Pin from the packs service; flow from the pinned version's manifest. */
+export function packFlowsOf(
+  packs: Pick<PacksService, "resolvePin">,
+  repo: Pick<PackRepository, "version">,
+): PackFlows {
+  return {
+    ...packFlowReadsOf(repo),
+    pin: async (projectId) => {
+      const pin = await packs.resolvePin(projectId);
+      return pin.ok
+        ? ok({ packId: pin.value.packId, versionId: pin.value.versionId, number: pin.value.number })
+        : pin;
     },
   };
 }

@@ -4,6 +4,7 @@ import type { FollowUp } from "../domain/decision.ts";
 import type { BaseRunFact } from "../domain/facts.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
+import type { VerifyRunListing } from "./ports.ts";
 
 type BaseRunRequest = Pick<FollowUp, "unit" | "command">;
 
@@ -48,12 +49,8 @@ export async function startBaseRuns(
   return failed;
 }
 
-/** Base runs as the domain reads them: the runner's `base` runs only, oldest first. */
-export async function baseRunsOf(
-  deps: UnitsServiceDeps,
-  changeId: ChangeId,
-): Promise<readonly BaseRunFact[]> {
-  const runs = await deps.verify.list(changeId);
+/** Base runs as the domain reads them: the runner's `base` runs that name a unit, oldest first. */
+export function baseRunFactsOf(runs: readonly VerifyRunListing[]): readonly BaseRunFact[] {
   return runs.flatMap((r) =>
     r.kind === "base" && r.unit !== undefined
       ? [
@@ -68,6 +65,14 @@ export async function baseRunsOf(
         ]
       : [],
   );
+}
+
+/** The base runs of a change, as `baseRunFactsOf` reads the runner's listing. */
+export async function baseRunsOf(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+): Promise<readonly BaseRunFact[]> {
+  return baseRunFactsOf(await deps.verify.list(changeId));
 }
 
 const needsBaseRun = (run: BaseRunFact | undefined): boolean =>

@@ -6,11 +6,12 @@ import {
   type IdGenerator,
 } from "@livespec/contracts";
 import { bump, decision } from "../domain/decision.ts";
-import type { BaseRunFact, ChangeInfo } from "../domain/facts.ts";
+import type { ChangeInfo } from "../domain/facts.ts";
 import { decideEdits, planGateIssues } from "../domain/plan-gate.ts";
 import type { Unit, UnitPlan } from "../domain/unit.ts";
 import { numberChanges } from "../domain/versions.ts";
 import { parseEdits } from "../edits/parse-edits.ts";
+import { baseRunFactsOf } from "./base-runs.ts";
 import { unitRepo, type UnitsUnit } from "./deps.ts";
 import type {
   ChangeFacts,
@@ -18,6 +19,7 @@ import type {
   PlanLimits,
   UnitRepository,
   UnitRepositoryFactory,
+  VerifyRunListing,
 } from "./ports.ts";
 import { writeDecision } from "./run-command.ts";
 
@@ -26,7 +28,7 @@ export type PlanApprovalReads = {
   readonly change: ChangeFacts["get"];
   readonly spec: ChangeSpec["of"];
   readonly limits: PlanLimits["of"];
-  runs(changeId: ChangeId, units: readonly Unit[]): Promise<readonly BaseRunFact[]>;
+  runs(changeId: ChangeId, units: readonly Unit[]): Promise<readonly VerifyRunListing[]>;
 };
 
 /**
@@ -75,7 +77,7 @@ async function failingIssues(
     plan,
     spec: await reads.spec(changeId),
     limits: await reads.limits(changeId),
-    baseRuns: await reads.runs(changeId, units),
+    baseRuns: baseRunFactsOf(await reads.runs(changeId, units)),
   }).failing;
 }
 

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { ClassificationEdit } from "../../src/domain/edits.ts";
 import type { Unit } from "../../src/domain/unit.ts";
-import { baseRunsOf } from "../../src/server/base-runs.ts";
 import {
   preparePlanApprovalInUnit,
   type PlanApprovalReads,
   type PreparedPlanApproval,
 } from "../../src/server/plan-approval.ts";
+import type { VerifyRunListing } from "../../src/server/ports.ts";
 import { CHANGE, changeInfo, knownSpec, rawUnit, REQ_A } from "../testing/builders.ts";
 import { must, setupUnits, type Harness } from "./test-support.ts";
 
@@ -34,13 +34,13 @@ const reads = (): PlanApprovalReads => ({
   change: (id) => h.changeFacts.get(id),
   spec: (id) => h.spec.of(id),
   limits: (id) => h.limits.of(id),
-  runs: (id) => baseRunsOf(h.deps, id),
+  runs: (id) => h.deps.verify.list(id),
 });
 
 /** Prepares the approval and, when asked, applies it, all in one transaction. */
-const approve = async (edits: unknown, at?: Date) => {
+const approve = async (edits: unknown, at?: Date, given: PlanApprovalReads = reads()) => {
   const { value, events } = await h.deps.requests.transact(async (uow) => {
-    const prepared = await preparePlanApprovalInUnit(h.deps, uow, reads(), {
+    const prepared = await preparePlanApprovalInUnit(h.deps, uow, given, {
       changeId: CHANGE,
       phaseId: "plan",
       iteration: 1,
@@ -199,6 +199,23 @@ describe("preparePlanApprovalInUnit", () => {
     const refusal = refusalOf((await approve([])).prepared);
     expect(refusal.details?.["issues"]).toMatchObject([{ code: "base-run-missing" }]);
     expect(h.verify.calls).toEqual([]);
+  });
+
+  test.each(["unit", "change"] as const)("a %s run is not a base run", async (kind) => {
+    inPhase(["verify-red-on-base"]);
+    await write([api()]);
+    const baseSha = (await stored()).plan?.baseSha;
+    const listing: VerifyRunListing = {
+      runId: idOf("verify-run", kind),
+      kind,
+      unit: "api",
+      command: "bun test api.test.ts",
+      ...(baseSha === undefined ? {} : { baseSha }),
+      state: "finished",
+      result: { outcome: "red", exitCode: 1, outputTail: "" },
+    };
+    const { prepared } = await approve([], undefined, { ...reads(), runs: async () => [listing] });
+    expect(refusalOf(prepared).details?.["issues"]).toMatchObject([{ code: "base-run-missing" }]);
   });
 
   test.each<[string, (unit: Unit) => unknown]>([

@@ -1,4 +1,4 @@
-import type { DefineGateConditions } from "@livespec/requests";
+import type { DefineGateConditions, PlanApprovals } from "@livespec/requests";
 import type { GateStatus, PhaseExitCheck } from "@livespec/changes";
 import type { ChangeId } from "@livespec/contracts";
 
@@ -28,3 +28,14 @@ export const noUnitIssues: PhaseExitCheck = { issues: async () => [] };
  * conditions refuse no approval.
  */
 export const noGateConditions: DefineGateConditions = { refusal: async () => undefined };
+
+/**
+ * The fixtures approve gates of changes that hold no plan; this accepts any plan, except that of a
+ * change in `checked`, which is checked and edited for real.
+ */
+export const anyPlanExcept =
+  (checked: ReadonlySet<ChangeId>) =>
+  (real: PlanApprovals): PlanApprovals => ({
+    prepare: async (query) =>
+      checked.has(query.changeId) ? real.prepare(query) : { changes: [], apply: async () => {} },
+  });

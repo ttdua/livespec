@@ -84,6 +84,7 @@ async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
   await clearChatData(scope.resolve(StoreToken));
   handles.signals.clear();
   handles.gates.clear();
+  handles.plans.clear();
   const projects = scope.resolve(ProjectsToken);
   for (const project of await projects.list()) await projects.discard(project.id);
   const pools = scope.resolve(ModelPoolsToken);

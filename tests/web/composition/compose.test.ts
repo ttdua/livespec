@@ -677,6 +677,61 @@ describe("composeApp", () => {
     expect(text).not.toContain("quiet-info");
   });
 
+  test("passes the ui plan approval decorator", async () => {
+    const asked: string[] = [];
+    app = await compose(config(), {
+      ui: {
+        decoratePlanApprovals: () => ({
+          prepare: async ({ changeId }) => {
+            asked.push(changeId);
+            return { changes: [], apply: async () => {} };
+          },
+        }),
+      },
+    });
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "plan-seam" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: await poolModel(app),
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    const projectId = added.value.id;
+    const docs = app.resolve(DurableDocsToken);
+    const written = await docs.writeDelta({
+      projectId,
+      changeId: idOf("change", "seed"),
+      op: "add",
+      kind: "capability",
+      content: { name: "limits", purpose: "Cap traffic", paths: [] },
+    });
+    if (!written.ok) throw new Error(written.error.message);
+    const applied = await docs.applyOnMerge(projectId, idOf("change", "seed"));
+    if (!applied.ok) throw new Error(applied.error.message);
+    const changeId = idOf("change", "planned");
+    const opened = await app.resolve(RequestsToken).open({
+      projectId,
+      kind: "plan-gate",
+      subject: { kind: "change", changeId },
+      origin: { phaseId: "plan", phaseKind: "plan", iteration: 1 },
+      content: {
+        ask: "Approve the plan?",
+        whyNow: "The plan is written",
+        evidence: [{ kind: "capability", id: written.value.itemId, version: 1 }],
+        ifNotAnswered: { blocking: true, onLater: "It waits" },
+      },
+    });
+    if (!opened.ok) throw new Error(opened.error.message);
+    const view = await app.resolve(RequestsToken).get(opened.value.id);
+    if (!view.ok) throw new Error(view.error.message);
+    const answered = await app.resolve(UserAnswersToken).answer(opened.value.id, {
+      optionId: "approve",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok ? "ok" : answered.error.message).toBe("ok");
+    expect(asked).toEqual([changeId]);
+  });
+
   test("passes ui session, signal, gate and board seams", async () => {
     const calls: string[] = [];
     const wrapped = {

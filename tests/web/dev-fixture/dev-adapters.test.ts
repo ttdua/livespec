@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { domainError, idOf } from "@livespec/contracts";
 import { tmpdir } from "node:os";
 import {
   devFixtureAdapters,
@@ -63,6 +64,7 @@ describe("dev adapters, board seams", () => {
     expect(on.shapingSignals).toBeDefined();
     expect(on.gateStatus).toBeDefined();
     expect(on.gateConditions).toBeDefined();
+    expect(on.decoratePlanApprovals).toBeDefined();
     expect(on.decorateBoardService).toBeDefined();
     const off = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data" });
     expect(off.mainSessions).toBeUndefined();
@@ -70,7 +72,40 @@ describe("dev adapters, board seams", () => {
     expect(off.shapingSignals).toBeUndefined();
     expect(off.gateStatus).toBeUndefined();
     expect(off.gateConditions).toBeUndefined();
+    expect(off.decoratePlanApprovals).toBeUndefined();
     expect(off.decorateBoardService).toBeUndefined();
+  });
+});
+
+describe("dev adapters, plan approvals", () => {
+  test("accepts any plan except of a seeded change", async () => {
+    const { decoratePlanApprovals } = devFixtureAdapters({
+      LIVESPEC_DATA_DIR: "/data",
+      LIVESPEC_DEV_FIXTURE: "1",
+    });
+    const asked: string[] = [];
+    const approvals = decoratePlanApprovals?.({
+      prepare: async ({ changeId }) => {
+        asked.push(changeId);
+        return { refusal: domainError("plan-not-ready", "real") };
+      },
+    });
+    const query = (id: string) => ({
+      projectId: idOf("project", "p"),
+      changeId: idOf("change", id),
+      phaseId: "plan",
+      iteration: 1,
+      edits: undefined,
+    });
+    const { plans } = fixtureHandles();
+    plans.add(idOf("change", "seeded"));
+    try {
+      expect(await approvals?.prepare(query("bare"))).toMatchObject({ changes: [] });
+      expect(await approvals?.prepare(query("seeded"))).toHaveProperty("refusal");
+      expect(asked).toEqual(["seeded"]);
+    } finally {
+      plans.clear();
+    }
   });
 });
 

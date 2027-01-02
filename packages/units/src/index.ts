@@ -1,7 +1,6 @@
 export type * from "./domain/unit.ts";
 export type { PlanReason } from "./domain/review.ts";
 export type { BaseRunStart } from "./domain/base-report.ts";
-export type { BaseRunFact } from "./domain/facts.ts";
 export { BASE_RUNS_EFFECT } from "./server/base-reports.ts";
 export type { PlanGatePreparation } from "./server/plan-gate.ts";
 export type { PlanWrite } from "./server/plan-commands.ts";

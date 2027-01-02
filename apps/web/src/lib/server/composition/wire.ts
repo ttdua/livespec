@@ -121,6 +121,7 @@ import {
 import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { forgeItemSource } from "@livespec/forge-items";
 import {
+  type PlanApprovals,
   requestItemSource,
   type DefineGateConditions,
   type ReviewFindings,
@@ -339,6 +340,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;
+  /** Wraps the plan approval bound to the answer's transaction; absent → the units check. */
+  decoratePlanApprovals?: (real: PlanApprovals) => PlanApprovals;
   /** Per-unit review state the unit statuses read; absent → the reviews service's unit reviews. */
   unitReviews?: UnitReviews;
   /** Absent → the count of waiting requests. */

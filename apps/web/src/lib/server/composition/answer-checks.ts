@@ -1,11 +1,5 @@
 import { sqliteChangeRepositories } from "@livespec/changes";
-import {
-  domainError,
-  type ChangeId,
-  type Clock,
-  type ProjectId,
-  type Tracer,
-} from "@livespec/contracts";
+import type { ChangeId, ProjectId, Tracer } from "@livespec/contracts";
 import { docIssuesInUnit, draftInUnit } from "@livespec/durable-docs";
 import { createReferenceSearch } from "@livespec/references/server";
 import type {
@@ -19,30 +13,22 @@ import { findingsReportInUnit, sqliteReviewRepositories } from "@livespec/review
 import { transact } from "@livespec/store";
 import { withDraftReferences } from "./change-agent/draft-references.ts";
 import { defineGateConditionsOf } from "./define-gate-content.ts";
+import { planApprovalsIn, type PlanApprovalsDeps } from "./plan-approvals.ts";
 import { evidenceVersionsOf } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
 import type { Store } from "./tokens.ts";
 
-type AnswerUnitsDeps = Readonly<{
-  store: Store;
-  clock: Clock;
-  tracer: Tracer;
-  /** Replaces the findings check; must not read the store. */
-  reviewFindings?: ReviewFindings;
-  /** Replaces the conditions check; must not read the store. */
-  gateConditions?: DefineGateConditions;
-}>;
-
-const isWithoutEdits = (edits: unknown): boolean =>
-  edits === undefined || (Array.isArray(edits) && edits.length === 0);
-
-/** Accepts every plan as it is and refuses edits, which it cannot apply. */
-const unchangedPlan: PlanApprovals = {
-  prepare: async ({ edits }) =>
-    isWithoutEdits(edits)
-      ? { changes: [], apply: async () => {} }
-      : { refusal: domainError("invalid-edits", "edits of a plan cannot be applied yet") },
-};
+type AnswerUnitsDeps = PlanApprovalsDeps &
+  Readonly<{
+    store: Store;
+    tracer: Tracer;
+    /** Replaces the findings check; must not read the store. */
+    reviewFindings?: ReviewFindings;
+    /** Replaces the conditions check; must not read the store. */
+    gateConditions?: DefineGateConditions;
+    /** Wraps the plan check bound to the transaction; must not read the store. */
+    decoratePlanApprovals?: (real: PlanApprovals) => PlanApprovals;
+  }>;
 
 /** The answer checks reading only through `unit`, resolving references as the search does. */
 function checksIn(deps: AnswerUnitsDeps, unit: AppUnit): AnswerChecks {
@@ -56,13 +42,14 @@ function checksIn(deps: AnswerUnitsDeps, unit: AppUnit): AnswerChecks {
     changes,
     docs,
   });
+  const plans = planApprovalsIn(deps, unit);
   return {
     evidence: evidenceVersionsOf(changes, search),
     findings: deps.reviewFindings ?? {
       ofPhase: (q) => findingsReportInUnit({ repos: sqliteReviewRepositories }, unit, q),
     },
     conditions: deps.gateConditions ?? defineGateConditionsOf({ documents: changes, docs }),
-    plans: unchangedPlan,
+    plans: deps.decoratePlanApprovals?.(plans) ?? plans,
   };
 }
 
