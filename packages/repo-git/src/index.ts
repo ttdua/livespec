@@ -7,6 +7,11 @@ export type { Schedule } from "./workspace/clone-events.ts";
 export { BunVerify, type BunVerifyOptions } from "./verify/bun-verify.ts";
 export { createVerifyRunner } from "./verify/runner.ts";
 export { verifyRunsInUnit } from "./verify/in-unit.ts";
+export {
+  createRunRepository,
+  type RunRepository,
+  type RunResult,
+} from "./verify/run-repository.ts";
 export type {
   VerifyRun,
   VerifyRunRequest,

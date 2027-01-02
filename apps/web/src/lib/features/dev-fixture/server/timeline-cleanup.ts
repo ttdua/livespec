@@ -28,6 +28,7 @@ const TIMELINE_TABLES = [
   "unit_amendment",
   "unit",
   "unit_plan",
+  "verify_runs",
   "review_finding",
   "review_round",
   "review_budget",

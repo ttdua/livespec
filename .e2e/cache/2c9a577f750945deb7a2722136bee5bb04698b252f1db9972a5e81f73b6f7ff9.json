@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2027-01-02T05:15:28.185Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Details of <b>form</b> @[cap](ref:issue…\"",
+        "target": {
+          "name": "Details of <b>form</b> @[cap](ref:issue/12@1)"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/review-plan-gate.check.ts::Markup%20in%20a%20unit%20name%20and%20a%20run%20output%20is%20shown%20as%20characters",
+      "targetId": "technical",
+      "instructionDigest": "67029198234abb4abbbe96925a019ce3078800b1b31f4c8cab81c75c2d15c868",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Details of <b>form</b>; the expanded details show file and verification information, and the run output as literal characters: <img src=x> <b>1 fail</b> @[cap](ref:issue/12@1).",
+    "startPath": "/?d=request:01a2d4d2-dee8-7763-82dc-0d408f14b584",
+    "endPath": "/?d=request:01a2d4d2-dee8-7763-82dc-0d408f14b584",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Files"
+      },
+      {
+        "role": "listitem",
+        "name": "web/Form.svelte"
+      },
+      {
+        "role": "heading",
+        "name": "Verify"
+      },
+      {
+        "text": "bun test src/limits/form.test.ts"
+      },
+      {
+        "role": "heading",
+        "name": "Covers"
+      },
+      {
+        "text": "Client address"
+      },
+      {
+        "role": "listitem",
+        "name": "Header missing"
+      },
+      {
+        "role": "heading",
+        "name": "Output of the base run"
+      }
+    ],
+    "endWaitMs": 13222,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
