@@ -1,7 +1,8 @@
-import type { ProjectId, RequestId, SessionId } from "@livespec/contracts";
+import type { ChangeId, ProjectId, RequestId, SessionId } from "@livespec/contracts";
 import type { RequestView } from "@livespec/requests";
 import type { RequestStep } from "../schemas/request-seed.ts";
 import { unwrap } from "./board-seed-steps.ts";
+import { driveBaseRun, rewritePlan } from "./plan-seed.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
 import {
   editDraft,
@@ -53,6 +54,11 @@ async function editRequirement(ports: RequestSeedPorts, projectId: ProjectId): P
   });
 }
 
+function changeOf({ id, subject }: RequestView): ChangeId {
+  if (subject.kind !== "change") throw new Error(`drive: request ${id} is about no change`);
+  return subject.changeId;
+}
+
 async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep): Promise<void> {
   if (step.kind === "edit-requirement") {
     return editRequirement(ports, target.projectId);
@@ -78,6 +84,10 @@ async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep)
     await retargetReference(ports, view);
   } else if (step.kind === "merge") {
     await mergeGateChange(ports, view);
+  } else if (step.kind === "write-plan") {
+    await rewritePlan(ports, { ...target, changeId: changeOf(view) }, step.edit);
+  } else if (step.kind === "base-run") {
+    await driveBaseRun(ports, { ...target, changeId: changeOf(view) }, step);
   } else if (step.kind === "remove-option") {
     await removeOption(ports, view, step.optionId);
   } else {
