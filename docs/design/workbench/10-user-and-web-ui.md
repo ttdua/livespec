@@ -235,13 +235,28 @@ Question for the user: **is this a sensible way to build it?**
 **When it is asked.** Per project setting `planGate`:
 
 - `always` (**default**): every plan comes to the user.
-- `on-escalation`: the application approves a plan alone when every check passes,
-  and asks only when a waivable check fails (more than 8 units or 3
-  capabilities), the plan review found a critical issue, or a unit is tagged
-  `security` or `migration`. The request then states why it escalated.
+- `on-escalation`: a plan whose checks pass needs no approval, unless the plan
+  exceeds a size limit (more than 8 units or 3 capabilities, when the phase
+  names `size-limits`), a unit is tagged `security-review` or `data`, or the
+  agent requested the gate. The gate
+  then names each reason with the units.
 
 The default lets the user learn how agents split work before trusting the
 automatic mode.
+
+**Content.** What needs attention (issues and reasons), the order of the units
+when one depends on another, each unit (scenarios covered, dependencies,
+outcome of `Verify` on the base; details: files, command, scenarios, output) and
+the coverage of every scenario of the spec delta, gaps marked `Not covered`.
+
+**What can be edited.** Difficulty, tags and build mode of each unit. A tag that
+follows from the unit's files cannot be removed. The edits are stored with the
+approval; with Request changes they go to the agent as comments on their units.
+
+**What blocks the approval.** Every failing check except `size-limits`, which
+approving accepts. Request changes stays possible. The gate shows the newest
+plan and says when it changed after the question or the answer; a base run that
+ends while it is open offers a Reload.
 
 ## Principle: structured data, derived state
 
@@ -273,7 +288,7 @@ domain derives states from facts.
 | Object | Rating | Values | Drives | Set by |
 |---|---|---|---|---|
 | Unit | difficulty | low, medium, high | worker model and thinking level (mapping in Settings), reviewers | rules at plan time, user can override on the plan gate |
-| Unit | tags | security, migration, api, ... | extra reviewers, plan gate escalation | rules, user override |
+| Unit | tags | security-review, data, frontend, ... | extra reviewers, plan gate escalation | rules, user override |
 | Change | priority | see open question | order in which the orchestrator gives worker slots to changes | open question |
 | Change | size | derived: unit count, capabilities, files | shown only; size limits | derived |
 

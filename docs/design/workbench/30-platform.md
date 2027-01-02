@@ -194,13 +194,15 @@ normally do; the application commits what it renders and checks the rest.
 |---|---|---|
 | `write_change_document` | Writes the proposal and design fields of the change. | Define. |
 | `edit_spec_delta` | Applies 1 to N operations, each adding, changing or removing a requirement, glossary term, decision, or product or constraints item in the change's draft delta (a scenario is edited through its requirement); each operation is answered on its own; takes the spec lock. | Define; after an answer that changes behavior. |
-| `write_plan` | Writes the units (covers, scenarios, files, depends, `Verify`, difficulty, tags, optional build mode). | Plan. |
+| `write_plan` | Writes the whole plan, 1 to 30 units (covers, scenarios, files, depends, `Verify`, difficulty, optional tags and build mode), and starts the base runs. Answers per unit the classification and base run, the uncovered scenarios, whether a message follows and the plan's reference. Refused once the gate of the iteration is approved. | Plan. |
 | `request_unit_amendment` | Proposes a change to a locked unit; becomes an amendment request. | Build, when a unit must change after the plan gate. |
 | `start_unit` | The application checks the unit can start, runs its `Verify` (must be red) and records the start receipt. | Before building a unit inline. |
 | `finish_unit` | The application runs `Verify` again (must be green) and records the receipt. | After building a unit inline. |
 | `dispatch_subagent` | Starts a scout, implementer, reviewer or verifier with its task; the application chooses the session and model. | Building a unit by subagent; review; wide surveys. |
 | `send_note_to_subagent` | Delivers a note to a running subagent as an Input. | The main agent learned something a child needs. |
-| `request_gate` | Requests the Define, Plan or Ship gate with the required context. | The phase's output is ready. |
+| `request_gate` | Requests the Define, Plan or Ship gate with the required context. The Plan gate cites the change, the plan and every unit, and is refused with `plan-not-ready` while a check other than `size-limits` fails. | The phase's output is ready. |
+| `next_phase` | Moves the change one phase forward; refused with every failing condition. Open gates are withdrawn. | The phase is done. |
+| `return_to_phase` | Moves back to an earlier phase with a reason; `stuckRequestId` optionally names the answered Stuck request. Over the iterations cap it raises that request instead of moving. | Earlier work must change. |
 | `ask_question` | As for the Shaping agent. | Something only the user can decide. |
 | `report_stuck` | Creates a stuck request with the attempts, a hypothesis and 2–3 options. | A cap is reached. |
 | `request_dependency` | Proposes a dependency on another change; becomes a new-dependency request. | Work outside the change is needed first. |
@@ -532,6 +534,22 @@ Where the current code stands, by priority:
 | Project check of change Start and Shaping open (`changes`, `shapings`) | R2 | read before the unit: to fix (#325) |
 | **Lost work the user can redo: fix next** | | |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#463) |
+
+**The plan and its messages.**
+
+- **Plan guard.** `write_plan` reads the change and its gates in the transaction
+  that stores the plan (R2, through `UnitRequests`), so an approval or a phase
+  move stored meanwhile refuses the write. `next_phase` reads the plan's
+  revision again in its transaction and refuses with `plan-changed`.
+- **Approval of a plan.** The answer's transaction prepares it (phase, checks,
+  edits), decides the answer, then applies the edits with the time of the answer
+  (`preparePlanApprovalInUnit`, R2 and R3). A refusal writes nothing.
+- **Messages.** What wakes the main agent is an outbox effect stored with its
+  cause (R4). `units.base-runs` is sent once after the last base run of the
+  current plan; `changes.message` is sent on Resume (an instruction, which may
+  end a wait after an interrupt) and when the last dependency is merged (a
+  signal, which does not). The handler sends nothing when the cause no longer
+  holds. Runs cut by a stop of the app end their wait at the next start (R7).
 
 Alternatives rejected: in-unit everywhere (every target module needs
 `*InUnit` ports, and outside calls cannot join a SQLite transaction anyway);
