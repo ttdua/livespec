@@ -5,7 +5,7 @@ import {
   defineGateOf,
   requestDefineGate,
   type GateServices,
-} from "../../../../apps/web/src/lib/server/composition/change-agent/gate.ts";
+} from "../../../../apps/web/src/lib/server/composition/change-agent/define-gate.ts";
 import {
   ChangesToken,
   DurableDocsToken,
@@ -186,6 +186,42 @@ describe("Gate request tool", () => {
     );
     expect((await viewOf(w, gate.requestId)).state.stage).toBe("open");
     expect((await edit(term("Quota", "A cap"))).applied).toHaveLength(1);
+  });
+
+  test("Phase left during the request", async () => {
+    const w = await harness.started();
+    await call(w, "write_change_document", { problem: "p", scope: "s" });
+    const added = await call(w, "edit_spec_delta", {
+      operations: [
+        { op: "add", kind: "glossary-term", content: { term: "Burst", definition: "Many." } },
+      ],
+    });
+    const { applied } = JSON.parse(JSON.stringify(added)).data as { applied: { item: string }[] };
+    const requests = w.app.resolve(RequestsToken);
+    const open = requests.open;
+    requests.open = async (raw) => {
+      requests.open = open;
+      await call(w, "edit_spec_delta", {
+        operations: [{ op: "remove", item: applied[0]?.item }],
+      });
+      const moved = await w.app.resolve(ChangesToken).nextPhase(w.changeId, "user");
+      expect(moved.ok).toBe(true);
+      // The delta the gate cites exists again, so that the request is stored.
+      const refilled = await w.app.resolve(DurableDocsToken).writeDelta({
+        projectId: w.projectId,
+        changeId: w.changeId,
+        op: "add",
+        kind: "glossary-term",
+        content: { term: "Quota", definition: "A cap." },
+      });
+      expect(refilled.ok).toBe(true);
+      return open(raw);
+    };
+
+    const result = await call(w, "request_gate", GATE);
+
+    expect(result).toMatchObject({ outcome: "failed", code: "phase-changed" });
+    expect((await gatesOf(w)).map((row) => row.state)).toEqual(["withdrawn"]);
   });
 
   test("Gate revised before an answer", async () => {

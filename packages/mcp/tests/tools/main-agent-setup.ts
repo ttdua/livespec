@@ -51,6 +51,21 @@ export const running = (over: Partial<Started> = {}): Started => ({
 export const VALID_ARGS: Record<MainAgentTool, Record<string, unknown>> = {
   write_change_document: { problem: "Burst traffic" },
   edit_spec_delta: { operations: [{ op: "remove", item: "d-1" }] },
+  write_plan: {
+    units: [
+      {
+        name: "form",
+        covers: ["r1"],
+        scenarios: [{ requirement: "r1", name: "Over cap" }],
+        files: ["src/form.ts"],
+        depends: [],
+        verify: "bun test",
+        difficulty: "low",
+      },
+    ],
+  },
+  next_phase: {},
+  return_to_phase: { phase: "define", reason: "the spec misses a case" },
   request_gate: {
     ask: "Approve the spec?",
     whyNow: "it is written",

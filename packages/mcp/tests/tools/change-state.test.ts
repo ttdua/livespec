@@ -8,7 +8,12 @@ import {
 } from "../../src/domain/change-tools.ts";
 import { mainBinding, running, setup, SH, VALID_ARGS } from "./main-agent-setup.ts";
 
-const DRAFT_TOOLS = ["write_change_document", "edit_spec_delta", "request_gate"];
+const KINDS_OF: Partial<Record<MainAgentTool, readonly string[]>> = {
+  write_change_document: ["specify"],
+  edit_spec_delta: ["specify"],
+  write_plan: ["plan"],
+  request_gate: ["specify", "plan"],
+};
 
 describe("Change state check", () => {
   test("Every main agent tool refused on a closed change", async () => {
@@ -73,18 +78,23 @@ describe("States that allow a main agent tool", () => {
       refused: {
         write_change_document: paused,
         edit_spec_delta: paused,
+        write_plan: "the change is paused",
         request_gate: paused,
+        next_phase: paused,
+        return_to_phase: paused,
         ask_question: paused,
       },
       writes: 4,
     });
   });
 
+  const planOnly = { write_plan: "write_plan is not allowed in a specify phase" };
+
   test("Phase without a gate", async () => {
     const phase = { id: "define", kind: "specify", iteration: 1, gate: "self" } as const;
     expect(await refusals(running({ phase }))).toEqual({
-      refused: { request_gate: "this phase has no gate" },
-      writes: 7,
+      refused: { ...planOnly, request_gate: "this phase has no gate" },
+      writes: 9,
     });
   });
 
@@ -92,12 +102,26 @@ describe("States that allow a main agent tool", () => {
     const approved = "the gate of this iteration is approved";
     expect(await refusals(running({ gateApproved: true }))).toEqual({
       refused: {
+        ...planOnly,
         write_change_document: approved,
         edit_spec_delta: approved,
         request_gate: approved,
       },
-      writes: 5,
+      writes: 7,
     });
+  });
+
+  test("Approved Plan gate closes the plan", async () => {
+    const phase = { id: "plan", kind: "plan", iteration: 1, gate: "escalating" } as const;
+    const s = setup(running({ phase, gateApproved: true }));
+    const approved = {
+      outcome: "refused",
+      message: "the gate of this iteration is approved",
+    } as const;
+    expect(await s.call("write_plan", VALID_ARGS.write_plan)).toEqual(approved);
+    expect(await s.call("request_gate", VALID_ARGS.request_gate)).toEqual(approved);
+    expect((await s.call("next_phase", VALID_ARGS.next_phase)).outcome).toBe("ok");
+    expect(s.ports.calls.moves).toHaveLength(1);
   });
 
   test("Every phase kind", async () => {
@@ -108,7 +132,7 @@ describe("States that allow a main agent tool", () => {
       const s = setup(state);
       for (const name of MAIN_AGENT_TOOLS) {
         const r = await s.call(name, VALID_ARGS[name]);
-        const refused = kind !== "specify" && DRAFT_TOOLS.includes(name);
+        const refused = KINDS_OF[name]?.includes(kind) === false;
         expect({ kind, name, r }).toMatchObject({
           r: refused
             ? { outcome: "refused", message: `${name} is not allowed in a ${kind} phase` }

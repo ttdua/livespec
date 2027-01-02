@@ -3,15 +3,18 @@ import { parseId, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs, SpecDraft } from "@livespec/durable-docs";
 import type { Reference } from "@livespec/references";
 import type { ReferenceSearch, Resolution } from "@livespec/references/server";
+import type { Unit, UnitRepository } from "@livespec/units";
 
 /** Where drafts are read from at each resolution. */
 export type DraftSources = {
   readonly changes: Pick<ChangeRepository, "get" | "document">;
   readonly docs: Pick<DurableDocs, "draft">;
+  readonly plans: Pick<UnitRepository, "plan" | "units">;
 };
 
 const DOCUMENT_PREFIX = "change-document:";
 const DELTA_PREFIX = "spec-delta:";
+const PLAN_PREFIX = "unit-plan:";
 
 /** The reference to the change document of a change at a document version. */
 export const changeDocumentReference = (changeId: ChangeId, version: number): Reference => ({
@@ -27,12 +30,19 @@ export const specDeltaReference = (changeId: ChangeId, revision: number): Refere
   version: revision,
 });
 
+/** The reference to the plan of a change at a plan revision. */
+export const unitPlanReference = (changeId: ChangeId, revision: number): Reference => ({
+  kind: "document",
+  id: `${PLAN_PREFIX}${changeId}`,
+  version: revision,
+});
+
 type DraftOf = { readonly prefix: string; readonly changeId: ChangeId };
 
 /** The draft a reference names; `undefined` for every other reference. */
 function draftNamedBy({ kind, id }: Reference): DraftOf | undefined {
   if (kind !== "document") return undefined;
-  const prefix = [DOCUMENT_PREFIX, DELTA_PREFIX].find((known) => id.startsWith(known));
+  const prefix = [DOCUMENT_PREFIX, DELTA_PREFIX, PLAN_PREFIX].find((known) => id.startsWith(known));
   if (prefix === undefined) return undefined;
   const changeId = parseId("change", id.slice(prefix.length));
   return changeId.ok ? { prefix, changeId: changeId.value } : undefined;
@@ -73,8 +83,40 @@ function deltaDraft(change: Change, { revision, updatedAt, ops }: SpecDraft): Dr
   };
 }
 
+const listed = (values: readonly string[]): string =>
+  values.length === 0 ? "none" : values.join(", ");
+
+function unitText({ name, contract, classification }: Unit, at: number): string {
+  const { covers, scenarios, files, depends, verify } = contract;
+  const { difficulty, tags, buildMode, buildModeBy } = classification;
+  return [
+    `## ${at + 1}. ${name}`,
+    `Difficulty: ${difficulty}`,
+    `Tags: ${listed(tags)}`,
+    `Build mode: ${buildMode} by ${buildModeBy}`,
+    `Covers: ${listed(covers)}`,
+    ...scenarios.map((s) => `Scenario: ${s.requirementId} ${s.name}`),
+    `Files: ${listed(files)}`,
+    `Depends: ${listed(depends)}`,
+    `Verify: ${verify}`,
+  ].join("\n");
+}
+
+async function planDraft(plans: DraftSources["plans"], change: Change): Promise<Draft | undefined> {
+  const plan = await plans.plan(change.id);
+  if (plan === undefined) return undefined;
+  const units = (await plans.units(change.id)).filter((unit) => !unit.dropped);
+  if (units.length === 0) return undefined;
+  return {
+    version: plan.revision,
+    title: `Plan of ${change.name}`,
+    text: units.map(unitText).join("\n\n"),
+    updatedAt: plan.revisedAt,
+  };
+}
+
 async function draftIn(
-  { changes, docs }: DraftSources,
+  { changes, docs, plans }: DraftSources,
   projectId: ProjectId,
   { prefix, changeId }: DraftOf,
 ): Promise<Draft | undefined> {
@@ -84,6 +126,7 @@ async function draftIn(
     const document = await changes.document(changeId);
     return document === undefined ? undefined : documentDraft(change, document);
   }
+  if (prefix === PLAN_PREFIX) return planDraft(plans, change);
   const delta = await docs.draft(projectId, changeId);
   return delta === undefined ? undefined : deltaDraft(change, delta);
 }
@@ -108,9 +151,9 @@ async function resolveDraft(
 type ChipResolutions = Awaited<ReturnType<ReferenceSearch["resolveText"]>>;
 
 /**
- * `search` that also resolves the change document and the spec delta of the project's changes,
- * from their sources. A draft is `missing` when it was not written, has no operation or belongs
- * to another project; `search` never returns one.
+ * `search` that also resolves the change document, the spec delta and the plan of the project's
+ * changes, from their sources. A draft is `missing` when it was not written, has no operation or
+ * unit or belongs to another project; `search` never returns one.
  */
 export function withDraftReferences(
   search: ReferenceSearch,

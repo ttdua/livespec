@@ -18,7 +18,10 @@ export type ChangeToolState =
 export const MAIN_AGENT_TOOLS = [
   "write_change_document",
   "edit_spec_delta",
+  "write_plan",
   "request_gate",
+  "next_phase",
+  "return_to_phase",
   "ask_question",
   "reply_to_request",
   "acknowledge_message",
@@ -48,11 +51,16 @@ const TALK: Rule = {
   needsUnapprovedGate: false,
 };
 
+const UNPAUSED: Rule = { ...TALK, whilePaused: false };
+
 const RULES: Readonly<Record<MainAgentTool, Rule>> = {
   write_change_document: DRAFT,
   edit_spec_delta: DRAFT,
-  request_gate: { ...DRAFT, needsGate: true },
-  ask_question: { ...TALK, whilePaused: false },
+  write_plan: { ...DRAFT, phaseKinds: ["plan"] },
+  request_gate: { ...DRAFT, phaseKinds: ["specify", "plan"], needsGate: true },
+  next_phase: UNPAUSED,
+  return_to_phase: UNPAUSED,
+  ask_question: UNPAUSED,
   reply_to_request: TALK,
   acknowledge_message: TALK,
   report_progress: TALK,
