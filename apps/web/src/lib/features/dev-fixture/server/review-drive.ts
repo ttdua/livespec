@@ -38,7 +38,8 @@ const EDITS: Record<DraftEdit, { on: "add" | "change"; to: (content: Written) =>
   },
 };
 
-function changeOf({ id, subject }: RequestView): ChangeId {
+/** The change a seeded request is about. */
+export function changeOf({ id, subject }: RequestView): ChangeId {
   if (subject.kind !== "change") throw new Error(`drive: request ${id} is about no change`);
   return subject.changeId;
 }

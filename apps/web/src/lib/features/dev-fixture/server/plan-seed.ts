@@ -322,7 +322,9 @@ const EDITS: Record<PlanEdit, (stored: Stored) => readonly Unit[]> = {
   },
   markup: (stored) => {
     const unit = unitNamed(stored, "form");
-    return [{ ...unit, name: MARKED.name, version: unit.version + 1 }];
+    const tags = [...unit.classification.tags, "data"] as const;
+    const classification = { ...unit.classification, tags };
+    return [{ ...unit, name: MARKED.name, classification, version: unit.version + 1 }];
   },
 };
 

@@ -30,14 +30,12 @@ import {
 } from "#lib/server/composition/tokens.ts";
 import type { ChatSeedPorts } from "./chat-seed.ts";
 import { chatSeedPorts } from "./chat-seed-ports.ts";
+import { TICK_MS } from "./board-seed-ports.ts";
 import { unwrap } from "./board-seed-steps.ts";
 import type { Handles } from "./handles.ts";
 import type { SpecsSeedDeps } from "./specs-seed.ts";
 import { addSubagent, storeEnded } from "./timeline-seed-sessions.ts";
 import { publish } from "./timeline-seed-ports.ts";
-
-/** Apart by at least this, so two stored rows never share a time. */
-const TICK_MS = 2;
 
 /** What the request seeds and drives run over. */
 export type RequestSeedPorts = Pick<

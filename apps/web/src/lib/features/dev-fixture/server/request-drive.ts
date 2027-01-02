@@ -1,10 +1,11 @@
-import type { ChangeId, ProjectId, RequestId, SessionId } from "@livespec/contracts";
+import type { ProjectId, RequestId, SessionId } from "@livespec/contracts";
 import type { RequestView } from "@livespec/requests";
 import type { RequestStep } from "../schemas/request-seed.ts";
 import { unwrap } from "./board-seed-steps.ts";
 import { driveBaseRun, rewritePlan } from "./plan-seed.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
 import {
+  changeOf,
   editDraft,
   emptyDraft,
   mergeGateChange,
@@ -52,11 +53,6 @@ async function editRequirement(ports: RequestSeedPorts, projectId: ProjectId): P
     target: CITED_REQUIREMENT,
     apply: true,
   });
-}
-
-function changeOf({ id, subject }: RequestView): ChangeId {
-  if (subject.kind !== "change") throw new Error(`drive: request ${id} is about no change`);
-  return subject.changeId;
 }
 
 async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep): Promise<void> {
