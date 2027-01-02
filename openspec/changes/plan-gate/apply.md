@@ -93,9 +93,9 @@ One line per row of the table in `brainstorm.md`. The run with a real agent also
 
 | Wait or refusal | Trigger; who acts | Test |
 |---|---|---|
-| Base runs are going | the message after the last run; the agent | `tests/web/composition/main-agent-messages.test.ts` "Idle agent is woken"; `tests/web/composition/main-agent-messages.test.ts` "Stop during a base run" |
+| Base runs are going | the message after the last run; the agent | `packages/units/tests/server/base-reports.test.ts` "One message for all units"; `tests/web/composition/main-agent-messages.test.ts` "Stop during a base run" |
 | The gate is refused | the tool's answer; the agent | `tests/web/composition/change-agent/plan-gate.test.ts` "Plan is not ready" |
-| The gate is open, or closed with Later | the board; the user | `tests/journeys/board-changes.journey.ts` "Waiting rows come first"; `tests/journeys/request-answer.journey.ts` "Question answers / Answer later" |
+| The gate is open, or closed with Later | the board; the user | `tests/journeys/board-changes.journey.ts` "Row shows every reason"; `tests/journeys/request-answer.journey.ts` "Question answers / Answer later" |
 | The content changed while the user reads | the dialog; the user | `tests/e2e/review-plan-gate.check.ts` "Base run ends while the gate is open" |
 | The plan can no longer be approved | the dialog; the user | `tests/e2e/review-plan-gate.check.ts` "Plan changed for the worse" |
 | Approved | the answer; the agent | `tests/web/composition/change-agent/plan-acceptance.test.ts` "From define to build" |

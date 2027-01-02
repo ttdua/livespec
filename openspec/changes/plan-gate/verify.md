@@ -1,9 +1,11 @@
 # Verification Report
 
 **Change**: `plan-gate`
-**Verified at**: `2027-01-02 16:25`
-**Iteration**: `1`
-**Verifier**: two `superspec.verifier` agents collected the evidence by reading; the parent ran the test suites, opened the code of W1 to W3, and checked by script that every cited test file and line exists
+**Verified at**: `2027-01-02 17:22`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` collected the evidence by reading; the parent ran the test suites and checked each finding in the code
+
+The evidence for the whole change was collected at `a4a88977` (iteration 1). Iteration 2 changed one production file, `apps/web/src/lib/features/plan-gate/domain/gate-view.ts`, four test files and documents; what they touch was verified again at `702403e9`. A script confirmed that every scenario is mapped and every cited test file and line exists.
 
 **Outcome**: `PASS_WITH_WARNINGS`
 
@@ -26,14 +28,14 @@ It also warns that the text of 12 requirements is longer than 500 characters.
 - [x] Every box is ticked: 28 of 28
 
 - 11.1: the owner decided on 2027-01-02 to keep the seven journeys of the plan.
-- 11.3 (run with a real agent): not repeated in this verify. It ran on `fe13aeca`, before the fixes of the final review.
-- 11.4: the full gate was run again, see section 4. `apply.md` lacks a part that `plan.md` asks for, see W4.
+- 11.3 (run with a real agent): not verified again. It ran on `fe13aeca`, before the fixes of the final review.
+- 11.4: the full gate was run again, see section 4.
 
 ---
 
 ## 3. Requirement Evidence
 
-- [x] ADDED / MODIFIED: all 59 are implemented; in three, one sentence of the spec and the code disagree (W1 to W3)
+- [x] ADDED / MODIFIED: all 59 are implemented; in one, a sentence of the spec and the code disagree (W1)
 - REMOVED: not applicable, none
 - RENAMED: not applicable, none
 
@@ -90,7 +92,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Coverage of the plan | ADDED | Pass | `pg/domain/coverage-view.ts`, `Coverage.svelte:15-41` |
 | What needs attention on a plan | ADDED | Pass | `pg/domain/attention.ts:39-58` |
 | Editing the classification | ADDED | Pass | `pg/components/ClassificationEditor.svelte:25-77`, `domain/classification-edits.ts`, hook `:54-58` |
-| Plan gate that moved on | ADDED | Warning W1 | `pg/domain/gate-view.ts:27-39` |
+| Plan gate that moved on | ADDED | Pass | `pg/domain/gate-view.ts:21-31`; `pg/components/PlanGateMain.svelte` (no edits when closed) |
 | Plan gate remote function | ADDED | Pass | `pg/remote/plan-gate.remote.ts:10`, `server/plan-gate.service.ts:42-76`, `request-version.ts:31-56` |
 | **units-and-evidence** | | | |
 | Versions of a unit and of the plan | ADDED | Pass | `U/domain/versions.ts:12,43`; `U/store/migrations.ts:63` |
@@ -101,12 +103,12 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Message after the base runs | ADDED | Pass | `U/server/base-reports.ts:125,163,233`; `W/main-agent-messages.ts` |
 | Base runs cut by a stop | ADDED | Pass | `U/server/base-reports.ts:225`; `W/compose.ts:399-400` |
 | Units package | MODIFIED | Pass | `packages/units/package.json`; `tests/repo/units-guard.test.ts:37` |
-| Unit classification | MODIFIED | Warning W3 | `U/domain/classification.ts:31,77`; `U/domain/amend.ts:123` |
+| Unit classification | MODIFIED | Warning W1 | `U/domain/classification.ts:31,77`; `U/domain/amend.ts:123` |
 | Writing the plan | MODIFIED | Pass | `U/server/plan-commands.ts:63`; `U/domain/plan.ts:50,92,122` |
 | Plan checks | MODIFIED | Pass | `U/domain/checks.ts:141`; `U/server/reads.ts:78` |
 | Verify red on base | MODIFIED | Pass | `U/domain/checks.ts:73,86` |
 | Failed request answers are retried | MODIFIED | Pass | `U/server/resume-answers.ts:109,143,152` |
-| Plan lock | MODIFIED | Warning W2 | `U/domain/plan.ts:162,179`; `U/server/lifecycle.ts:22`; `U/server/plan-commands.ts:41` |
+| Plan lock | MODIFIED | Pass | `U/domain/plan.ts:162,179`; `U/server/lifecycle.ts:22`; `U/server/plan-commands.ts:41` |
 | Units changed event | MODIFIED | Pass | `U/server/run-command.ts:140,200` |
 | Unit reference items | MODIFIED | Pass | `U/server/item-source.ts:8,24` |
 | **verify-runner** | | | |
@@ -117,11 +119,11 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 ## 4. Scenario Coverage
 
 - [x] Every scenario maps to a test (232)
-- [x] The project tests were run fresh for this verify, on `a4a88977`, 2027-01-02 15:55 to 16:20
+- [x] The project tests were run fresh for this verify, on `702403e9`, 2027-01-02 16:56 to 17:21; after that only `apply.md` and this report changed
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | 14417 pass, 0 fail, 4 skip |
+| `task check` | 0 | 14419 pass, 0 fail, 4 skip |
 | `task test:os` | 0 | 37 tests |
 | `task e2e:technical:replay` | 0 | 359 passed (359), 472 steps replayed |
 | `task e2e:journeys:replay` | 0 | 327 passed (327), 452 steps replayed |
@@ -170,8 +172,8 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Approval during a plan write in the app | `C/plan-gate.test.ts:138` |  |
 | Escalated by a unit | `C/plan-gate.test.ts:156` |  |
 | Not escalated | `C/plan-gate.test.ts:170` |  |
-| Idle agent is woken | `C/main-agent-messages.test.ts:123` |  |
-| Stop during a base run | `C/main-agent-messages.test.ts:199` | W5 |
+| Idle agent is woken | `C/main-agent-messages.test.ts:124` |  |
+| Stop during a base run | `C/main-agent-messages.test.ts:200` |  |
 | Spec edited during an approval | `C/answer-checks.test.ts:68` |  |
 | Cited requirement edited during an answer | `C/answer-checks.test.ts:111` |  |
 | **durable-docs** | | |
@@ -193,8 +195,8 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Unit added after the request | `C/change-agent/plan-gate.test.ts:65` |  |
 | Plan is not ready | `C/change-agent/plan-gate.test.ts:80` |  |
 | Phase left during the request | `C/change-agent/plan-gate.test.ts:108`, `C/change-agent/gate.test.ts:191` |  |
-| Too many units | `C/change-agent/plan-gate.test.ts:149` | W5 |
-| Next round of the Plan gate | `C/change-agent/plan-gate.test.ts:161` |  |
+| Too many units | `C/change-agent/plan-gate.test.ts:149` |  |
+| Next round of the Plan gate | `C/change-agent/plan-gate.test.ts:163` |  |
 | Move forward | `C/change-agent/moves.test.ts:24` |  |
 | Every failing condition is returned | `C/change-agent/moves.test.ts:36` |  |
 | Return with a reason | `C/change-agent/moves.test.ts:63` |  |
@@ -245,12 +247,12 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Second Ship gate | `P/requests/tests/server/commands.test.ts:184` |  |
 | Shaping review is not opened by the service | `P/requests/tests/server/commands.test.ts:558` |  |
 | Plan gate after its approval | `P/requests/tests/server/commands.test.ts:175` |  |
-| Answer moves the request | `P/requests/tests/user/answers.test.ts:35`, `P/requests/tests/domain/answer.test.ts:51` | W5 |
-| Recommended option is never preselected | `P/requests/tests/domain/answer.test.ts:74` | W5 |
+| Answer moves the request | `P/requests/tests/user/answers.test.ts:35`, `P/requests/tests/domain/answer.test.ts:51` | W2 |
+| Recommended option is never preselected | `P/requests/tests/domain/answer.test.ts:74` | W2 |
 | A closed request cannot be answered again | `P/requests/tests/user/answers.test.ts:67` |  |
 | Refused answer keeps the draft | `P/requests/tests/user/answers.test.ts:159` |  |
 | Own answer only for questions | `P/requests/tests/domain/answer.test.ts:84,104` |  |
-| Option requiring notes needs notes | `P/requests/tests/domain/answer.test.ts:266,277` | W5 |
+| Option requiring notes needs notes | `P/requests/tests/domain/answer.test.ts:266,277` | W2 |
 | Define gate whose spec became invalid | `P/requests/tests/user/answers.test.ts:481` |  |
 | Conditions of other requests | `P/requests/tests/user/answers.test.ts:502` |  |
 | Comments of an approval reach the asker | `P/requests/tests/user/answers.test.ts:142` |  |
@@ -262,9 +264,9 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Checks run in the transaction | `P/requests/tests/user/answers.test.ts:561` |  |
 | Approval counts only for its iteration | `P/requests/tests/server/queries.test.ts:25` |  |
 | Stuck raised once | `P/requests/tests/server/queries.test.ts:132` |  |
-| Open blocking request is a status reason | `P/requests/tests/server/queries.test.ts:175` | W5 |
+| Open blocking request is a status reason | `P/requests/tests/server/queries.test.ts:175` | W2 |
 | Stuck raised again after stop | `P/requests/tests/server/queries.test.ts:143` |  |
-| Stuck request of a unit | `P/requests/tests/server/queries.test.ts:153` | W5 |
+| Stuck request of a unit | `P/requests/tests/server/queries.test.ts:153` | W2 |
 | **role-prompts** | | |
 | Verifier skill does not refute what it could not check | `P/prompts/tests/core-skills/core-skills.test.ts:141` |  |
 | Core skills pass the skill format | `P/prompts/tests/core-skills/core-skills.test.ts:13` |  |
@@ -287,11 +289,11 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Locked while sending | `tests/e2e/review-define-gate.check.ts:178` |  |
 | Evidence opens on top | `tests/journeys/request-read.journey.ts:66` |  |
 | Changed evidence is marked | `tests/e2e/requests-render.check.ts:40` |  |
-| Change evidence is not marked | `tests/web/requests/view.test.ts:59` | W5 |
+| Change evidence is not marked | `tests/web/requests/view.test.ts:59` | W2 |
 | Cited session opens its dialog | `tests/e2e/requests-render.check.ts:88` |  |
 | **ui-review-plan** | | |
 | Plan is read in the gate | `tests/journeys/review-plan-gate.journey.ts:23` |  |
-| Run that did not end red | `tests/web/plan-gate/unit-views.test.ts:12`, `tests/web/plan-gate/words.test.ts:5` | W5 |
+| Run that did not end red | `tests/web/plan-gate/unit-views.test.ts:12`, `tests/web/plan-gate/words.test.ts:5` | W2 |
 | Order follows the dependencies | `tests/journeys/review-plan-gate.journey.ts:42` |  |
 | Independent units | `tests/web/plan-gate/unit-order.test.ts:26` |  |
 | Coverage gap is marked | `tests/journeys/review-plan-gate.journey.ts:49` |  |
@@ -304,7 +306,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Edits with Request changes | `tests/journeys/review-plan-gate.journey.ts:89` |  |
 | Inferred tag stays | `tests/journeys/review-plan-gate.journey.ts:31-34` |  |
 | Edited unit is gone | `tests/e2e/review-plan-gate.check.ts:72` |  |
-| Plan written after the question | `tests/e2e/review-plan-gate.check.ts:63` |  |
+| Plan written after the question | `tests/web/plan-gate/gate-view.test.ts:86`, `C/review-views.test.ts:281`, `tests/e2e/review-plan-gate.check.ts:63` |  |
 | Approved with edits | `tests/e2e/review-plan-gate.check.ts:86` |  |
 | Amended after the approval | `tests/web/plan-gate/gate-view.test.ts:78`, `tests/e2e/review-plan-gate.check.ts:101-103` |  |
 | Plan written during the read | `tests/web/plan-gate/plan-gate.service.test.ts:47` |  |
@@ -315,7 +317,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Receipt of another unit | `P/units/tests/server/item-source.test.ts:102`, `C/units.test.ts:244` |  |
 | Amendment of the cited unit | `C/units.test.ts:258` |  |
 | Same plan written again | `P/units/tests/server/plan-commands.test.ts:213` |  |
-| Stored before the versions | `P/units/tests/store/repositories.test.ts:66`, `C/units.test.ts:297` | W5 |
+| Stored before the versions | `P/units/tests/store/repositories.test.ts:66`, `C/units.test.ts:297` | W2 |
 | Failing and waivable issues | `P/units/tests/server/plan-gate.test.ts:64`, `P/units/tests/domain/plan-gate.test.ts:31` |  |
 | Runs are started again | `P/units/tests/server/plan-gate.test.ts:78` |  |
 | Check the phase does not name | `P/units/tests/server/plan-gate.test.ts:237` |  |
@@ -328,7 +330,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Approved during the write | `P/units/tests/server/plan-commands.test.ts:170`, `C/plan-gate.test.ts:138` |  |
 | Left during the write | `P/units/tests/server/plan-commands.test.ts:177` |  |
 | New iteration | `P/units/tests/server/plan-commands.test.ts:194` |  |
-| Security and migration units | `P/units/tests/domain/review.test.ts:34` | W5 |
+| Security and migration units | `P/units/tests/domain/review.test.ts:34` | W2 |
 | Plain plan | `P/units/tests/domain/review.test.ts:42` |  |
 | Nine units without a delta | `P/units/tests/domain/review.test.ts:46` |  |
 | Dropped unit | `P/units/tests/domain/review.test.ts:50` |  |
@@ -340,7 +342,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | Check fails once | `P/units/tests/server/base-reports.test.ts:178` |  |
 | Send fails once | `P/units/tests/server/base-reports.test.ts:364` |  |
 | Stop while a run is going | `P/units/tests/server/base-reports.test.ts:386` |  |
-| Stop before the runs started | `P/units/tests/server/base-reports.test.ts:394`, `C/main-agent-messages.test.ts:226` |  |
+| Stop before the runs started | `P/units/tests/server/base-reports.test.ts:394`, `C/main-agent-messages.test.ts:232` |  |
 | Entries resolve | `tests/repo/units-entries.test.ts:15` |  |
 | Domain stays pure | `tests/repo/units-guard.test.ts:74` |  |
 | Proposer recorded | `P/units/tests/domain/plan.test.ts:111` |  |
@@ -362,7 +364,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 | One unreadable request does not stop the others | `P/units/tests/server/resume-answers.test.ts:301` |  |
 | Repeated starts add no effect | `P/units/tests/server/resume-answers.test.ts:318` |  |
 | Failure while the effect runs | `P/units/tests/server/resume-answers.test.ts:332` |  |
-| Leaving plan locks it | `P/units/tests/server/lifecycle.test.ts:52` | W2 |
+| Leaving plan locks it | `P/units/tests/server/lifecycle.test.ts:52` |  |
 | Missed event still locks | `P/units/tests/server/evidence-commands.test.ts:164` |  |
 | Return unlocks | `P/units/tests/server/lifecycle.test.ts:111` |  |
 | Write publishes the version | `P/units/tests/server/run-command.test.ts:276` |  |
@@ -379,7 +381,7 @@ Paths: `U`, `R`, `C` = `src` of `packages/units`, `requests`, `changes`; `mcp/` 
 ## 5. Design and Contract Coherence (warning only)
 
 - [x] Decisions D1 to D14 match the code
-- [x] Contracts in plan.md, with the deviations in apply.md, match the code, except the additions in W6
+- [x] Contracts in plan.md, with the deviations in apply.md, match the code
 
 The verifiers compared each row of the Contracts table with the exported signatures. `classify` and `checkBase` are gone; `baseRunsOf`, `BaseRunFact` and `RunResult` are not exported. No row was left not verified.
 
@@ -389,11 +391,13 @@ The verifiers compared each row of the Contracts table with the exported signatu
 
 - [x] Working tree is clean, before and after the test runs
 
-**Commit range**: `d14d6c28..a4a88977` (the commit of this report follows it)
+**Commit range**: `d14d6c28..702403e9` (the commit of this report follows it)
 
 ---
 
 ## Issues
+
+Iteration 1 reported W1 to W6. Fixed: the notice of a withdrawn gate, the code in "Plan lock", the table "Who acts next", two weak tests and the contract rows. What is left has new numbers.
 
 ### CRITICAL
 
@@ -401,26 +405,29 @@ None.
 
 ### WARNING
 
-- **W1. A withdrawn gate does not say that its plan changed.** `apps/web/src/lib/features/plan-gate/domain/gate-view.ts:27-34`. The plan is written again after the gate was withdrawn; the closed gate shows the newest plan without a notice. "Plan gate that moved on" asks for one after the request, while design D14 speaks only of an answer. `tests/web/plan-gate/gate-view.test.ts` asserts the missing notice. Nobody waits on a withdrawn gate. Recommendation: answer `asked` for it, and turn that test round.
-- **W2. Wrong code in "Leaving plan locks it".** The scenario says `plan-locked`; outside a plan phase `writePlan` answers `wrong-phase` first (`packages/units/src/domain/plan.ts:92-101`), and the test asserts that. The plan is refused either way. The sentence is in the living spec already. Recommendation: correct the scenario in the delta.
-- **W3. An amendment that edits a unit does not add inferred tags.** `packages/units/src/domain/amend.ts:123-132`. A unit that gets a migration file this way has no tag `data`. The requirement says both that tags include the inferred ones and that only an amendment which adds a unit sets a classification. Older than this change; nothing in the app requests an amendment yet. Recommendation: settle it in #458, which brings the amendment tool.
-- **W4. `apply.md` has no line per row of "Who acts next"**, which `plan.md` Task 11 asks for. Recommendation: add the table.
-- **W5. Eleven tests assert less than their scenario**, mostly part of a THEN that another test or the code covers. Most are older than this change. Recommendation: add the missing assertion for "Too many units" (nine units exceed the limit) and "Stop during a base run" (no second message later); accept the others.
-- **W6. Additions missing from "Contract deviations":** `UnitRequestOpener` takes `unitVersion` in place of `planVersion` (planned in Task 1, step 3, but not in the Contracts table); `verify.started` in `REQUEST_DIALOG_EVENTS`; the fixture's `base-run` step and `markup` edit. Recommendation: record them.
+- **W1. An amendment that edits a unit adds no inferred tags**, and the requirement "Unit classification" contradicts itself about it (`packages/units/src/domain/amend.ts:123-132`). Older than this change; nothing in the app requests an amendment yet. Tracked in #458, which brings the amendment tool.
+- **W2. Nine tests assert less than their scenario**, mostly a part of the THEN that another test or the code covers. Accepted by the owner on 2027-01-02.
 
 ### SUGGESTION
 
-- **S1.** The message about base runs is still sent when the change left `plan` and came back before the last run ended (`packages/units/src/server/base-reports.ts:233-244`). It is an extra message, not a lost one. Say in the spec whether that is meant.
-- **S2.** D7 does not describe that a command takes over a waiting report with a new number (`base-reports.ts:107-145`). Add a sentence.
+- **S1.** "Plan lock" names a missed event before a finish; only start and amendment have a test. All three call the same function (`packages/units/src/server/evidence-commands.ts:33`). Add the case when that file is changed next, in #458.
+- **S2.** That a closed gate offers no edits is asserted for an approved gate (`tests/e2e/review-plan-gate.check.ts` "Approved with edits"), not for a withdrawn one. Both use the same `closed`.
+- **S3.** The message about base runs is still sent when the change left `plan` and came back before the last run ended (`packages/units/src/server/base-reports.ts:233-244`): an extra message, not a lost one.
+- **S4.** D7 does not describe that a command takes over a waiting report with a new number (`base-reports.ts:107-145`).
+
+**Findings of the verifier that were not taken over**
+- The living spec still says that classification edits are refused with `plan-locked`. The delta replaces both requirements, so the sentence goes when the specs are synced.
+- The steps in `plan.md` are not ticked. Progress is tracked in `tasks.md`.
+- Two rows of "Who acts next" named a test that did not prove them. This was right, and `apply.md` is corrected together with this report.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 to W6
+- [x] PASS_WITH_WARNINGS: proceed, noting: W1 is tracked in #458, W2 is accepted
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-The owner decides: fix the warnings in iteration 2 with `/opsx-apply`, or go on with `/opsx-continue` to finalize.
+Run `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive`.
