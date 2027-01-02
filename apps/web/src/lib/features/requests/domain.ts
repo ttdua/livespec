@@ -22,12 +22,18 @@ export { formatChoice, parseChoice, type Choice } from "./domain/choice.ts";
 export {
   answerRefusal,
   messageRefusal,
+  planRefusalText,
   REFUSAL_COPY,
   refusalTarget,
   submittedAnswerRefusal,
   type AnswerField,
 } from "./domain/refusal.ts";
-export { REQUEST_DIALOG_EVENTS, requestVersion } from "./domain/request-version.ts";
+export {
+  isAnswerable,
+  REQUEST_DIALOG_EVENTS,
+  requestVersion,
+  runProgress,
+} from "./domain/request-version.ts";
 export { submitWithStack, type SubmitOutcome } from "./domain/submission.ts";
 export { submitsAnswer } from "./domain/submit-shortcut.ts";
 export { discussionView, requestDialogView } from "./domain/view.ts";

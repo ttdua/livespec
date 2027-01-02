@@ -35,13 +35,14 @@ function header(r: RequestView): RequestHeader {
 export function requestDialogView(
   r: RequestView,
   digest: (s: string) => string,
+  progress = "",
 ): RequestDialogView {
   const earlier = earlierRounds(r);
   return {
     id: r.id,
     projectId: r.projectId,
     kind: r.kind,
-    version: itemVersion(requestVersion(r, digest)),
+    version: itemVersion(requestVersion(r, digest, progress)),
     contentVersion: r.contentVersion,
     header: header(r),
     ask: r.content.ask,

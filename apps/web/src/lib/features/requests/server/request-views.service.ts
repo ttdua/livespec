@@ -23,6 +23,7 @@ import {
 } from "../domain.ts";
 import type { AnswerFormData } from "../schemas/answer.schema.ts";
 import type { DiscussionFormData } from "../schemas/discussion.schema.ts";
+import type { RequestProgress } from "./run-progress.ts";
 
 /** The reads and commands of the request dialog. */
 export type RequestViewsService = Readonly<{
@@ -40,6 +41,7 @@ export type RequestViewsService = Readonly<{
 type Deps = Readonly<{
   requests: Pick<RequestsService, "get">;
   answers: Pick<UserAnswers, "answer" | "requestChanges" | "discuss">;
+  progressOf: RequestProgress;
 }>;
 
 const missing = (id: string) =>
@@ -50,11 +52,11 @@ async function load(deps: Deps, id: RequestId): Promise<RequestView | undefined>
   return found.ok ? found.value : undefined;
 }
 
-function itemOf(r: RequestView): ItemView {
+function itemOf(r: RequestView, progress: string): ItemView {
   return {
     ref: { kind: "request", id: r.id },
     title: plainText(r.content.ask),
-    version: requestVersion(r, digestOf),
+    version: requestVersion(r, digestOf, progress),
     itemVersion: r.version,
     related: {},
     body: null,
@@ -93,21 +95,33 @@ function reads(deps: Deps) {
   return {
     async view(id: RequestId) {
       const r = await load(deps, id);
-      return r === undefined ? undefined : requestDialogView(r, digestOf);
+      if (r === undefined) return undefined;
+      return requestDialogView(r, digestOf, await deps.progressOf(r));
     },
     async item(id: RequestId) {
       const r = await load(deps, id);
-      return r === undefined ? null : itemOf(r);
+      return r === undefined ? null : itemOf(r, await deps.progressOf(r));
     },
     async version(id: RequestId) {
       const r = await load(deps, id);
-      return r === undefined ? null : requestVersion(r, digestOf);
+      return r === undefined ? null : requestVersion(r, digestOf, await deps.progressOf(r));
     },
     async discussion(id: RequestId) {
       const r = await load(deps, id);
       return r === undefined ? undefined : discussionView(r);
     },
   };
+}
+
+/** A refused approval of a gate, with the kind of the request, which its text depends on. */
+async function withKind(
+  deps: Deps,
+  id: RequestId,
+  error: DomainError<RequestErrorCode>,
+): Promise<DomainError<RequestErrorCode>> {
+  if (error.code !== "gate-conditions-unmet") return error;
+  const kind = (await load(deps, id))?.kind;
+  return domainError(error.code, error.message, { ...error.details, kind });
 }
 
 /** Why an answer that cannot be read is refused; a request that does not exist comes first. */
@@ -133,7 +147,8 @@ export function createRequestViews(deps: Deps): RequestViewsService {
         return err(await refusedAnswer(deps, id.value, "an option is required"));
       }
       const sent = await send(deps, id.value, choice, data);
-      return sent.ok ? ok({ projectId: sent.value.projectId }) : sent;
+      if (sent.ok) return ok({ projectId: sent.value.projectId });
+      return err(await withKind(deps, id.value, sent.error));
     },
     async discuss(data) {
       const id = parseId("request", data.id);

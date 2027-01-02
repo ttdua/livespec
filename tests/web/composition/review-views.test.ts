@@ -1,15 +1,27 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type DocId } from "@livespec/contracts";
+import { itemVersion } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import {
   ChangesToken,
   DefineGateToken,
   DurableDocsToken,
+  PlanGateToken,
+  RequestViewsToken,
   ShapingReviewToken,
   ShapingsToken,
   UserAnswersToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { changeDraftsOf } from "../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
-import { requestedGate, writeDrafts } from "./change-agent/gate-support.ts";
+import { GATE, requestedGate, writeDrafts } from "./change-agent/gate-support.ts";
+import {
+  answerOf,
+  HeldVerify,
+  planHarness,
+  REQUIREMENT,
+  runsEnded,
+  SCENARIO,
+  unitArg,
+} from "./change-agent/plan-support.ts";
 import {
   agentHarness,
   call,
@@ -202,5 +214,113 @@ describe("Shaping review view through the composition", () => {
       { ...edit, base: "route-cap", dependsOn: [{ proposed: 0 }] },
     ];
     expect(await w.app.resolve(ShapingReviewToken).previewNames(requestId, cycle)).toBeNull();
+  });
+});
+
+const plans = planHarness();
+afterEach(() => plans.cleanUp());
+
+/** A requested Plan gate of the units `api` and `form`, with their base runs ended. */
+async function plannedGate() {
+  const w = await plans.planning();
+  await answerOf(w, "write_plan", {
+    units: [
+      unitArg("api", w.requirementId, { tags: ["data"] }),
+      unitArg("form", w.requirementId, { depends: ["api"], files: ["web/Form.svelte"] }),
+    ],
+  });
+  await runsEnded(w);
+  const gate = await answerOf(w, "request_gate", GATE);
+  return { w, requestId: idOf("request", String(gate.requestId)) };
+}
+
+describe("Plan gate view through the composition", () => {
+  test("Plan is read in the gate, edited and approved", async () => {
+    const { w, requestId } = await plannedGate();
+    const gate = w.app.resolve(PlanGateToken);
+    const view = await gate.view(requestId);
+    const dialog = w.app.resolve(RequestViewsToken);
+
+    expect(view?.units.map((u) => [u.name, u.after, u.run.state, u.difficulty])).toEqual([
+      ["api", [], "red", "low"],
+      ["form", ["api"], "red", "low"],
+    ]);
+    expect(view?.units[1]).toMatchObject({
+      inferred: ["frontend"],
+      covered: [{ requirement: REQUIREMENT, scenarios: [SCENARIO] }],
+    });
+    expect(view?.coverage).toEqual([
+      { requirement: REQUIREMENT, scenarios: [{ name: SCENARIO, units: ["api", "form"] }] },
+    ]);
+    expect(view?.attention).toEqual([
+      { text: "api changes data. That is why the plan is shown to you.", blocks: false },
+    ]);
+    expect([view?.changedSince, view?.closed, view?.hasDelta]).toEqual([null, false, true]);
+    expect((await dialog.view(requestId))?.version).toBe(view?.version);
+    expect(itemVersion((await dialog.version(requestId)) ?? "")).toBe(view?.version ?? "");
+
+    const form = view?.units[1];
+    const other = form?.buildMode === "inline" ? "subagent" : "inline";
+    const edit = { unit: form?.id, difficulty: "high", tags: form?.tags, buildMode: other };
+    const answered = await w.app.resolve(UserAnswersToken).answer(requestId, {
+      optionId: "approve",
+      proposal: [edit],
+      contentVersion: view?.contentVersion ?? "",
+    });
+
+    expect(answered.ok).toBe(true);
+    const after = await gate.view(requestId);
+    expect([after?.changedSince, after?.closed]).toEqual([null, true]);
+    expect(after?.units[1]).toMatchObject({
+      difficulty: "high",
+      buildMode: other,
+      proposedBy: "user",
+    });
+  });
+
+  test("Base run ends while the gate is open", async () => {
+    const held = new HeldVerify();
+    const w = await plans.planning({ verify: held });
+    const write = (verify: string) =>
+      answerOf(w, "write_plan", { units: [unitArg("form", w.requirementId, { verify })] });
+    await write("bun test first");
+    await held.endNext();
+    await runsEnded(w);
+    const requestId = idOf("request", String((await answerOf(w, "request_gate", GATE)).requestId));
+    await write("bun test second");
+    const gate = w.app.resolve(PlanGateToken);
+    const dialog = w.app.resolve(RequestViewsToken);
+    const running = await gate.view(requestId);
+    expect(running?.units[0]?.run.state).toBe("running");
+    expect(running?.blocked).toBe(
+      "The checks on the base are still running. Try again when they have ended.",
+    );
+    const answer = {
+      id: requestId,
+      choice: "option:approve",
+      ownAnswer: "",
+      notes: "",
+      proposal: "",
+      contentVersion: running?.contentVersion ?? "",
+    };
+    expect(await dialog.answer(answer)).toMatchObject({
+      ok: false,
+      error: { code: "gate-conditions-unmet", details: { kind: "plan-gate" } },
+    });
+
+    await held.endNext();
+    await runsEnded(w);
+
+    expect(itemVersion((await dialog.version(requestId)) ?? "")).not.toBe(running?.version);
+    const ended = await gate.view(requestId);
+    expect([ended?.contentVersion, ended?.blocked]).toEqual([running?.contentVersion, undefined]);
+    expect((await dialog.answer(answer)).ok).toBe(true);
+  });
+
+  test("Request of another kind", async () => {
+    const w = await harness.started();
+    expect(
+      await w.app.resolve(PlanGateToken).view(idOf("request", "request_nope")),
+    ).toBeUndefined();
   });
 });

@@ -5,6 +5,7 @@ import {
   REQUEST_DIALOG_EVENTS,
   requestDialogView,
   requestVersion,
+  runProgress,
 } from "../../../apps/web/src/lib/features/requests/domain.ts";
 import { at, requestView } from "./support.ts";
 
@@ -51,6 +52,33 @@ describe("request version", () => {
     expect(disposed).not.toBe(open);
   });
 
+  test("Base run ends while the gate is open: other progress, another version", () => {
+    const gate = requestView({ kind: "plan-gate" });
+    const withProgress = (progress: string) => requestVersion(gate, digest, progress);
+
+    expect(withProgress("running")).not.toBe(withProgress("red"));
+    expect(requestDialogView(gate, digest, "running").version).toBe(
+      itemVersion(withProgress("running")),
+    );
+    for (const state of [answered, { stage: "open", awaitingRevision: true } as const]) {
+      const closed = requestView({ kind: "plan-gate", state });
+      expect(requestVersion(closed, digest, "running")).toBe(requestVersion(closed, digest));
+    }
+  });
+
+  test("the progress of a plan is its runs, of the units not dropped", () => {
+    const run = (id: string, state: "running" | "missing", dropped = false) => ({
+      id,
+      dropped,
+      baseRun: state === "running" ? { state, runId: "v1" } : { state },
+    });
+    const of = (...units: ReturnType<typeof run>[]) =>
+      runProgress({ units } as unknown as Parameters<typeof runProgress>[0]);
+
+    expect(of(run("a", "running"))).not.toBe(of(run("a", "missing")));
+    expect(of(run("a", "running"), run("b", "missing", true))).toBe(of(run("a", "running")));
+  });
+
   test("a message changes only the panel part", () => {
     const thread = [{ seq: 1, author: "agent", text: "hi", at }] as const;
 
@@ -63,7 +91,7 @@ describe("request version", () => {
     expect(requestDialogView(requestView(), digest).version).toBe(itemVersion(versionOf()));
   });
 
-  test("the dialog wakes on requests, Shapings, documents, drafts, units, reviews and forge items", () => {
+  test("the dialog wakes on requests, Shapings, documents, drafts, units, reviews, forge items and verify runs", () => {
     expect(REQUEST_DIALOG_EVENTS).toEqual([
       "shaping.opened",
       "shaping.approved",
@@ -76,6 +104,7 @@ describe("request version", () => {
       "request.revised",
       "request.changes-requested",
       "request.withdrawn",
+      "verify.finished",
       "doc.version-created",
       "doc.delta-changed",
       "units.changed",
