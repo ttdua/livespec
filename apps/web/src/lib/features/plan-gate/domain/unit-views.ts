@@ -3,7 +3,7 @@ import { inferTags } from "@livespec/units/edits";
 import { plainText } from "#lib/features/references/domain.ts";
 import type { PlanUnitView, RunView } from "./types.ts";
 
-export const unitTarget = (unitId: string): string => `unit/${unitId}`;
+const unitTarget = (unitId: string): string => `unit/${unitId}`;
 
 const UNKNOWN_REQUIREMENT = "Unknown requirement";
 

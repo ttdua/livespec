@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2027-01-02T05:11:42.763Z",
+  "createdAt": "2027-01-02T08:05:51.813Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Reload in the dialog. The updated plan is now shown with 1 coverage gap and a message that it cannot be approved as-is.",
-    "startPath": "/?d=request:01a2d4cf-3797-74c7-ba8c-e454762adabd",
-    "endPath": "/?d=request:01a2d4cf-3797-74c7-ba8c-e454762adabd",
+    "summary": "The recorded Reload click took effect: the dialog displays the newest changed plan and the warning that it cannot be approved as-is; no further click was made.",
+    "startPath": "/?d=request:01a2d56e-b863-730f-b1c4-37ed3498cf5a",
+    "endPath": "/?d=request:01a2d56e-b863-730f-b1c4-37ed3498cf5a",
     "endAnchors": [
       {
         "role": "status",
@@ -39,6 +39,10 @@
       },
       {
         "text": "The plan changed after the question was asked. You see the newest plan."
+      },
+      {
+        "role": "image",
+        "name": "Blocks the approval"
       },
       {
         "text": "requirement \"Client address\" scenario \"Header missing\" is not covered by any unit."
@@ -54,10 +58,6 @@
       },
       {
         "text": "The plan cannot be approved as it is. Request changes to have it fixed."
-      },
-      {
-        "role": "listitem",
-        "name": "requirement \"Client address\" scenario \"Header missing\" is not covered by any unit."
       }
     ],
     "goneAnchors": [
@@ -83,7 +83,7 @@
         "name": "Header missing: form"
       }
     ],
-    "endWaitMs": 13247,
+    "endWaitMs": 10116,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

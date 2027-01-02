@@ -84,6 +84,8 @@
 | `CHANGE_MESSAGE_EFFECT`, `changeEffectHandlers` | new | `"changes.message"`, payload `{ changeId, cause: { kind: "resumed"; version: number } \| { kind: "unblocked"; merged: ChangeId; phaseId: string; iteration: number } }`; `(deps: ChangesServiceDeps) => Record<…, EffectHandler>` | yes |
 | `ToolCallResult` `failed` | modified | `+ details?: Readonly<Record<string, unknown>>` | yes (`@livespec/mcp`) |
 | `failureText` | new | `(r: Extract<ToolCallResult, { outcome: "failed" }>) => string` | yes |
+| `ChangePlans`, `ChangeMoves` | new | the types of `MainAgentPorts.plans` and `MainAgentPorts.moves`; added during apply under the owner's decision of 2027-01-02 on additive exports used only in this repository | yes (`@livespec/mcp`) |
+| `createRunRepository`, `RunRepository` | new | the repository of Verify runs, used by the dev fixture; added during apply under the same decision | yes (`@livespec/repo-git`) |
 | `MainAgentPorts` | modified | `+ plans: { write(by: ChangeCaller, units: readonly PlannedUnitArg[]): Async<PlanWritten, string> }`, `+ moves: { next(by): Async<MovedTo, string>; back(by, req: { phase: string; reason: string; stuckRequestId?: string }): Async<MovedTo \| { result: "stuck-raised"; requestId: string }, string> }` | yes |
 | `PlannedUnitArg` | new | `{ name; covers: string[]; scenarios: { requirement: string; name: string }[]; files: string[]; depends: string[]; verify: string; difficulty: Difficulty; tags?: CapabilityTag[]; buildMode?: BuildMode }` | yes |
 | `PlanWritten` | new | `{ units: { name; tags; buildMode; proposedBy; baseRun: { state; outcome?; reason? } }[]; gaps: { requirement: string; scenario: string }[]; messageFollows: boolean; reference: string }` | yes |

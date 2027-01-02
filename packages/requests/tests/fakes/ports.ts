@@ -105,6 +105,8 @@ type PlanQuery = Parameters<PlanApprovals["prepare"]>[0];
  */
 export class FakePlanApprovals {
   readonly calls: PlanQuery[] = [];
+  /** The changes whose edits were applied, also when the transaction rolled back later. */
+  readonly applied: ChangeId[] = [];
   private readonly refusals = new Map<ChangeId, DomainError<string>>();
   private readonly changes = new Map<ChangeId, readonly string[]>();
 
@@ -129,6 +131,7 @@ export class FakePlanApprovals {
               idempotencyKey: `${query.changeId}:${query.iteration}`,
               payload: { edits: query.edits, at: at.getTime() },
             });
+            this.applied.push(query.changeId);
           },
         };
       },

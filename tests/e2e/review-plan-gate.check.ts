@@ -47,6 +47,9 @@ test("Plan changed for the worse", async ({ agent, screen }) => {
   await expect(region(screen, "Coverage")).toContainText("1 gap");
   await expect(region(screen, "Coverage")).toContainText(/Header missing:\s*Not covered/);
   await expect(region(screen, "Needs attention")).toContainText("Header missing");
+  await expect(
+    region(screen, "Needs attention").getByRole("img", "Blocks the approval"),
+  ).toBeVisible();
   await expect(region(screen, "Needs attention")).not.toContainText(UUID);
   await expect(submitButton(screen)).toBeDisabled();
   await expect(topDialog(screen)).toContainText(UNMET);
