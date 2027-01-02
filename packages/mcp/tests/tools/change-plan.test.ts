@@ -87,6 +87,17 @@ describe("Plan tool", () => {
     });
   });
 
+  test("an empty scenario name reaches the service", async () => {
+    const s = planning();
+
+    const result = await s.call("write_plan", {
+      units: [unit("form", { scenarios: [{ requirement: "r1", name: "" }] })],
+    });
+
+    expect(result.outcome).toBe("ok");
+    expect(s.ports.calls.plans[0]?.units[0]?.scenarios).toEqual([{ requirement: "r1", name: "" }]);
+  });
+
   test("arguments outside their shape are invalid", async () => {
     const s = planning();
     const many = Array.from({ length: 31 }, (_, i) => unit(`u${i}`));
@@ -97,7 +108,6 @@ describe("Plan tool", () => {
       [unit("form", { buildMode: "later" })],
       [unit("form", { tags: ["unheard-of"] })],
       [unit("form", { extra: 1 })],
-      [unit("form", { scenarios: [{ requirement: "r1", name: "" }] })],
     ]) {
       expect((await s.call("write_plan", { units })).outcome).toBe("invalid");
     }
