@@ -242,7 +242,7 @@ A failure to apply one outcome, in the event handler or at start, MUST NOT stop 
 - **THEN** the effect runs again and the unit's budget has restarted
 
 ### Requirement: Plan lock
-The plan SHALL lock when its change enters a phase after its plan phase: on `change.phase-entered` of a phase kind other than `specify` and `plan`, and, when that event was missed, on the next start, finish or amendment of the change. Locking SHALL record each unit's digest as its locked digest. While the plan is locked, `writePlan` MUST be refused: with `wrong-phase` outside a phase of kind `plan`, and with `plan-locked` in one. A return to a phase of kind `specify` or `plan` SHALL unlock the plan and keep every receipt; a unit whose contract is then rewritten gets a new digest, and receipts recorded for an earlier digest MUST NOT count for it.
+The plan SHALL lock when its change enters a phase after its plan phase: on `change.phase-entered` of a phase kind other than `specify` and `plan`, and, when that event was missed, on the next start, finish or amendment of the change. Locking SHALL record each unit's digest as its locked digest. For an active change that is past its plan phase, `writePlan` MUST be refused: with `wrong-phase` in a phase of another kind than `plan`, and with `plan-locked` in a later phase of kind `plan`. A return to a phase of kind `specify` or `plan` SHALL unlock the plan and keep every receipt; a unit whose contract is then rewritten gets a new digest, and receipts recorded for an earlier digest MUST NOT count for it.
 
 #### Scenario: Leaving plan locks it
 - **WHEN** a change moves from `plan` to `build`

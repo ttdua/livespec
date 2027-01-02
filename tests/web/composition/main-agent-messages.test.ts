@@ -216,6 +216,8 @@ describe("Main agent message wiring", () => {
         expect((await messages()).map((i) => i.text)).toEqual([
           "The base runs of the plan have ended.\n- form: could not run (cancelled)",
         ]);
+        const stored = app.resolve(StoreToken).selectFrom("unit_base_report").select("state");
+        expect(await stored.execute()).toEqual([{ state: "done" }]);
         await app.resolve(UnitsToken).resumeReports();
         await app.resolve(EffectDispatcherToken).wake();
         expect(await messages()).toHaveLength(1);
