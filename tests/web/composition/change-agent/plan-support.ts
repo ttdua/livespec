@@ -1,4 +1,10 @@
-import { idOf, isRecord, type VerifyOutcome, type VerifyPort } from "@livespec/contracts";
+import {
+  idOf,
+  isRecord,
+  type VerifyOutcome,
+  type VerifyPort,
+  type VerifyRequest,
+} from "@livespec/contracts";
 import type { AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 import { requirement } from "../../../../apps/web/src/lib/features/dev-fixture/server/specs-seed.ts";
 import {
@@ -10,21 +16,20 @@ import { SwitchableVerify } from "../support/units-world.ts";
 import { GATE } from "./gate-support.ts";
 import { agentHarness, call, userAnswers, type AgentWorld } from "./support.ts";
 
-/** A Verify port whose runs end, red, only when the test ends them. */
+/**
+ * A Verify port whose runs end only when the test ends them, red, or when the runner cancels
+ * them.
+ */
 export class HeldVerify implements VerifyPort {
   private readonly held: (() => void)[] = [];
 
-  run(): Promise<VerifyOutcome> {
+  run({ signal }: VerifyRequest): Promise<VerifyOutcome> {
     const { promise, resolve } = Promise.withResolvers<VerifyOutcome>();
-    this.held.push(() =>
-      resolve({
-        kind: "red",
-        exitCode: 1,
-        signal: null,
-        durationMs: 1,
-        outputTail: "1 failing",
-      }),
-    );
+    const ran = { durationMs: 1, outputTail: "1 failing" };
+    const cancel = () => resolve({ kind: "cannot-run", reason: "cancelled", ...ran });
+    if (signal?.aborted === true) cancel();
+    signal?.addEventListener("abort", cancel);
+    this.held.push(() => resolve({ kind: "red", exitCode: 1, signal: null, ...ran }));
     return promise;
   }
 

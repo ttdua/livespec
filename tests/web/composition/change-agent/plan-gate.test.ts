@@ -7,7 +7,6 @@ import {
   UserAnswersToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { idOf } from "@livespec/contracts";
-import { SwitchableVerify } from "../support/units-world.ts";
 import { GATE } from "./gate-support.ts";
 import {
   answerOf,
@@ -127,7 +126,7 @@ describe("Plan gate request", () => {
   });
 
   test("Too many units", async () => {
-    const w = await harness.planning({ verify: new SwitchableVerify() });
+    const w = await harness.planning();
     await write(
       w,
       Array.from({ length: 9 }, (_, i) => `unit-${i}`),

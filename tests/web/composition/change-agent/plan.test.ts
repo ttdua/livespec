@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { parseReference } from "@livespec/references";
 import { requirement } from "../../../../apps/web/src/lib/features/dev-fixture/server/specs-seed.ts";
 import { UnitsToken } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { answerOf, planHarness, REQUIREMENT, SCENARIO, unitArg } from "./plan-support.ts";
+import {
+  answerOf,
+  HeldVerify,
+  planHarness,
+  REQUIREMENT,
+  runsEnded,
+  SCENARIO,
+  unitArg,
+} from "./plan-support.ts";
 import { call, livingItem } from "./support.ts";
 
 const harness = planHarness();
@@ -11,35 +18,34 @@ afterEach(() => harness.cleanUp());
 
 describe("Plan tool", () => {
   test("Plan written", async () => {
-    const w = await harness.planning();
+    const verify = new HeldVerify();
+    const w = await harness.planning({ verify });
 
     const written = await answerOf(w, "write_plan", {
       units: [
-        unitArg("form", w.requirementId, { buildMode: "subagent" }),
+        unitArg("form", w.requirementId, { buildMode: "subagent", scenarios: [] }),
         unitArg("api", w.requirementId, { scenarios: [] }),
       ],
     });
 
     expect(written).toMatchObject({
       units: [
-        { name: "form", tags: [], buildMode: "subagent", proposedBy: "main-agent" },
-        { name: "api", tags: [], proposedBy: expect.stringMatching(/rules|decider/) },
+        {
+          name: "form",
+          tags: [],
+          buildMode: "subagent",
+          proposedBy: "main-agent",
+          baseRun: { state: "running" },
+        },
+        { name: "api", tags: [], proposedBy: "rules", baseRun: { state: "running" } },
       ],
-      gaps: [],
-      messageFollows: expect.any(Boolean),
+      gaps: [{ requirement: REQUIREMENT, scenario: SCENARIO }],
+      messageFollows: true,
       reference: `ref:document/unit-plan%3A${w.changeId}@1`,
     });
-    expect(parseReference(String(written.reference)).ok).toBe(true);
-  });
-
-  test("a scenario no unit covers is named by requirement and name", async () => {
-    const w = await harness.planning();
-
-    const written = await answerOf(w, "write_plan", {
-      units: [unitArg("form", w.requirementId, { scenarios: [] })],
-    });
-
-    expect(written.gaps).toEqual([{ requirement: REQUIREMENT, scenario: SCENARIO }]);
+    await verify.endNext();
+    await verify.endNext();
+    await runsEnded(w);
   });
 
   test("Requirement found by search", async () => {

@@ -7,6 +7,7 @@ import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/
 import {
   changeDocumentReference,
   specDeltaReference,
+  unitPlanReference,
   withDraftReferences,
   type DraftSources,
 } from "../../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
@@ -98,6 +99,22 @@ describe("Drafts as references", () => {
         .map((lines) => lines.join("\n"))
         .join("\n\n"),
     );
+  });
+
+  test("a dropped unit is not read and a plan not written is missing", async () => {
+    const w = await plans.planning();
+    const search = w.app.resolve(ReferenceSearchToken);
+    const unwritten = await search.resolve(w.projectId, unitPlanReference(w.changeId, 1));
+    expect(unwritten.status).toBe("missing");
+    const both = ["form", "api"].map((name) => unitArg(name, w.requirementId));
+    await answerOf(w, "write_plan", { units: both });
+    const written = await answerOf(w, "write_plan", { units: both.slice(0, 1) });
+    await runsEnded(w);
+
+    const found = await call(w, "read_item", { reference: written.reference });
+
+    expect(JSON.stringify(found)).toContain("## 1. form");
+    expect(JSON.stringify(found)).not.toContain("api");
   });
 
   test("a plan of another project is missing", async () => {

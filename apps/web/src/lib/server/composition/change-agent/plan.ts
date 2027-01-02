@@ -6,9 +6,8 @@ import type { PlanWrite } from "@livespec/units";
 import { UnitsToken } from "../tokens.ts";
 import { unitPlanReference } from "./draft-references.ts";
 
-const contractOf = ({ covers, scenarios, ...unit }: PlannedUnitArg) => ({
+const contractOf = ({ scenarios, ...unit }: PlannedUnitArg) => ({
   ...unit,
-  covers,
   scenarios: scenarios.map(({ requirement, name }) => ({ requirementId: requirement, name })),
 });
 
