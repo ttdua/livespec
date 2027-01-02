@@ -87,6 +87,25 @@ describe("Plan tool", () => {
     });
   });
 
+  test("a scenario name, file or verify command over 50 000 characters is invalid", async () => {
+    const s = planning();
+    const over = "x".repeat(50_001);
+    const cases = [
+      {
+        path: "units.0.scenarios.0.name",
+        units: [unit("form", { scenarios: [{ requirement: "r1", name: over }] })],
+      },
+      { path: "units.0.files.0", units: [unit("form", { files: [over] })] },
+      { path: "units.0.verify", units: [unit("form", { verify: over })] },
+    ];
+    for (const { path, units } of cases) {
+      const r = await s.call("write_plan", { units });
+      expect(r.outcome).toBe("invalid");
+      if (r.outcome === "invalid") expect(r.issues.map((i) => i.path)).toContain(path);
+    }
+    expect(s.ports.calls.plans).toEqual([]);
+  });
+
   test("an empty scenario name reaches the service", async () => {
     const s = planning();
 

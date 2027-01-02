@@ -4,18 +4,18 @@ import * as v from "valibot";
 import type { MainAgentPorts, PlannedUnitArg } from "../change-ports.ts";
 import { defineTool, type AnyTool } from "../domain/tool.ts";
 import { changeCallerOf, changeStateCheck } from "./change-state.ts";
-import { list, text } from "./schema.ts";
+import { list, MAX_CONTENT_CHARS, text } from "./schema.ts";
 
 const id = text(400);
-const unbounded = v.string();
+const bounded = text(MAX_CONTENT_CHARS);
 
 const unit = v.strictObject({
   name: text(200),
   covers: list(id, 0, 50),
-  scenarios: list(v.strictObject({ requirement: id, name: unbounded }), 0, 200),
-  files: list(unbounded, 0, 200),
+  scenarios: list(v.strictObject({ requirement: id, name: bounded }), 0, 200),
+  files: list(bounded, 0, 200),
   depends: list(text(200), 0, 30),
-  verify: unbounded,
+  verify: bounded,
   difficulty: v.picklist(DIFFICULTIES),
   tags: v.exactOptional(list(v.picklist(CAPABILITY_TAGS), 0, CAPABILITY_TAGS.length)),
   buildMode: v.exactOptional(v.picklist(BUILD_MODES)),
