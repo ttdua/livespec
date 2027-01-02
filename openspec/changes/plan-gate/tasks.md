@@ -41,8 +41,8 @@ Blocked by: 1, 3
 
 Blocked by: 4, 5
 
-- [ ] 6.1 Plan approval, plan guard, escalation and gate withdrawal
-- [ ] 6.2 Messages of units and changes, with recovery at app start
+- [x] 6.1 Plan approval, plan guard, escalation and gate withdrawal
+- [x] 6.2 Messages of units and changes, with recovery at app start
 
 ## 7. Tools of the main agent
 
