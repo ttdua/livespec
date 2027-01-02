@@ -1,15 +1,21 @@
-import { idOf, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
+import { idOf, isRecord, type ChangeId, type ProjectId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import type { DocItem, DocKind } from "@livespec/durable-docs";
 import type { ChangeCaller, SessionBinding } from "@livespec/mcp";
+import { connectMcpClient } from "../../../../packages/mcp/tests/testing/http-client.ts";
+import { createHandle } from "../../../../apps/web/src/lib/server/composition/request.ts";
+import { serveMcp } from "../../../../apps/web/src/lib/server/mcp/serve.ts";
 import {
   DurableDocsToken,
   EffectDispatcherToken,
+  InputQueueToken,
   RequestsToken,
   ToolCallsToken,
   UserAnswersToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { restartHarness } from "../support/restarts.ts";
+import { requestScope } from "../../support/helpers.ts";
+import { bearerOf, until } from "../../support/sessions.ts";
+import { restartHarness, stateOf } from "../support/restarts.ts";
 
 export type AgentWorld = Awaited<ReturnType<ReturnType<typeof restartHarness>["briefed"]>>;
 
@@ -92,4 +98,56 @@ export async function livingItem(
   const applied = await docs.applyOnMerge(w.projectId, changeId);
   if (!applied.ok) throw new Error(applied.error.code);
   return written.value.itemId;
+}
+
+const clients: Awaited<ReturnType<typeof connectMcpClient>>[] = [];
+
+/** Closes the MCP clients `agentOf` opened; for the end of a test. */
+export async function closeAgents(): Promise<void> {
+  for (const client of clients.splice(0)) await client.close();
+}
+
+/** The app, the change and the agent of one main session. */
+export type Running = Pick<AgentWorld, "app" | "port" | "projectId" | "changeId">;
+
+/** The main session's agent: an MCP client with the token the pool gave it, on the app's handler. */
+export async function agentOf({ app, port }: Running, sessionId: SessionId) {
+  const handle = createHandle(() => app);
+  const client = await connectMcpClient(
+    (request) =>
+      handle({
+        event: { locals: {}, request, route: { id: "/mcp" } },
+        resolve: (e) => serveMcp({ locals: { scope: requestScope(e) }, request: e.request }),
+      }),
+    bearerOf(port.requestOf(sessionId)),
+  );
+  clients.push(client);
+  const answerOf = async (name: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name, arguments: args });
+    const first: unknown = Array.isArray(result.content) ? result.content[0] : undefined;
+    if (!isRecord(first) || typeof first.text !== "string") throw new Error("no text content");
+    return { failed: result.isError === true, text: first.text, data: result.structuredContent };
+  };
+  return {
+    answerOf,
+    async ok(name: string, args: Record<string, unknown> = {}) {
+      const answer = await answerOf(name, args);
+      if (answer.failed || !isRecord(answer.data)) throw new Error(answer.text);
+      return answer.data;
+    },
+  };
+}
+
+export type Agent = Awaited<ReturnType<typeof agentOf>>;
+
+const unreadOf = (app: Scope, sessionId: SessionId) =>
+  app.resolve(InputQueueToken).list({ sessionId }, { states: ["queued", "delivered"] });
+
+/** Ends the session's turns until it is idle and has read every Input. */
+export async function settled({ app, port }: Running, changeId: ChangeId, sessionId: SessionId) {
+  await until(async () => {
+    const state = await stateOf(app, changeId, sessionId);
+    if (state === "running") port.finishTurn(sessionId);
+    return state === "idle" && (await unreadOf(app, sessionId)).length === 0;
+  }, "every Input read");
 }

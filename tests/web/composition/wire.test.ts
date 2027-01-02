@@ -1964,7 +1964,7 @@ describe("Shaping agent tools in the app", () => {
     const names = (role: "main" | "shaping") => registry.list(role).map((x) => x.name);
     expect(names("shaping")).toHaveLength(11);
     expect(names("shaping")).toEqual(expect.arrayContaining([...SHAPING_AGENT_TOOLS]));
-    expect(names("main")).toHaveLength(12);
+    expect(names("main")).toHaveLength(15);
     expect(names("main")).toEqual(expect.arrayContaining([...MAIN_AGENT_TOOLS]));
     await t.done();
   });

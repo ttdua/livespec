@@ -6,7 +6,7 @@ import type { MainAgentPorts } from "../change-ports.ts";
 import { defineTool, type AnyTool } from "../domain/tool.ts";
 import { changeCallerOf, changeStateCheck } from "./change-state.ts";
 import { failed } from "./port-errors.ts";
-import { line, list, text } from "./schema.ts";
+import { line, list, MAX_CONTENT_CHARS, text } from "./schema.ts";
 
 const ROLES = ["main"] as const;
 
@@ -36,8 +36,6 @@ function writeDocumentTool({ states, drafts }: MainAgentPorts): AnyTool {
 
 const item = line(1, 300);
 type DocKind = keyof typeof writtenContentSchemas;
-
-const MAX_CONTENT_CHARS = 50_000;
 
 const contentOf = <K extends DocKind>(kind: K) =>
   v.pipe(

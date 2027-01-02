@@ -1,5 +1,6 @@
 import { isRecord } from "@livespec/contracts";
 import type { ToolCallResult } from "../services/execute.ts";
+import { failureText } from "../services/failure-text.ts";
 
 export type McpCallResult = {
   content: { type: "text"; text: string }[];
@@ -28,8 +29,6 @@ export function toCallToolResult(result: ToolCallResult): McpCallResult {
       `invalid: ${result.issues.map((i) => (i.path === "" ? i.message : `${i.path}: ${i.message}`)).join("; ")}`,
     );
   }
-  if (result.outcome === "failed") {
-    return failure(`failed: ${result.code}: ${result.message}`);
-  }
+  if (result.outcome === "failed") return failure(failureText(result));
   return failure(`${result.outcome}: ${result.message}`);
 }

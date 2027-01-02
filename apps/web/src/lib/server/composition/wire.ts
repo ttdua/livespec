@@ -652,6 +652,7 @@ export function wireApp(a: AppAdapters): Scope {
           {
             changes: sqliteChangeRepositories(r.resolve(StoreToken)),
             docs: r.resolve(DurableDocsToken),
+            plans: sqliteUnitRepositories(r.resolve(StoreToken)),
           },
         );
         return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);

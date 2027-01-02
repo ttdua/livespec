@@ -9,6 +9,7 @@ import {
   ChangesToken,
   DurableDocsToken,
   EffectDispatcherToken,
+  ProjectsToken,
   RequestsToken,
   ScoutsToken,
   ShapingsToken,
@@ -22,29 +23,45 @@ import { openShaping, seedChange, STARTED } from "../../support/sessions.ts";
 import { holderOf } from "../support/restarts.ts";
 import { answerReview } from "../support/app-setup.ts";
 import { requestedGate, writeDrafts } from "./gate-support.ts";
+import { answerOf, planHarness, runsEnded, unitArg } from "./plan-support.ts";
 import { agentHarness, bindingOf, userAnswers, type AgentWorld } from "./support.ts";
 
 const harness = agentHarness();
-afterEach(() => harness.cleanUp());
+const plans = planHarness();
+afterEach(async () => {
+  await harness.cleanUp();
+  await plans.cleanUp();
+});
 
 const MAIN_TOOLS = [
   "acknowledge_message",
   "ask_question",
   "edit_spec_delta",
   "hand_back_message",
+  "next_phase",
   "reply_to_request",
   "report_progress",
   "request_gate",
+  "return_to_phase",
   "write_change_document",
 ];
 const TALK_TOOLS = [
   "acknowledge_message",
   "ask_question",
   "hand_back_message",
+  "next_phase",
+  "reply_to_request",
+  "report_progress",
+  "return_to_phase",
+];
+const PLAN_TOOLS = [...TALK_TOOLS, "request_gate", "write_plan"].toSorted();
+const OF_KIND = { specify: MAIN_TOOLS, plan: PLAN_TOOLS } as const;
+const PAUSED_TOOLS = [
+  "acknowledge_message",
+  "hand_back_message",
   "reply_to_request",
   "report_progress",
 ];
-const PAUSED_TOOLS = TALK_TOOLS.filter((tool) => tool !== "ask_question");
 const REVIEW_TOOLS = ["acknowledge_message", "reply_to_request", "report_progress"];
 const SCOUT_TOOLS = ["record_scout_findings", "submit_scout_result"];
 
@@ -71,6 +88,21 @@ const ARGS: Readonly<Record<string, unknown>> = {
   acknowledge_message: { line: "Noted" },
   report_progress: { text: "Working", mark: "progress" },
   hand_back_message: { message: "missing", reason: "out of scope" },
+  write_plan: {
+    units: [
+      {
+        name: "form",
+        covers: [],
+        scenarios: [],
+        files: ["src/form.ts"],
+        depends: [],
+        verify: "bun test",
+        difficulty: "low",
+      },
+    ],
+  },
+  next_phase: {},
+  return_to_phase: { phase: "define", reason: "again" },
   record_findings: {
     findings: [
       { claim: "c", status: "confirmed", evidence: [{ kind: "link", url: "https://a.test" }] },
@@ -187,6 +219,30 @@ describe("Status of a change", () => {
     });
   });
 
+  test("Plan that needs the user", async () => {
+    const w = await plans.planning();
+    const projects = w.app.resolve(ProjectsToken);
+    const project = await projects.get(w.projectId);
+    if (!project.ok) throw new Error(project.error.code);
+    const changed = await projects.changeSettings(w.projectId, project.value.settings.version, {
+      planGate: "on-escalation",
+    });
+    expect(changed.ok).toBe(true);
+    await answerOf(w, "write_plan", {
+      units: [unitArg("store", w.requirementId, { tags: ["data"] })],
+    });
+    await runsEnded(w);
+
+    const status = await mainStatus(w);
+
+    expect(status.change?.gate).toEqual({
+      required: true,
+      state: "none",
+      reasons: ["data: store changes data"],
+    });
+    expect(status.change?.drafts).toContain(`ref:document/unit-plan%3A${w.changeId}@1`);
+  });
+
   test("a change whose Define gate waits for the user is waiting for you", async () => {
     const w = await harness.started();
     await writeDrafts(w);
@@ -260,6 +316,7 @@ describe("Status of a change", () => {
       ...sourcesOf(w),
       units: {
         listUnits: async () => ({ ...view, units: units as unknown as typeof view.units }),
+        planReview: async () => [],
       },
     };
     const read = await readChangeStatus(sources, bindingOf(w.projectId, w.changeId, w.s1));
@@ -386,7 +443,7 @@ describe("Allowed actions and requested changes in a status", () => {
         pin,
         phase: { phaseId, kind, iteration: 1 },
       });
-      const expected = kind === "specify" ? MAIN_TOOLS : TALK_TOOLS;
+      const expected = kind === "specify" || kind === "plan" ? OF_KIND[kind] : TALK_TOOLS;
       expect(await listedMatchesChecks(w, main(id))).toEqual(expected);
     }
     const paused = await seedChange(store, w.projectId, "paused", {

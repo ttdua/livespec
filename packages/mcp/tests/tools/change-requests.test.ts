@@ -77,6 +77,23 @@ describe("Gate request tool", () => {
     expect(s.ports.calls.gates).toEqual([]);
   });
 
+  test("Plan is not ready", async () => {
+    const s = setup(
+      running({ phase: { id: "plan", kind: "plan", iteration: 1, gate: "escalating" } }),
+    );
+    const details = {
+      issues: [{ source: "units", code: "base-run-pending", message: "still running" }],
+      messageFollows: true,
+    };
+    s.ports.refuseNext("gate", domainError("plan-not-ready", "not ready", details));
+    expect(await s.call("request_gate", VALID_ARGS.request_gate)).toEqual({
+      outcome: "failed",
+      code: "plan-not-ready",
+      message: "not ready",
+      details,
+    });
+  });
+
   test("a refusal of the port names its reasons", async () => {
     const s = setup();
     const issues = [{ path: "requirement:d-2", message: "needs a scenario" }];

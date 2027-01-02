@@ -56,6 +56,16 @@ function setup() {
   );
   registry.register(
     defineTool({
+      name: "incomplete",
+      description: "Incomplete",
+      roles: ["main"],
+      args: v.strictObject({}),
+      run: async () =>
+        err(domainError("phase-incomplete", "the phase is incomplete", { issues: ["a"] })),
+    }),
+  );
+  registry.register(
+    defineTool({
       name: "submit_finding",
       description: "Finding",
       roles: ["reviewer"],
@@ -207,6 +217,23 @@ describe("MCP endpoint", () => {
     const failed = await client.callTool({ name: "fails", arguments: {} });
     expect(failed.isError).toBe(true);
     expect(firstText(failed)).toBe("failed: not-found: nothing here");
+  });
+
+  test("Failed call with details over MCP", async () => {
+    const s = setup();
+    const client = await s.connect(s.issue("main"));
+    const res = await client.callTool({ name: "incomplete", arguments: {} });
+    expect(res.isError).toBe(true);
+    expect(firstText(res)).toBe(
+      'failed: phase-incomplete: the phase is incomplete\n{"issues":["a"]}',
+    );
+  });
+
+  test("Failed call without details", async () => {
+    const s = setup();
+    const client = await s.connect(s.issue("main"));
+    const res = await client.callTool({ name: "fails", arguments: {} });
+    expect(firstText(res)).toBe("failed: not-found: nothing here");
   });
 
   test("Refused call over MCP", async () => {

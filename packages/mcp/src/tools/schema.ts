@@ -1,5 +1,8 @@
 import * as v from "valibot";
 
+/** Longest content of one spec item or plan text, in characters as JSON. */
+export const MAX_CONTENT_CHARS = 50_000;
+
 export const text = (max: number) => v.pipe(v.string(), v.maxLength(max));
 export const line = (min: number, max: number) =>
   v.pipe(v.string(), v.minLength(min), v.maxLength(max), v.regex(/^[^\r\n]*$/, "must be one line"));

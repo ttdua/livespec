@@ -46,9 +46,11 @@ function requestGateTool({ states, requests }: MainAgentPorts): AnyTool {
   return defineTool({
     name: "request_gate",
     description:
-      "Ask the user to approve the Define gate of the current iteration, with claims and their " +
-      "evidence. The change, its document and its spec delta are cited for you. " +
-      "Call it again to revise the open gate. " +
+      "Ask the user to approve the gate of the current phase iteration, with claims and their " +
+      "evidence: the Define gate in a specify phase, the Plan gate in a plan phase. The change " +
+      "and its document and spec delta, or its plan and units, are cited for you. " +
+      "Call it again to revise the open gate. plan-not-ready lists what keeps the plan from the " +
+      "user, and its details say whether a message follows. " +
       REFERENCE_HINT,
     roles: ROLES,
     args: gateArgs,
@@ -65,7 +67,8 @@ function requestGateTool({ states, requests }: MainAgentPorts): AnyTool {
         claims: claims.value,
         evidence: evidence.value,
       });
-      return requested.ok ? ok(requested.value) : failed(requested.error);
+      if (requested.ok) return ok(requested.value);
+      return requested.error.code === "plan-not-ready" ? requested : failed(requested.error);
     },
   });
 }

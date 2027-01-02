@@ -53,6 +53,8 @@ export type ChangeStatusDetail = Readonly<{
     required: boolean;
     state: "none" | "waiting" | "awaiting-revision" | "approved";
     requestId?: string;
+    /** In a plan phase, why the plan needs the user. */
+    reasons?: readonly string[];
   };
   /** Reference texts of the drafts that exist. */
   drafts: readonly string[];

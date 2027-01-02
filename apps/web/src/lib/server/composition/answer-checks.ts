@@ -11,6 +11,7 @@ import type {
 } from "@livespec/requests";
 import { findingsReportInUnit, sqliteReviewRepositories } from "@livespec/reviews";
 import { transact } from "@livespec/store";
+import { sqliteUnitRepositories } from "@livespec/units";
 import { withDraftReferences } from "./change-agent/draft-references.ts";
 import { defineGateConditionsOf } from "./define-gate-content.ts";
 import { planApprovalsIn, type PlanApprovalsDeps } from "./plan-approvals.ts";
@@ -41,6 +42,7 @@ function checksIn(deps: AnswerUnitsDeps, unit: AppUnit): AnswerChecks {
   const search = withDraftReferences(createReferenceSearch({ db, tracer: deps.tracer }), {
     changes,
     docs,
+    plans: sqliteUnitRepositories(db),
   });
   const plans = planApprovalsIn(deps, unit);
   return {
