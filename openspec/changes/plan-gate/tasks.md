@@ -62,8 +62,8 @@ Blocked by: none
 
 Blocked by: 7
 
-- [ ] 9.1 Content of the gate with its query
-- [ ] 9.2 Components with edits, registered for the Plan gate; refusal text; the kind without a view uses the Ship gate
+- [x] 9.1 Content of the gate with its query
+- [x] 9.2 Components with edits, registered for the Plan gate; refusal text; the kind without a view uses the Ship gate
 
 ## 10. Dev fixture and technical checks
 
