@@ -115,6 +115,7 @@ const unitOf = (name: string, patch: Partial<Unit> = {}): Unit => ({
   id: idOf("unit", `u-${name}`),
   changeId: C,
   name,
+  version: 1,
   position: 0,
   contract: { covers: [], scenarios: [], files: [], depends: [], verify: "bun test" },
   classification: { difficulty: "low", tags: [], buildMode: "inline", buildModeBy: "rules" },
@@ -123,7 +124,14 @@ const unitOf = (name: string, patch: Partial<Unit> = {}): Unit => ({
   budgetFrom: 0,
   ...patch,
 });
-const PLAN = { changeId: C, projectId: P, changeName: "per-ip-cap", version: 1 };
+const PLAN = {
+  changeId: C,
+  projectId: P,
+  changeName: "per-ip-cap",
+  version: 1,
+  revision: 1,
+  revisedAt: new Date(0),
+};
 const CAP = idOf("doc", "cap-a");
 const REQ = idOf("doc", "req-a");
 const OTHER = idOf("doc", "req-b");

@@ -21,6 +21,7 @@ import { createEffectDispatcher, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ChangeInfo } from "../../src/domain/facts.ts";
 import {
+  FakeBaseRunReports,
   FakeBuildModeAdvisor,
   FakeChangeFacts,
   FakeChangeSpec,
@@ -104,6 +105,7 @@ export async function setupUnits(options: SetupOptions = {}) {
     requests: new FakeUnitRequests(store.db, clock),
     reviews: new FakeUnitReviews(),
     answers: new FakeRequestAnswers(),
+    reports: new FakeBaseRunReports(),
   };
   fakes.changeFacts.set(CHANGE, changeInfo());
   fakes.spec.set(CHANGE, { hasDelta: false, known: knownSpec(), delta: [], capabilities: 0 });
@@ -126,7 +128,7 @@ export async function setupUnits(options: SetupOptions = {}) {
     fakes.changeFacts.set(
       changeId,
       changeInfo({
-        phase: { id: kind, kind, iteration: 1 },
+        phase: { id: kind, kind, iteration: 1, checks: [] },
         pastPlan: !["specify", "plan"].includes(kind),
       }),
     );
@@ -191,7 +193,7 @@ export const trailered = (sha: string, unit: string): CommitInfo => ({
 
 /** Plans and locks the named units in `build`; returns their ids in plan order. */
 export async function planInBuild(h: Harness, ...names: string[]): Promise<UnitId[]> {
-  const view = must(await h.service.writePlan(CHANGE, rawPlan(...names), { actor: "agent" }));
+  const { view } = must(await h.service.writePlan(CHANGE, rawPlan(...names), { actor: "agent" }));
   h.setPhase("build");
   await h.service.lock(CHANGE);
   return view.units.map((u) => u.id);

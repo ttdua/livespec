@@ -104,7 +104,8 @@ async function recover(scope: Resolver): Promise<void> {
   await scope.resolve(SessionPoolToken).recover(origin);
 }
 
-async function publish(scope: Resolver, events: readonly DomainEvent[]): Promise<void> {
+/** Records and publishes the events, as a service does after its write. */
+export async function publish(scope: Resolver, events: readonly DomainEvent[]): Promise<void> {
   await transact(scope.resolve(StoreToken), scope.resolve(ClockToken), async (uow) => {
     for (const event of events) uow.recordEvent(event);
   });

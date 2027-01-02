@@ -86,7 +86,10 @@ describe("attachUnitsLifecycle", () => {
   test("the same phase records the fresh iteration", async () => {
     must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.setChange(
-      changeInfo({ phase: { id: "build", kind: "build", iteration: 2 }, pastPlan: true }),
+      changeInfo({
+        phase: { id: "build", kind: "build", iteration: 2, checks: [] },
+        pastPlan: true,
+      }),
     );
     await publish(entered("build"));
     expect((await h.repo().plan(CHANGE))?.lock).toMatchObject({ phaseId: "build", iteration: 2 });
@@ -106,7 +109,9 @@ describe("attachUnitsLifecycle", () => {
   });
 
   test("Return unlocks: the rewrite gets a new digest and receipts stay", async () => {
-    const first = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view: first } = must(
+      await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }),
+    );
     h.setPhase("build");
     await publish(entered("build"));
     const form = (await h.repo().units(CHANGE))[0]!;
@@ -116,7 +121,7 @@ describe("attachUnitsLifecycle", () => {
     await publish(returned("plan"));
     expect((await h.repo().plan(CHANGE))?.lock).toBeUndefined();
     expect(await h.repo().receipts(CHANGE)).toHaveLength(1);
-    const again = must(
+    const { view: again } = must(
       await h.service.writePlan(CHANGE, [rawUnit("form", { verify: "bun test new.test.ts" })], {
         actor: "agent",
       }),
@@ -133,7 +138,7 @@ describe("attachUnitsLifecycle", () => {
     h.setPhase("build");
     await publish(entered("build"));
     h.setPhase("plan"); // the phase-returned event was missed
-    const view = must(
+    const { view } = must(
       await h.service.writePlan(CHANGE, rawPlan("form", "api"), { actor: "agent" }),
     );
     expect(view.plan?.lock).toBeUndefined();
@@ -146,7 +151,7 @@ describe("attachUnitsLifecycle", () => {
     await publish(entered("build"));
     h.setChange({
       ...(await h.deps.changes.get(CHANGE))!,
-      phase: { id: "p2", kind: "plan", iteration: 1 },
+      phase: { id: "p2", kind: "plan", iteration: 1, checks: [] },
     });
     expect(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" })).toMatchObject({
       ok: false,

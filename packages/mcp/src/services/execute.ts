@@ -9,7 +9,12 @@ export type ToolCallResult =
   | { outcome: "invalid"; issues: readonly { path: string; message: string }[] }
   | { outcome: "refused"; message: string }
   | { outcome: "unavailable"; message: string }
-  | { outcome: "failed"; code: string; message: string }
+  | {
+      outcome: "failed";
+      code: string;
+      message: string;
+      details?: Readonly<Record<string, unknown>>;
+    }
   | { outcome: "error"; message: string };
 
 export const unavailable = (name: string): ToolCallResult => ({
@@ -50,7 +55,10 @@ export async function execute(
 
   const ran = await tool.run(ctx, parsed.output);
   if (!ran.ok) {
-    return { outcome: "failed", code: ran.error.code, message: ran.error.message };
+    const { code, message, details } = ran.error;
+    if (details === undefined) return { outcome: "failed", code, message };
+    JSON.stringify(details);
+    return { outcome: "failed", code, message, details };
   }
   JSON.stringify(ran.value);
   return { outcome: "ok", data: ran.value };

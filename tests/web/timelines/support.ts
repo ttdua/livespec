@@ -156,6 +156,7 @@ export const unitOf = (
   id: idOf("unit", id),
   changeId,
   name,
+  version: 1,
   position: 1,
   classification: { difficulty: "low", tags: [], buildMode: "subagent", buildModeBy: "rules" },
   digest: "d1",

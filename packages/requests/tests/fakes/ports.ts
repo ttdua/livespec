@@ -28,6 +28,8 @@ import type {
   DefineGateConditions,
   EvidenceResolver,
   MainSessionOf,
+  PlanApprovals,
+  PreparedPlanApproval,
   RequestInputs,
   RequestUnit,
   ReviewApproval,
@@ -90,6 +92,50 @@ export class FakeDefineGateConditions implements DefineGateConditions {
   async refusal(q: Parameters<DefineGateConditions["refusal"]>[0]) {
     this.calls.push(q);
     return this.refusals.get(q.changeId);
+  }
+}
+
+export const PLAN_EDIT_EFFECT = "fake.plan-edit";
+
+type PlanQuery = Parameters<PlanApprovals["prepare"]>[0];
+
+/**
+ * Accepts every plan with no lines unless set for the change. Applying an approval stores one
+ * `PLAN_EDIT_EFFECT` on the unit, so that it commits and rolls back with the caller.
+ */
+export class FakePlanApprovals {
+  readonly calls: PlanQuery[] = [];
+  /** The changes whose edits were applied, also when the transaction rolled back later. */
+  readonly applied: ChangeId[] = [];
+  private readonly refusals = new Map<ChangeId, DomainError<string>>();
+  private readonly changes = new Map<ChangeId, readonly string[]>();
+
+  refuse(changeId: ChangeId, refusal: DomainError<string>): void {
+    this.refusals.set(changeId, refusal);
+  }
+  answer(changeId: ChangeId, changes: readonly string[]): void {
+    this.changes.set(changeId, changes);
+  }
+  boundTo(unit: RequestUnit): PlanApprovals {
+    return {
+      prepare: async (query): Promise<PreparedPlanApproval> => {
+        this.calls.push(query);
+        const refusal = this.refusals.get(query.changeId);
+        if (refusal !== undefined) return { refusal };
+        const changes = this.changes.get(query.changeId) ?? [];
+        return {
+          changes,
+          apply: async (at) => {
+            await unit.enqueueEffect({
+              kind: PLAN_EDIT_EFFECT,
+              idempotencyKey: `${query.changeId}:${query.iteration}`,
+              payload: { edits: query.edits, at: at.getTime() },
+            });
+            this.applied.push(query.changeId);
+          },
+        };
+      },
+    };
   }
 }
 
@@ -264,7 +310,7 @@ export class FakeReviewedShapings implements ReviewedShapings {
  * through a unit.
  */
 export class FakeAnswerUnits implements AnswerUnits {
-  readonly reads: ("evidence" | "findings" | "conditions")[] = [];
+  readonly reads: ("evidence" | "findings" | "conditions" | "plans")[] = [];
   private hook: (() => Promise<void> | void) | undefined;
 
   constructor(
@@ -274,6 +320,7 @@ export class FakeAnswerUnits implements AnswerUnits {
       evidence: FakeEvidenceResolver;
       findings: FakeReviewFindings;
       conditions: FakeDefineGateConditions;
+      plans: FakePlanApprovals;
     },
   ) {}
 
@@ -284,10 +331,9 @@ export class FakeAnswerUnits implements AnswerUnits {
 
   /** The reads of the fakes that did not go through a unit. */
   readsOutside(): number {
-    const { evidence, findings, conditions } = this.fakes;
-    return (
-      evidence.calls.length + findings.calls.length + conditions.calls.length - this.reads.length
-    );
+    const { evidence, findings, conditions, plans } = this.fakes;
+    const calls = [evidence, findings, conditions, plans].map((fake) => fake.calls.length);
+    return calls.reduce((sum, count) => sum + count, 0) - this.reads.length;
   }
 
   async transact<T>(
@@ -296,12 +342,19 @@ export class FakeAnswerUnits implements AnswerUnits {
     const hook = this.hook;
     this.hook = undefined;
     await hook?.();
-    return transact(this.db, this.clock, (unit: RequestUnit) => work(unit, this.checks()));
+    return transact(this.db, this.clock, (unit: RequestUnit) => work(unit, this.checks(unit)));
   }
 
-  private checks(): AnswerChecks {
-    const { evidence, findings, conditions } = this.fakes;
+  private checks(unit: RequestUnit): AnswerChecks {
+    const { evidence, findings, conditions, plans } = this.fakes;
+    const approvals = plans.boundTo(unit);
     return {
+      plans: {
+        prepare: (query) => {
+          this.reads.push("plans");
+          return approvals.prepare(query);
+        },
+      },
       evidence: {
         resolveMany: (projectId, refs) => {
           this.reads.push("evidence");

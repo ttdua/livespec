@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { CHANGE, changeInfo, rawUnit, verifyRun } from "../testing/builders.ts";
-import type { VerifyRunListing } from "../../src/server/ports.ts";
+import { CHANGE, changeInfo, rawUnit } from "../testing/builders.ts";
+import { unitRepo } from "../../src/server/deps.ts";
+import { planRevisionInUnit } from "../../src/server/in-unit.ts";
 import { must, rawPlan, setupUnits, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -12,7 +13,10 @@ afterEach(async () => {
   await h.dispose();
 });
 
-const write = (raw: unknown) => h.service.writePlan(CHANGE, raw, { actor: "agent" });
+const write = async (raw: unknown) => {
+  const written = await h.service.writePlan(CHANGE, raw, { actor: "agent" });
+  return written.ok ? { ok: true as const, value: written.value.view } : written;
+};
 const baseCalls = () => h.verify.calls.filter((c) => c.kind === "startBase");
 
 describe("writePlan", () => {
@@ -61,7 +65,10 @@ describe("writePlan", () => {
       ["inline", "main-agent"],
       ["subagent", "rules"],
     ]);
-    must(await h.service.classify(CHANGE, "api", { buildMode: "inline" }));
+    const api = (await h.repo().units(CHANGE))[1]!;
+    await h
+      .repo()
+      .putUnits([{ ...api, classification: { ...api.classification, buildModeBy: "user" } }]);
     h.advisor.calls.length = 0;
     must(await write([rawUnit("form"), rawUnit("api", { verify: "bun test api.test.ts" })]));
     expect(h.advisor.calls.map((c) => c.unitId)).toEqual([view.units[0]!.id]);
@@ -127,71 +134,126 @@ describe("writePlan", () => {
   });
 });
 
-describe("classify", () => {
-  test("User edits the build mode: user proposer, same digest, one version", async () => {
-    const before = must(await write(rawPlan("form")));
-    const after = must(await h.service.classify(CHANGE, "form", { buildMode: "subagent" }));
-    expect(after.units[0]?.classification).toMatchObject({
-      buildMode: "subagent",
-      buildModeBy: "user",
-    });
-    expect(after.units[0]?.digest).toBe(before.units[0]!.digest);
-    expect(after.plan?.version).toBe(2);
-    expect(h.unitsChanged()).toEqual([1, 2]);
+describe("a plan closed by its approval", () => {
+  const storedVerify = async () => (await h.repo().units(CHANGE)).map((u) => u.contract.verify);
+  const other = () => [rawUnit("form", { verify: "bun test other.test.ts" })];
+  const inPlan = (iteration: number) =>
+    h.setChange(
+      changeInfo({ phase: { id: "plan", kind: "plan", iteration, checks: [] }, pastPlan: false }),
+    );
+  /** Answers the guard with `state` from the transaction of the next write on. */
+  const during = (state: "approved" | "left-plan" | "closed" | "paused") =>
+    h.requests.guardState.set(CHANGE, state);
+
+  test("Plan written after the approval", async () => {
+    must(await write(rawPlan("form")));
+    h.gates.approve(CHANGE, "plan", 1);
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "gate-approved" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
   });
 
-  test("an unknown unit and a locked plan are refused", async () => {
+  test("the same plan written again after the approval is refused before the advisor", async () => {
     must(await write(rawPlan("form")));
-    expect(await h.service.classify(CHANGE, "nope", { difficulty: "high" })).toMatchObject({
+    h.gates.approve(CHANGE, "plan", 1);
+    h.advisor.calls.length = 0;
+    expect(await write([rawUnit("new")])).toMatchObject({
       ok: false,
-      error: { code: "unit-not-found" },
+      error: { code: "gate-approved" },
     });
-    h.setPhase("build");
-    await h.service.lock(CHANGE);
-    expect(await h.service.classify(CHANGE, "form", { difficulty: "high" })).toMatchObject({
+    expect(await write(rawPlan("form"))).toMatchObject({
       ok: false,
-      error: { code: "plan-locked" },
+      error: { code: "gate-approved" },
     });
+    expect(h.advisor.calls).toEqual([]);
+  });
+
+  test("Approved during the write", async () => {
+    must(await write(rawPlan("form")));
+    during("approved");
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "gate-approved" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test("Left during the write", async () => {
+    must(await write(rawPlan("form")));
+    during("left-plan");
+    expect(await write(other())).toMatchObject({ ok: false, error: { code: "wrong-phase" } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test.each([
+    ["closed" as const, "change-closed"],
+    ["paused" as const, "change-paused"],
+  ])("a change %s during the write is refused as such", async (state, code) => {
+    must(await write(rawPlan("form")));
+    during(state);
+    expect(await write(other())).toMatchObject({ ok: false, error: { code } });
+    expect(await storedVerify()).toEqual(["bun test form.test.ts"]);
+  });
+
+  test("New iteration", async () => {
+    must(await write(rawPlan("form")));
+    h.gates.approve(CHANGE, "plan", 1);
+    inPlan(2);
+    must(await write(other()));
+    expect(await storedVerify()).toEqual(["bun test other.test.ts"]);
   });
 });
 
-describe("checkBase", () => {
-  const listing = (unit: string, patch: Partial<VerifyRunListing> = {}): VerifyRunListing => ({
-    runId: idOf("verify-run", `r-${unit}`),
-    unit,
-    kind: "base",
-    baseSha: "change-head",
-    command: `bun test ${unit}.test.ts`,
-    state: "finished",
-    result: verifyRun("red"),
-    ...patch,
+describe("versions of a written plan", () => {
+  const written = async () => {
+    const view = await h.service.listUnits(CHANGE);
+    return {
+      units: view.units.map((u) => [u.name, u.version]),
+      revision: view.plan?.revision,
+      revisedAt: view.plan?.revisedAt,
+    };
+  };
+
+  test("Same plan written again", async () => {
+    h.advisor.set({ buildMode: "subagent", source: "decider" });
+    must(await write(rawPlan("form", "api")));
+    const first = await written();
+    h.advisor.set({ buildMode: "inline", source: "rules" });
+    h.advisor.calls.length = 0;
+    h.clock.advance(1000);
+    must(await write(rawPlan("form", "api")));
+    expect(h.advisor.calls).toEqual([]);
+    expect(await written()).toEqual(first);
+    expect(first).toMatchObject({
+      units: [
+        ["form", 1],
+        ["api", 1],
+      ],
+      revision: 1,
+    });
   });
 
-  test("restarts missing and cannot-run base runs only", async () => {
-    must(await write(rawPlan("red", "green", "running", "cannot", "stale", "missing", "gone")));
-    must(await write(rawPlan("red", "green", "running", "cannot", "stale", "missing")));
-    h.verify.setList(CHANGE, [
-      listing("red"),
-      listing("green", { result: verifyRun("green") }),
-      {
-        runId: idOf("verify-run", "r-running"),
-        unit: "running",
-        kind: "base",
-        baseSha: "change-head",
-        command: "bun test running.test.ts",
-        state: "running",
-      },
-      listing("cannot", { result: verifyRun("cannot-run", { reason: "not-found" }) }),
-      listing("stale", { baseSha: "old-head" }),
-      listing("missing", { kind: "unit" }),
+  test("another number of units asks the advisor for all", async () => {
+    h.advisor.set({ buildMode: "subagent", source: "decider" });
+    must(await write(rawPlan("form", "api")));
+    h.advisor.set({ buildMode: "inline", source: "rules" });
+    h.advisor.calls.length = 0;
+    const view = must(await write(rawPlan("form", "api", "db")));
+    expect(h.advisor.calls).toHaveLength(3);
+    expect(view.units.map((u) => [u.name, u.version])).toEqual([
+      ["form", 2],
+      ["api", 2],
+      ["db", 1],
     ]);
-    h.verify.calls.length = 0;
-    await h.service.checkBase(CHANGE);
-    expect(baseCalls().map((c) => c.unit)).toEqual(["cannot", "stale", "missing"]);
+    expect(view.plan?.revision).toBe(2);
   });
 
-  test("a change without a plan starts nothing", async () => {
-    await h.service.checkBase(CHANGE);
-    expect(h.verify.calls).toEqual([]);
+  test("planRevisionInUnit sees a write of its own unit", async () => {
+    const read = () => h.deps.requests.transact((uow) => planRevisionInUnit(h.deps, uow, CHANGE));
+    expect((await read()).value).toBeUndefined();
+    must(await write(rawPlan("form")));
+    const inside = await h.deps.requests.transact(async (uow) => {
+      const repo = unitRepo(h.deps, uow);
+      const plan = (await repo.plan(CHANGE))!;
+      await repo.savePlan({ ...plan, version: plan.version + 1, revision: 7 }, plan.version);
+      return planRevisionInUnit(h.deps, uow, CHANGE);
+    });
+    expect(inside.value).toBe(7);
   });
 });

@@ -14,12 +14,22 @@ import type {
 } from "@livespec/contracts";
 import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
-import type { ChangeInfo, SpecFacts } from "../domain/facts.ts";
+import type { BaseReport } from "../domain/base-report.ts";
+import type { ChangeInfo, PlanState, SpecFacts } from "../domain/facts.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, VerifyResult } from "../domain/unit.ts";
 import type { UnitsTables } from "../store/schema.ts";
 
+/** The awaited messages about base runs, one per change. */
+export type BaseReportRepository = {
+  baseReport(changeId: ChangeId): Promise<BaseReport | undefined>;
+  /** Every report not `done`, by change id. */
+  openBaseReports(): Promise<readonly (BaseReport & { readonly changeId: ChangeId })[]>;
+  /** Inserts or replaces the change's report. */
+  saveBaseReport(changeId: ChangeId, report: BaseReport): Promise<void>;
+};
+
 /** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
-export type UnitRepository = {
+export type UnitRepository = BaseReportRepository & {
   plan(changeId: ChangeId): Promise<UnitPlan | undefined>;
   unitById(id: UnitId): Promise<Unit | undefined>;
   /** In position order. */
@@ -141,8 +151,8 @@ export type UnitRequestOpener = {
     reason: string;
     sessionId?: SessionId;
     key: string;
-    /** The plan version the transaction is about to write. */
-    planVersion: number;
+    /** The version of the unit; absent for an `add`, which has no unit yet. */
+    unitVersion?: number;
   }): Async<RequestId, "invalid-request">;
   /** Rejects when the request cannot be opened. */
   raiseStuck(req: {
@@ -152,8 +162,8 @@ export type UnitRequestOpener = {
     unitName: string;
     rounds: number;
     key: string;
-    /** The plan version the transaction is about to write. */
-    planVersion: number;
+    /** The version of the stuck unit. */
+    unitVersion: number;
   }): Promise<RequestId>;
   /** Withdraws an open request with `reason`; does nothing for a closed or unknown one. */
   withdrawStuck(requestId: RequestId, reason: string): Promise<void>;
@@ -177,15 +187,30 @@ export type RequestAnswers = {
   outcomes(ids: readonly RequestId[]): Promise<RequestOutcomes>;
 };
 
+/** Brings the message about ended base runs to the change's main agent. */
+export type BaseRunReports = {
+  /** Idempotent by `key`; rejects when the message could not be stored. */
+  send(req: { projectId: ProjectId; changeId: ChangeId; key: string; text: string }): Promise<void>;
+};
+
+/** Whether a plan may still be written, read in the transaction of the write. */
+export type PlanGuard = {
+  /**
+   * `closed` or `paused` for such a change, `left-plan` outside a plan phase, `approved` once the
+   * gate of the current iteration is.
+   */
+  state(changeId: ChangeId): Promise<PlanState>;
+};
+
 export type UnitRequests = {
   /**
    * Runs `work` in one transaction that holds both the units and the requests; `open` writes
-   * through it. `work` must read and write only through `unit`, and must open or withdraw a
+   * and `guard` reads through it. `work` must read and write only through `unit`, and must open or withdraw a
    * request only after every check has passed: a returned refusal still commits. A throw rolls
    * back both. The caller publishes the returned events.
    */
   transact<T>(
-    work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>,
+    work: (unit: UnitsUnit, open: UnitRequestOpener, guard: PlanGuard) => Promise<T>,
   ): Promise<TransactResult<T, DomainEvent>>;
 };
 

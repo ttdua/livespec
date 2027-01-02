@@ -1,4 +1,13 @@
-import type { Async, ChangeId, ProjectId, SessionId } from "@livespec/contracts";
+import type {
+  Async,
+  BuildMode,
+  CapabilityTag,
+  ChangeId,
+  Difficulty,
+  PhaseKind,
+  ProjectId,
+  SessionId,
+} from "@livespec/contracts";
 import type { writtenContentSchemas } from "@livespec/durable-docs/content";
 import type { Reference } from "@livespec/references";
 import type * as v from "valibot";
@@ -49,6 +58,56 @@ export type ChangeDrafts = {
   editDelta(by: ChangeCaller, ops: readonly DeltaOperationArg[]): Async<DeltaOutcome, string>;
 };
 
+/** One unit of a plan as the caller wrote it; requirement ids in any form the tools answer. */
+export type PlannedUnitArg = {
+  name: string;
+  covers: readonly string[];
+  scenarios: readonly { requirement: string; name: string }[];
+  files: readonly string[];
+  depends: readonly string[];
+  verify: string;
+  difficulty: Difficulty;
+  tags?: readonly CapabilityTag[];
+  buildMode?: BuildMode;
+};
+
+/** The stored plan: its units not dropped, the scenarios none covers and its reference text. */
+export type PlanWritten = {
+  units: {
+    name: string;
+    tags: readonly CapabilityTag[];
+    buildMode: BuildMode;
+    proposedBy: "main-agent" | "decider" | "rules" | "user";
+    baseRun: {
+      state: "finished" | "running" | "not-started";
+      outcome?: "green" | "red" | "cannot-run";
+      reason?: string;
+    };
+  }[];
+  gaps: { requirement: string; scenario: string }[];
+  /** Whether one message will name the results once the base runs have ended. */
+  messageFollows: boolean;
+  reference: string;
+};
+
+export type ChangePlans = {
+  /** Writes the whole plan; units left out are dropped. An `invalid-plan` names every issue. */
+  write(by: ChangeCaller, units: readonly PlannedUnitArg[]): Async<PlanWritten, string>;
+};
+
+/** The phase a move entered. */
+export type MovedTo = { result: "moved"; phase: string; kind: PhaseKind; iteration: number };
+
+export type ChangeMoves = {
+  /** Moves one phase forward; a `phase-incomplete` holds every failing condition. */
+  next(by: ChangeCaller): Async<MovedTo, string>;
+  /** Returns to an earlier phase; over the iterations cap it raises a Stuck request instead. */
+  back(
+    by: ChangeCaller,
+    req: { phase: string; reason: string; stuckRequestId?: string },
+  ): Async<MovedTo | { result: "stuck-raised"; requestId: string }, string>;
+};
+
 export type GateArg = {
   ask: string;
   whyNow: string;
@@ -61,7 +120,7 @@ export type QuestionContent = Omit<QuestionInput, "shapingId" | "projectId" | "a
 
 /** Requests about the change, asked by the calling session. */
 export type ChangeRequests = {
-  /** Opens the Define gate of the current phase and iteration, or revises the open one. */
+  /** Opens the gate of the current phase and iteration, or revises the open one. */
   gate(by: ChangeCaller, gate: GateArg): Async<{ requestId: string; round: number }, string>;
   /** Opens a non-blocking `question` about the change. */
   question(by: ChangeCaller, question: QuestionContent): Async<{ requestId: string }, string>;
@@ -87,6 +146,8 @@ export type MainAgentPorts = {
   states: ChangeStates;
   drafts: ChangeDrafts;
   requests: ChangeRequests;
+  plans: ChangePlans;
+  moves: ChangeMoves;
   messages: ChangeMessages;
   replies: RequestReplies;
 };

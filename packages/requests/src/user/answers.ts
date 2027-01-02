@@ -2,11 +2,12 @@ import { ok, type Async, type RequestId, type Span } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import { decideAnswer, type AnswerContext, type AnswerInput } from "../domain/answer.ts";
 import { contentVersion } from "../domain/content-version.ts";
+import { gateOrigin } from "../domain/findings.ts";
 import type { InlineComment, Request, RequestErrorCode, ThreadMessage } from "../domain/request.ts";
 import { decideRequestChanges, type ChangesInput } from "../domain/rounds.ts";
 import { decideDiscuss } from "../domain/thread.ts";
 import { readRepo, type RequestsServiceDeps, type UserAnswersDeps } from "../server/deps.ts";
-import type { AnswerChecks } from "../server/ports.ts";
+import type { AnswerChecks, PreparedPlanApproval } from "../server/ports.ts";
 import { gateReport, resolveEvidence } from "../server/reads.ts";
 import { answerReview, requestReviewChanges } from "../server/review-answers.ts";
 import { noFacts, notFound, runCommand, type RequestResult } from "../server/run-command.ts";
@@ -20,7 +21,7 @@ export type UserAnswers = {
       ownAnswer?: string;
       notes?: string;
       comments?: InlineComment[];
-      /** A reviewed proposal, for a Shaping review only. */
+      /** A reviewed proposal of a Shaping review, or the edits of a Plan gate. */
       proposal?: unknown;
       contentVersion: string;
     },
@@ -45,11 +46,24 @@ async function gateConditions(checks: AnswerChecks, request: Request) {
   return checks.conditions.refusal({ projectId, changeId: subject.changeId });
 }
 
-async function answerContext(checks: AnswerChecks, request: Request): Promise<AnswerContext> {
+/** Prepares the approval of a Plan gate with its unread edits; other requests have none. */
+async function planApproval(checks: AnswerChecks, request: Request, edits: unknown) {
+  if (request.kind !== "plan-gate") return undefined;
+  const origin = gateOrigin(request);
+  if (origin === undefined) throw new Error(`plan gate ${request.id} has no origin`);
+  return checks.plans.prepare({ projectId: request.projectId, ...origin, edits });
+}
+
+async function answerContext(
+  checks: AnswerChecks,
+  request: Request,
+  plan: PreparedPlanApproval | undefined,
+): Promise<AnswerContext> {
   return {
     contentVersion: await submitVersion(checks, request),
     findings: await gateReport(checks.findings, request),
     conditions: await gateConditions(checks, request),
+    ...(plan === undefined ? {} : { plan }),
   };
 }
 
@@ -59,9 +73,14 @@ const answerRequest = (
   id: RequestId,
   input: AnswerInput,
 ): Promise<RequestResult<Request>> =>
-  inAnswerUnit(deps, span, id, async (request, checks, f) =>
-    decideAnswer(request, input, await answerContext(checks, request), f),
-  );
+  inAnswerUnit(deps, span, id, async (request, checks, f) => {
+    const plan = await planApproval(checks, request, input.proposal);
+    const context = await answerContext(checks, request, plan);
+    const decision = decideAnswer(request, input, context, f);
+    return plan !== undefined && "apply" in plan
+      ? { decision, after: (at) => plan.apply(at) }
+      : { decision };
+  });
 
 const changeRequest = (
   deps: UserAnswersDeps,
@@ -71,7 +90,7 @@ const changeRequest = (
 ): Promise<RequestResult<Request>> =>
   inAnswerUnit(deps, span, id, async (request, checks, f) => {
     const version = await submitVersion(checks, request);
-    return decideRequestChanges(request, input, { contentVersion: version }, f);
+    return { decision: decideRequestChanges(request, input, { contentVersion: version }, f) };
   });
 
 type AnswerCommand<I> = (

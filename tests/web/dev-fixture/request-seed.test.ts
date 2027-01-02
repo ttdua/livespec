@@ -37,8 +37,11 @@ import {
   DurableDocsToken,
   ForgeItemsToken,
   RequestsToken,
+  SessionPoolToken,
   ShapingsToken,
   StoreToken,
+  UnitsToken,
+  UserAnswersToken,
   WaitingRequestsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -188,6 +191,33 @@ const HEADER_OPTIONS = [
 const optionsOf = (view: Awaited<ReturnType<typeof viewOf>>) =>
   view.content.options.map((o) => [o.label, o.recommended]);
 
+async function planOf(seeded: SeededRequest) {
+  return app.resolve(UnitsToken).listUnits(changeOf(seeded));
+}
+
+const uncovered = (plan: Awaited<ReturnType<typeof planOf>>) => plan.gaps.map((g) => g.scenario);
+
+async function issuesOf(seeded: SeededRequest) {
+  const changeId = changeOf(seeded);
+  const { failing, waivable } = await app.resolve(UnitsToken).preparePlanGate(changeId);
+  return [...failing, ...waivable].map((issue) => issue.code);
+}
+
+const liveNames = async (seeded: SeededRequest) =>
+  (await planOf(seeded)).units.filter((u) => !u.dropped).map((u) => u.name);
+
+const approve = async (seeded: SeededRequest, edits?: readonly unknown[]) => {
+  const { contentVersion } = await viewOf(seeded);
+  return app.resolve(UserAnswersToken).answer(requestIdOf(seeded), {
+    optionId: "approve",
+    contentVersion,
+    ...(edits === undefined ? {} : { proposal: edits }),
+  });
+};
+
+const planStatus = async (seeded: SeededRequest) =>
+  (await viewOf(seeded)).evidence.find((e) => e.reference.id.startsWith("unit-plan:"))?.status;
+
 describe("seedRequest", () => {
   test.each([...REQUEST_SCENARIOS])(
     "%s: returns its ids and seeds again after a reset",
@@ -246,7 +276,19 @@ describe("seedRequest", () => {
     });
   });
 
-  test("plan-gate: a change in plan citing the requirement, of a kind without a view", async () => {
+  test("ship-gate: a change in ship citing the requirement, of a kind without a view", async () => {
+    const seeded = await seed("ship-gate");
+    const view = await viewOf(seeded);
+    expect(view).toMatchObject({
+      kind: "ship-gate",
+      subject: { kind: "change", changeId: seeded.ids["per-ip-cap"] },
+      origin: { phaseId: "ship", phaseKind: "ship" },
+    });
+    expect(statusesOf(view)).toEqual(["requirement:current"]);
+    expect(view.content.options.map((o) => o.id)).toContain("approve");
+  });
+
+  test("plan-gate: a change in plan citing the requirement", async () => {
     const seeded = await seed("plan-gate");
     const view = await viewOf(seeded);
     expect(view).toMatchObject({
@@ -254,8 +296,63 @@ describe("seedRequest", () => {
       subject: { kind: "change", changeId: seeded.ids["per-ip-cap"] },
       origin: { phaseId: "plan", phaseKind: "plan" },
     });
-    expect(statusesOf(view)).toEqual(["requirement:current"]);
+    expect(statusesOf(view)).toEqual([
+      "change:current",
+      "document:current",
+      "unit:current",
+      "unit:current",
+      "requirement:current",
+    ]);
     expect(view.content.options.map((o) => o.id)).toContain("approve");
+    const plan = await planOf(seeded);
+    expect(plan.units.map((u) => [u.name, u.contract.depends])).toEqual([
+      ["api", []],
+      ["form", ["api"]],
+    ]);
+    const [api, form] = plan.units;
+    expect(api?.classification.tags).toContain("data");
+    expect(api?.contract.files).toContain("migrations/001_limits.sql");
+    expect(form?.contract.files).toEqual(["web/Form.svelte"]);
+    expect(plan.units.map((u) => u.baseRun)).toMatchObject(
+      plan.units.map(() => ({ state: "finished", result: { outcome: "red" } })),
+    );
+    expect(
+      plan.units.every((u) => u.baseRun.state === "finished" && u.baseRun.result.outputTail),
+    ).toBeTruthy();
+    expect(uncovered(plan)).toEqual([]);
+    expect(await issuesOf(seeded)).toEqual([]);
+    expect(fixtureHandles().plans.has(changeOf(seeded))).toBe(true);
+  });
+
+  test("plan-gate-gap: Header missing is uncovered", async () => {
+    const seeded = await seed("plan-gate-gap");
+    expect(uncovered(await planOf(seeded))).toEqual(["Header missing"]);
+    expect(await issuesOf(seeded)).toEqual(["coverage-gap"]);
+  });
+
+  test("plan-gate-limits: nine units", async () => {
+    const seeded = await seed("plan-gate-limits");
+    const plan = await planOf(seeded);
+    expect(plan.units).toHaveLength(9);
+    expect(uncovered(plan)).toEqual([]);
+    expect(await issuesOf(seeded)).toEqual(["too-many-units"]);
+  });
+
+  test("plan-gate-large: 20 units and 60 scenarios", async () => {
+    const seeded = await seed("plan-gate-large");
+    const plan = await planOf(seeded);
+    expect(plan.units).toHaveLength(20);
+    expect(plan.coverage).toHaveLength(60);
+    expect(uncovered(plan)).toEqual([]);
+    expect(await issuesOf(seeded)).toEqual(["too-many-units"]);
+  });
+
+  test("question-session: cites a stored session", async () => {
+    const view = await viewOf(await seed("question-session"));
+    expect(view.kind).toBe("question");
+    const cited = view.content.evidence.find((r) => r.kind === "session");
+    const session = await app.resolve(SessionPoolToken).session(idOf("session", cited?.id ?? ""));
+    expect(session?.state).toBe("closed");
   });
 
   test("needs-notes", async () => {
@@ -533,6 +630,66 @@ describe("driveRequest", () => {
     const seeded = await seed("shaping-review");
     await drive(seeded, { kind: "take-name", name: "rate-limit" });
     expect(await changeNamesOf(seeded)).toContain("rate-limit");
+  });
+
+  test("write-plan gap leaves a scenario uncovered and moves the plan", async () => {
+    const seeded = await seed("plan-gate");
+    await drive(seeded, { kind: "write-plan", edit: "gap" });
+    expect(uncovered(await planOf(seeded))).toEqual(["Header missing"]);
+    expect(await planStatus(seeded)).toBe("changed");
+    expect(await approve(seeded)).toMatchObject({
+      ok: false,
+      error: { code: "gate-conditions-unmet" },
+    });
+  });
+
+  test("write-plan remove-unit drops form and keeps the plan approvable", async () => {
+    const seeded = await seed("plan-gate");
+    await drive(seeded, { kind: "write-plan", edit: "remove-unit" });
+    expect(await liveNames(seeded)).toEqual(["api"]);
+    expect(await issuesOf(seeded)).toEqual([]);
+    expect((await approve(seeded)).ok).toBe(true);
+  });
+
+  test("write-plan amend revises an approved plan after its answer", async () => {
+    const seeded = await seed("plan-gate");
+    expect((await approve(seeded)).ok).toBe(true);
+    const answered = (await viewOf(seeded)).state;
+    await drive(seeded, { kind: "write-plan", edit: "amend" });
+    const { plan } = await planOf(seeded);
+    if (answered.stage !== "answered" || plan === undefined) throw new Error("not answered");
+    expect(plan.revisedAt.getTime()).toBeGreaterThan(answered.answer.at.getTime());
+  });
+
+  test("write-plan markup puts markup and a chip into a unit name and its output", async () => {
+    const seeded = await seed("plan-gate");
+    await drive(seeded, { kind: "write-plan", edit: "markup" });
+    const marked = (await planOf(seeded)).units.find((u) => u.name.includes("<b>"));
+    expect(marked?.name).toContain("@[");
+    const output = marked?.baseRun.state === "finished" ? marked.baseRun.result.outputTail : "";
+    expect(output).toContain("<b>");
+    expect(output).toContain("@[");
+  });
+
+  test("base-run starts a run of a unit and ends it", async () => {
+    const seeded = await seed("plan-gate");
+    const stateOf = async () =>
+      (await planOf(seeded)).units.find((u) => u.name === "form")?.baseRun.state;
+    await drive(seeded, { kind: "base-run", unit: "form", state: "running" });
+    expect(await stateOf()).toBe("running");
+    await drive(seeded, { kind: "base-run", unit: "form", state: "red" });
+    expect(await stateOf()).toBe("finished");
+  });
+
+  test("the real approval applies edits to a seeded plan; a reset clears it", async () => {
+    const seeded = await seed("plan-gate");
+    const form = (await planOf(seeded)).units.find((u) => u.name === "form");
+    const edit = { unit: form?.id, difficulty: "high", tags: ["frontend"], buildMode: "inline" };
+    expect((await approve(seeded, [edit])).ok).toBe(true);
+    const after = (await planOf(seeded)).units.find((u) => u.name === "form");
+    expect(after?.classification).toMatchObject({ difficulty: "high", buildModeBy: "user" });
+    await resetFixtureState(app, fixtureHandles());
+    expect(fixtureHandles().plans.size).toBe(0);
   });
 
   test("a refused step throws the refusal", async () => {

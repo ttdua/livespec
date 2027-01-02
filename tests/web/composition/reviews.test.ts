@@ -228,13 +228,21 @@ async function seedMergedUnit(
 ): Promise<UnitId> {
   const repo = sqliteUnitRepositories(w.ts.db);
   const unitId = idOf("unit", `unit-${unit.name}`);
-  const plan = { changeId, projectId: w.projectId, changeName: "build-cap", version: 1 };
+  const plan = {
+    changeId,
+    projectId: w.projectId,
+    changeName: "build-cap",
+    version: 1,
+    revision: 1,
+    revisedAt: new Date(0),
+  };
   if (!(await repo.savePlan(plan, 0))) throw new Error("plan not saved");
   await repo.putUnits([
     {
       id: unitId,
       changeId,
       name: unit.name,
+      version: 1,
       position: 0,
       contract: { covers: [], scenarios: [], files: unit.files, depends: [], verify: "bun test" },
       classification: { difficulty: "low", tags: [], buildMode: "inline", buildModeBy: "user" },

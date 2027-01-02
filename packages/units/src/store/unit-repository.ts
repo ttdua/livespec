@@ -1,6 +1,7 @@
 import { storedId } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { UnitRepository } from "../server/ports.ts";
+import { sqliteBaseReportRepository } from "./base-report-repository.ts";
 import {
   amendmentToRow,
   planToRow,
@@ -24,6 +25,7 @@ export function sqliteUnitRepository(db: Kysely<UnitsTables>): UnitRepository {
   };
 
   return {
+    ...sqliteBaseReportRepository(db),
     async plan(changeId) {
       const row = await db
         .selectFrom("unit_plan")

@@ -168,13 +168,16 @@ describe("/mcp route", () => {
       "edit_spec_delta",
       "get_status",
       "hand_back_message",
+      "next_phase",
       "read_forge",
       "read_item",
       "reply_to_request",
       "report_progress",
       "request_gate",
+      "return_to_phase",
       "search_project",
       "write_change_document",
+      "write_plan",
     ]);
     await app.dispose();
     await ts[Symbol.asyncDispose]();

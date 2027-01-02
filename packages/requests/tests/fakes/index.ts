@@ -4,6 +4,8 @@ export {
   FakeAskerSessions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
+  FakePlanApprovals,
+  PLAN_EDIT_EFFECT,
   FakeReviewFindings,
   FakeReviewedShapings,
   RecordingAnswerDrafts,

@@ -9,6 +9,7 @@ import {
   type UnitId,
 } from "@livespec/contracts";
 import {
+  gateApprovedInUnit,
   openInUnit,
   withdrawInUnit,
   type InUnitDeps,
@@ -18,6 +19,7 @@ import {
 } from "@livespec/requests";
 import { transact } from "@livespec/store";
 import type {
+  PlanGuard,
   RequestAnswers,
   RequestOutcome,
   UnitRequestOpener,
@@ -57,13 +59,13 @@ type About = {
   readonly changeId: ChangeId;
   readonly unitId?: UnitId;
   readonly sessionId?: SessionId;
-  readonly planVersion: number;
+  readonly unitVersion?: number;
 };
 
 /** The change, its current phase as the origin, and the change and unit as evidence. */
 async function aboutChange(
   uow: AppUnit,
-  { changeId, unitId, sessionId, planVersion }: About,
+  { changeId, unitId, sessionId, unitVersion }: About,
 ): Promise<
   | {
       subject: NewRequest["subject"];
@@ -75,9 +77,10 @@ async function aboutChange(
   const change = await changeIn(uow, changeId);
   if (change?.state.stage !== "started") return undefined;
   const { phaseId, kind, iteration } = change.state.phase;
-  // A unit is indexed at its plan's version (see `unitItemSource`).
   const unit: NewRequest["content"]["evidence"] =
-    unitId === undefined ? [] : [{ kind: "unit", id: unitId, version: planVersion }];
+    unitId === undefined || unitVersion === undefined
+      ? []
+      : [{ kind: "unit", id: unitId, version: unitVersion }];
   return {
     subject: { kind: "change", changeId, ...(unitId === undefined ? {} : { unitId }) },
     origin: {
@@ -156,11 +159,30 @@ function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
   };
 }
 
+/** Whether the change's plan may be written, as the transaction of `uow` sees it. */
+function guardIn(requests: InUnitDeps, uow: AppUnit): PlanGuard {
+  return {
+    state: async (changeId) => {
+      const change = await changeIn(uow, changeId);
+      if (change?.state.stage === "closed") return "closed";
+      if (change?.state.stage === "started" && change.state.paused) return "paused";
+      if (change?.state.stage !== "started" || change.state.phase.kind !== "plan") {
+        return "left-plan";
+      }
+      const { phaseId, iteration } = change.state.phase;
+      const approved = await gateApprovedInUnit(requests, uow, changeId, phaseId, iteration);
+      return approved ? "approved" : "writable";
+    },
+  };
+}
+
 /** Units and their requests in one transaction of the app database, idempotent by key. */
 export function unitRequestsOf(deps: UnitRequestsDeps): UnitRequests {
   return {
     transact: (work) =>
-      transact(deps.store, deps.clock, (uow: AppUnit) => work(uow, openerIn(deps.requests, uow))),
+      transact(deps.store, deps.clock, (uow: AppUnit) =>
+        work(uow, openerIn(deps.requests, uow), guardIn(deps.requests, uow)),
+      ),
   };
 }
 

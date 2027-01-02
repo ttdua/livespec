@@ -1,12 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { needsAdvice } from "../../src/domain/classification.ts";
 import { idOf } from "@livespec/contracts";
 import { changeInfo, CHANGE, contractOf, knownSpec, planOf, unitOf } from "../testing/builders.ts";
-import {
-  decideClassify,
-  decideLock,
-  decideUnlock,
-  decideWritePlan,
-} from "../../src/domain/plan.ts";
+import { decideLock, decideUnlock, decideWritePlan } from "../../src/domain/plan.ts";
 import type { SpecFacts } from "../../src/domain/facts.ts";
 import type { PlannedUnit } from "../../src/domain/unit.ts";
 
@@ -61,7 +57,10 @@ describe("decideWritePlan", () => {
     ["not-started", changeInfo({ stage: "not-started" })],
     ["change-closed", changeInfo({ stage: "closed" })],
     ["change-paused", changeInfo({ paused: true })],
-    ["wrong-phase", changeInfo({ phase: { id: "build", kind: "build", iteration: 1 } })],
+    [
+      "wrong-phase",
+      changeInfo({ phase: { id: "build", kind: "build", iteration: 1, checks: [] } }),
+    ],
   ] as const)("Plan outside a plan phase is refused: %s", (code, change) => {
     const r = write([planned("form")], { change });
     expect(r).toMatchObject({ ok: false, error: { code } });
@@ -158,45 +157,6 @@ describe("decideWritePlan", () => {
   });
 });
 
-describe("decideClassify", () => {
-  const stored = [unitOf("form")];
-  const act = (patch: Parameters<typeof decideClassify>[3], plan = planOf(), name = "form") =>
-    decideClassify(plan, stored, name, patch, { change: changeInfo() });
-
-  test("User edits the build mode; digest unchanged", () => {
-    const d = value(act({ buildMode: "subagent" }));
-    expect(d.units[0]).toMatchObject({
-      digest: "d-form",
-      classification: { buildMode: "subagent", buildModeBy: "user" },
-    });
-    expect(d.plan?.version).toBe(2);
-  });
-
-  test("difficulty edit keeps the proposer", () => {
-    const d = value(act({ difficulty: "high" }));
-    expect(d.units[0]?.classification).toMatchObject({ difficulty: "high", buildModeBy: "rules" });
-  });
-
-  test("plan-locked after lock; unit-not-found for unknown or dropped", () => {
-    const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
-    expect(act({ difficulty: "high" }, planOf({ lock }))).toMatchObject({
-      error: { code: "plan-locked" },
-    });
-    expect(act({ difficulty: "high" }, planOf(), "nope")).toMatchObject({
-      error: { code: "unit-not-found" },
-    });
-    expect(
-      decideClassify(
-        planOf(),
-        [unitOf("form", { dropped: true })],
-        "form",
-        {},
-        { change: changeInfo() },
-      ),
-    ).toMatchObject({ error: { code: "unit-not-found" } });
-  });
-});
-
 describe("lock and unlock", () => {
   test("Leaving plan locks it and copies digests", () => {
     const d = value(
@@ -223,5 +183,26 @@ describe("lock and unlock", () => {
     expect(d.plan?.lock).toBeUndefined();
     expect(d.units).toEqual([]);
     expect(value(decideUnlock(planOf())).plan).toBeUndefined();
+  });
+});
+
+describe("needsAdvice", () => {
+  const stored = unitOf("form", {
+    classification: { difficulty: "low", tags: [], buildMode: "subagent", buildModeBy: "decider" },
+  });
+  const unchanged = { name: "form", difficulty: "low" as const, ...stored.contract };
+  const same = { digest: stored.digest, unitCount: 2, storedCount: 2 };
+
+  test("keeps what the port decided for the same contract, difficulty, tags and count", () => {
+    expect(needsAdvice(unchanged, stored, same)).toBe(false);
+  });
+
+  test.each([
+    ["contract", unchanged, { ...same, digest: "other" }],
+    ["difficulty", { ...unchanged, difficulty: "high" as const }, same],
+    ["tags", { ...unchanged, tags: ["backend" as const] }, same],
+    ["number of units", unchanged, { ...same, unitCount: 3 }],
+  ])("asks again for another %s", (_label, next, context) => {
+    expect(needsAdvice(next, stored, context)).toBe(true);
   });
 });

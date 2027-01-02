@@ -174,6 +174,42 @@ describe("core skills", () => {
     expect(textOf("livespec-shaping")).toContain("reply_to_request");
   });
 
+  test("Working skill covers the plan", () => {
+    const text = textOf("livespec-working");
+    for (const word of [
+      "write_plan",
+      "plan-not-ready",
+      "base runs",
+      "closes the plan",
+      "resumed",
+      "last dependency is merged",
+      "`stop`",
+    ]) {
+      expect(text).toContain(word);
+    }
+  });
+
+  test("working skill names only waits that end with a message", () => {
+    const lines = textOf("livespec-working").split("\n");
+    const lineWith = (part: string) => lines.find((line) => line.includes(part)) ?? "";
+    const dependency = lineWith("last dependency is merged");
+    expect(dependency).toContain("`next_phase` is refused with a dependency issue");
+    expect(dependency).toContain("nothing else is left to do, end the turn");
+    const paused = lineWith("when the change is resumed");
+    expect(paused).toContain("refused because the change is paused, end the turn");
+    expect(paused).not.toContain("dependency");
+    const notReady = lineWith("`plan-not-ready`");
+    expect(notReady).toContain("details say whether a message follows");
+    expect(notReady).toContain("request the gate again after the message");
+    expect(notReady).toContain("Only when a point cannot be corrected, ask with `ask_question`");
+    expect(lineWith("one message names the result of every unit")).toContain(
+      "nothing else of the phase is left to do",
+    );
+    const cap = lineWith("`stuck-raised` with a request id");
+    expect(cap).toContain("After `continue`, call `return_to_phase` again");
+    expect(cap).toContain("After `stop`, go on in the current phase, or call it without the id");
+  });
+
   test("Working skill treats issue text as unverified", () => {
     const working = textOf("livespec-working");
     for (const word of [

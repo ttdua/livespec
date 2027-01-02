@@ -19,7 +19,7 @@ import type { Handles } from "./handles.ts";
 import { unwrap, type BoardSeedPorts } from "./board-seed-steps.ts";
 
 /** One seed step moves the fixture clock by this much, so update times differ. */
-const TICK_MS = 2;
+export const TICK_MS = 2;
 
 async function ensureProject(scope: Resolver, repo: string): Promise<ProjectId> {
   const projects = scope.resolve(ProjectsToken);

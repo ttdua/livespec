@@ -13,6 +13,11 @@ export const REQUEST_SCENARIOS = [
   "small",
   "large",
   "plan-gate",
+  "plan-gate-gap",
+  "plan-gate-large",
+  "plan-gate-limits",
+  "ship-gate",
+  "question-session",
   "define-gate",
   "define-gate-large",
   "define-gate-round-2",
@@ -39,6 +44,11 @@ const requestStepSchema = variant("kind", [
   object({ kind: literal("empty-draft") }),
   object({ kind: literal("retarget-reference") }),
   object({ kind: literal("merge") }),
+  object({
+    kind: literal("write-plan"),
+    edit: picklist(["gap", "remove-unit", "amend", "markup"]),
+  }),
+  object({ kind: literal("base-run"), unit: text, state: picklist(["running", "red"]) }),
 ]);
 
 export type RequestStep = Readonly<InferOutput<typeof requestStepSchema>>;

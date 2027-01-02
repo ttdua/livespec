@@ -39,6 +39,8 @@ export type Unit = {
   readonly id: UnitId;
   readonly changeId: ChangeId;
   readonly name: string;
+  /** From 1; rises with every change of the contract, classification or dropped state. */
+  readonly version: number;
   readonly position: number;
   readonly contract: UnitContract;
   readonly classification: UnitClassification;
@@ -53,7 +55,11 @@ export type UnitPlan = {
   readonly changeId: ChangeId;
   readonly projectId: ProjectId;
   readonly changeName: string;
+  /** The optimistic lock; rises with every committed write. */
   readonly version: number;
+  /** From 1; rises when a unit's version rises, a unit is added, the order changes or the base moves. */
+  readonly revision: number;
+  readonly revisedAt: Date;
   readonly baseSha?: string;
   readonly lock?: { readonly at: Date; readonly phaseId: string; readonly iteration: number };
 };
@@ -113,6 +119,7 @@ export type UnitsErrorCode =
   | "change-paused"
   | "wrong-phase"
   | "plan-locked"
+  | "gate-approved"
   | "plan-not-locked"
   | "invalid-plan"
   | "invalid-amendment"
@@ -135,6 +142,7 @@ export type UnitsErrorCode =
 export type PlanIssue = {
   readonly source: "units";
   readonly code:
+    | "no-plan"
     | "no-units"
     | "invalid-unit"
     | "coverage-gap"

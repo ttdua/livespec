@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type ChangeId, type UnitId } from "@livespec/contracts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { sqliteUnitRepositories, unitsMigrations } from "../../src/store/index.ts";
-import { CHANGE, REQ_A, knownSpec, verifyRun } from "../testing/builders.ts";
+import { CHANGE, REQ_A, changeInfo, knownSpec, rawUnit, verifyRun } from "../testing/builders.ts";
 import type { UnitsDb, UnitsServiceDeps } from "../../src/server/deps.ts";
 import type { UnitRepository, VerifyRunListing } from "../../src/server/ports.ts";
 import { createUnitsService } from "../../src/server/units-service.ts";
@@ -62,7 +62,7 @@ const withDelta = (scenarios = ["ok", "expired"]) =>
 
 describe("exitIssues for a plan phase", () => {
   test("only the named checks run", async () => {
-    const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     withDelta();
     h.verify.setList(CHANGE, [baseRun("form", { result: verifyRun("green") })]);
     expect(codes(await planExit(["units-format"]))).toEqual([]);
@@ -77,7 +77,7 @@ describe("exitIssues for a plan phase", () => {
   });
 
   test("a running base run is pending; red on base passes", async () => {
-    const view = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const { view } = must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
     h.verify.setList(CHANGE, [running("form")]);
     expect(codes(await planExit(["verify-red-on-base"]))).toEqual([
       ["base-run-pending", view.units[0]!.id],
@@ -311,5 +311,60 @@ describe("Restart keeps the evidence", () => {
     } finally {
       await reopened.destroy();
     }
+  });
+});
+
+describe("approved plan", () => {
+  test("Approved plan is not checked again", async () => {
+    must(await h.service.writePlan(CHANGE, rawPlan("form"), { actor: "agent" }));
+    const q = {
+      changeId: CHANGE,
+      phase: {
+        id: "plan",
+        kind: "plan" as const,
+        checks: ["units-format", "verify-red-on-base"],
+      },
+      iteration: 1,
+    };
+    expect((await h.service.exitIssues(q)).map((i) => i.code)).toEqual(["base-run-missing"]);
+    h.gates.approve(CHANGE, "plan", 1);
+    expect(await h.service.exitIssues(q)).toEqual([]);
+  });
+});
+
+describe("planReview", () => {
+  const plan = (checks: readonly string[]) =>
+    changeInfo({ phase: { id: "plan", kind: "plan", iteration: 1, checks } });
+  const write = async () => {
+    must(
+      await h.service.writePlan(CHANGE, [rawUnit("store", { files: ["db/migrations/002.ts"] })], {
+        actor: "agent",
+      }),
+    );
+  };
+
+  test("names the reasons of the stored plan in its plan phase", async () => {
+    expect(await h.service.planReview(CHANGE)).toEqual([]);
+    await write();
+    expect(await h.service.planReview(CHANGE)).toEqual([
+      { code: "data", units: ["store"], message: "store changes data" },
+    ]);
+  });
+
+  test("applies the checks of the phase and the approval of its iteration to size limits", async () => {
+    await write();
+    h.spec.set(CHANGE, { hasDelta: true, known: new Map(), delta: [], capabilities: 4 });
+    const reasonCodes = async () => (await h.service.planReview(CHANGE)).map((r) => r.code);
+    expect(await reasonCodes()).toEqual(["data"]);
+    h.setChange(plan(["size-limits"]));
+    expect(await reasonCodes()).toEqual(["too-many-capabilities", "data"]);
+    h.gates.approve(CHANGE, "plan", 1);
+    expect(await reasonCodes()).toEqual(["data"]);
+  });
+
+  test("names nothing outside a plan phase", async () => {
+    await write();
+    h.setPhase("build");
+    expect(await h.service.planReview(CHANGE)).toEqual([]);
   });
 });

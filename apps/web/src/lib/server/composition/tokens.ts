@@ -38,6 +38,7 @@ import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.sto
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { RequestViewsService } from "#lib/features/requests/server/request-views.service.ts";
 import type { DefineGateService } from "#lib/features/define-gate/server/define-gate.service.ts";
+import type { PlanGateService } from "#lib/features/plan-gate/server/plan-gate.service.ts";
 import type { ShapingReviewService } from "#lib/features/shaping-review/server/shaping-review.service.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
@@ -189,6 +190,7 @@ export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
 export const RequestViewsToken = token<RequestViewsService>("RequestViews");
 export const DefineGateToken = token<DefineGateService>("DefineGate");
+export const PlanGateToken = token<PlanGateService>("PlanGate");
 export const ShapingReviewToken = token<ShapingReviewService>("ShapingReview");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");

@@ -15,10 +15,12 @@ import type { UnitsDb } from "../../src/server/deps.ts";
 import type { ChangeInfo, SpecFacts } from "../../src/domain/facts.ts";
 import type { VerifyResult } from "../../src/domain/unit.ts";
 import type {
+  BaseRunReports,
   BuildModeAdvisor,
   ChangeFacts,
   ChangeSpec,
   PlanGates,
+  PlanGuard,
   PlanLimits,
   RequestAnswers,
   RequestOutcome,
@@ -33,6 +35,22 @@ import type {
 } from "../../src/server/ports.ts";
 
 const NO_SPEC: SpecFacts = { hasDelta: false, known: new Map(), delta: [], capabilities: 0 };
+
+/** Records the messages sent; `failNext` makes one send reject. */
+export class FakeBaseRunReports implements BaseRunReports {
+  readonly sent: Parameters<BaseRunReports["send"]>[0][] = [];
+  private failing = false;
+  failNext(): void {
+    this.failing = true;
+  }
+  async send(req: Parameters<BaseRunReports["send"]>[0]) {
+    if (this.failing) {
+      this.failing = false;
+      throw new Error("input not stored");
+    }
+    this.sent.push(req);
+  }
+}
 
 /** An unset change is unknown (`get` returns undefined). */
 export class FakeChangeFacts implements ChangeFacts {
@@ -208,7 +226,7 @@ export class FakeVerifyRuns implements VerifyRuns {
       }
     );
   }
-  async startBase(req: { unit: string; command: string }): Promise<void> {
+  async startBase(req: Parameters<VerifyRuns["startBase"]>[0]): Promise<void> {
     this.calls.push({ kind: "startBase", unit: req.unit, command: req.command });
   }
   async list(changeId: ChangeId) {
@@ -242,6 +260,8 @@ export class FakeUnitRequests implements UnitRequests {
   readonly amendments: (AmendmentReq & { id: RequestId })[] = [];
   readonly stuck: (StuckReq & { id: RequestId })[] = [];
   readonly withdrawn: { id: RequestId; reason: string }[] = [];
+  /** What the `PlanGuard` of a transaction answers; `writable` when unset. */
+  readonly guardState = new Map<ChangeId, Awaited<ReturnType<PlanGuard["state"]>>>();
   private refuse: string | undefined;
   private seq = 0;
 
@@ -250,7 +270,10 @@ export class FakeUnitRequests implements UnitRequests {
     private readonly clock: Clock,
   ) {}
 
-  transact<T>(work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>) {
+  transact<T>(work: (unit: UnitsUnit, open: UnitRequestOpener, guard: PlanGuard) => Promise<T>) {
+    const guard: PlanGuard = {
+      state: async (changeId) => this.guardState.get(changeId) ?? "writable",
+    };
     const open: UnitRequestOpener = {
       openAmendment: (req) => this.openAmendment(req),
       raiseStuck: (req) => this.raiseStuck(req),
@@ -263,7 +286,7 @@ export class FakeUnitRequests implements UnitRequests {
         withdrawn: this.withdrawn.length,
       };
       try {
-        return await work(unit, open);
+        return await work(unit, open, guard);
       } catch (error) {
         this.amendments.length = kept.amendments;
         this.stuck.length = kept.stuck;

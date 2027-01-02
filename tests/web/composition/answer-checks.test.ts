@@ -162,6 +162,58 @@ describe("Answer checks wiring", () => {
     expect(result).toBe("stale");
   });
 
+  /** An open Plan gate of a change that is still in `define`, so the real check refuses it. */
+  async function planGate(extra: Partial<AppAdapters> = {}) {
+    const w = await harness.briefed(extra);
+    const capabilityId = await livingItem(w, "capability", {
+      name: "limits",
+      purpose: "Cap traffic",
+      paths: [],
+    });
+    const opened = await w.app.resolve(RequestsToken).open({
+      projectId: w.projectId,
+      kind: "plan-gate",
+      subject: { kind: "change", changeId: w.changeId },
+      origin: { phaseId: "plan", phaseKind: "plan", iteration: 1 },
+      asker: w.s1,
+      content: {
+        ask: "Approve the plan?",
+        whyNow: "The plan is written",
+        evidence: [{ kind: "capability", id: capabilityId, version: 1 }],
+        ifNotAnswered: { blocking: true, onLater: "It waits" },
+      },
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    const { id } = opened.value;
+    const contentVersion = await versionOf(w, id);
+    const answers = w.app.resolve(UserAnswersToken);
+    const send = () => answers.answer(id, { optionId: "approve", contentVersion });
+    return { w, id, send };
+  }
+
+  test("a Plan gate is checked against the stored change", async () => {
+    const { w, id, send } = await planGate();
+    expect(await send()).toMatchObject({
+      ok: false,
+      error: { code: "gate-conditions-unmet", details: { code: "plan-moved" } },
+    });
+    expect((await viewOf(w, id)).state).toEqual({ stage: "open", awaitingRevision: false });
+  });
+
+  test("a plan approval adapter given to the app replaces the check", async () => {
+    const asked: string[] = [];
+    const { w, send } = await planGate({
+      decoratePlanApprovals: () => ({
+        prepare: async ({ changeId }) => {
+          asked.push(changeId);
+          return { changes: [], apply: async () => {} };
+        },
+      }),
+    });
+    expect((await send()).ok).toBe(true);
+    expect(asked).toEqual([w.changeId]);
+  });
+
   test("Define gate whose delta became invalid", async () => {
     const gate = await gated();
     await livingItem(gate.w, "glossary-term", { term: "Burst", definition: "A spike." });

@@ -50,7 +50,7 @@ describe("FakeUnitRequests", () => {
     op: "drop" as const,
     reason: "r",
     key: "ak",
-    planVersion: 2,
+    unitVersion: 2,
   };
 
   test("a rolled back transaction drops the opened requests", async () => {
@@ -65,7 +65,7 @@ describe("FakeUnitRequests", () => {
         unitName: "a",
         rounds: 5,
         key: "k",
-        planVersion: 2,
+        unitVersion: 2,
       });
       throw new Error("down");
     });
@@ -83,7 +83,7 @@ describe("FakeUnitRequests", () => {
       unitName: "a",
       rounds: 5,
       key: "k",
-      planVersion: 2,
+      unitVersion: 2,
     };
     expect(await r.raiseStuck(stuck)).toBe(await r.raiseStuck(stuck));
     expect(r.stuck).toHaveLength(1);

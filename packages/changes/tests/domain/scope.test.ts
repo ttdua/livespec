@@ -37,6 +37,7 @@ describe("scopeState", () => {
       unmerged: [],
       checkIssues: [],
       waitRecorded: false,
+      isPlanRevised: false,
     } as const;
     const next = (c: ReturnType<typeof startedAt>) => {
       const r = decideNextPhase(c, FLOW, opts, facts());
@@ -44,7 +45,7 @@ describe("scopeState", () => {
       return r.value.change;
     };
     const back = (c: ReturnType<typeof startedAt>, phaseId: string) => {
-      const r = decideReturn(c, FLOW, { phaseId, reason: "r", stuckAlreadyRaised: false }, facts());
+      const r = decideReturn(c, FLOW, { phaseId, reason: "r" }, facts());
       if (!r.ok || r.value.kind !== "moved") throw new Error("move expected");
       return r.value.change;
     };

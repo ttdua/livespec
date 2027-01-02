@@ -36,6 +36,8 @@ import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { file, skillMd } from "@livespec/skills/testing";
 import { openStore } from "@livespec/store";
+import { sqliteRequestRepositories } from "@livespec/requests";
+import { requestOf, roundOf } from "@livespec/requests/testing";
 import { createTestStore } from "@livespec/store/testing";
 import { usageMigrations } from "@livespec/usage";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
@@ -277,6 +279,44 @@ describe("requests composition", () => {
       await app.dispose();
     }, 5000);
   }
+
+  test("Open gate of the phase that is left", async () => {
+    const { ts, app, projectId } = await setup();
+    await using _ts = ts;
+    const change = await startChange(app, projectId);
+    const changes = app.resolve(ChangesToken);
+    const inPlan = await changes.nextPhase(change.id, "user");
+    if (!inPlan.ok || inPlan.value.state.stage !== "started") throw new Error("not in plan");
+    const { phaseId, kind, iteration } = inPlan.value.state.phase;
+    expect(phaseId).toBe("plan");
+    const requests = app.resolve(RequestsToken);
+    const gate = requestOf("g-1", {
+      projectId,
+      kind: "plan-gate",
+      subject: { kind: "change", changeId: change.id },
+      origin: { phaseId, phaseKind: kind, iteration },
+    });
+    await sqliteRequestRepositories(ts.db).insert(gate, roundOf());
+    const view = await requests.get(gate.id);
+    if (!view.ok) throw new Error(view.error.code);
+    const waiting = async () => (await requests.listWaiting(projectId)).map((r) => r.id);
+    expect(await waiting()).toEqual([gate.id]);
+
+    const back = await changes.returnToPhase(change.id, { phaseId: "define", reason: "r" }, "user");
+    expect(back.ok).toBe(true);
+
+    expect(await waiting()).toEqual([]);
+    expect((await sqliteRequestRepositories(ts.db).get(gate.id))?.state).toMatchObject({
+      stage: "withdrawn",
+      reason: "the change returned to define",
+    });
+    const answered = await app.resolve(UserAnswersToken).answer(gate.id, {
+      optionId: "approve",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(!answered.ok && answered.error.code).toBe("request-closed");
+    await app.dispose();
+  }, 5000);
 
   test("Open request shows waiting for you", async () => {
     const { ts, app, projectId } = await setup();

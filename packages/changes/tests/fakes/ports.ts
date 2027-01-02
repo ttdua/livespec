@@ -12,8 +12,10 @@ import {
 import { transact, type OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../../src/domain/change.ts";
+import type { LatestStuck } from "../../src/domain/return.ts";
 import type { ChangesTables } from "../../src/store/schema.ts";
 import type {
+  BoundGates,
   BoundPorts,
   ChangeClosing,
   ChangeUnit,
@@ -26,6 +28,7 @@ import type {
   PackFlows,
   PhaseEntries,
   PhaseExitCheck,
+  PlanRevisions,
   ProjectRuleValues,
   ProjectRules,
   SpecDeltas,
@@ -70,6 +73,9 @@ export class FakeSpecDeltas implements SpecDeltas {
   add(changeId: ChangeId): void {
     this.present.add(changeId);
   }
+  remove(changeId: ChangeId): void {
+    this.present.delete(changeId);
+  }
   async has(changeId: ChangeId) {
     return this.present.has(changeId);
   }
@@ -77,7 +83,11 @@ export class FakeSpecDeltas implements SpecDeltas {
 
 const gateKey = (c: ChangeId, p: string, i: number) => `${c}|${p}|${i}`;
 
-export class FakeGateStatus implements GateStatus {
+/** Keeps approvals, escalations and open gates in memory. */
+export class FakeGateStatus implements GateStatus, BoundGates {
+  /** The open gates, oldest first. */
+  readonly open: { changeId: ChangeId; gate: string }[] = [];
+  readonly withdrawn: { changeId: ChangeId; gate: string; reason: string }[] = [];
   private readonly approvals = new Set<string>();
   private readonly escalations = new Set<string>();
   approve(changeId: ChangeId, phaseId: string, iteration: number): void {
@@ -86,11 +96,40 @@ export class FakeGateStatus implements GateStatus {
   escalate(changeId: ChangeId, phaseId: string, iteration: number): void {
     this.escalations.add(gateKey(changeId, phaseId, iteration));
   }
+  /** Opens a gate of the change, named `gate`. */
+  request(changeId: ChangeId, gate: string): void {
+    this.open.push({ changeId, gate });
+  }
+  /** Returns a function that undoes the withdrawals made since this call. */
+  checkpoint(): () => void {
+    const [open, withdrawn] = [[...this.open], [...this.withdrawn]];
+    return () => {
+      this.open.splice(0, this.open.length, ...open);
+      this.withdrawn.splice(0, this.withdrawn.length, ...withdrawn);
+    };
+  }
+  async withdrawOpen(changeId: ChangeId, reason: string) {
+    const kept = this.open.filter((g) => g.changeId !== changeId);
+    const closing = this.open.filter((g) => g.changeId === changeId);
+    this.open.splice(0, this.open.length, ...kept);
+    this.withdrawn.push(...closing.map((g) => ({ ...g, reason })));
+  }
   async approved(changeId: ChangeId, phaseId: string, iteration: number) {
     return this.approvals.has(gateKey(changeId, phaseId, iteration));
   }
   async escalated(changeId: ChangeId, phaseId: string, iteration: number) {
     return this.escalations.has(gateKey(changeId, phaseId, iteration));
+  }
+}
+
+/** The revision of each plan; a change has none until its first `revise`. */
+export class FakePlanRevisions implements PlanRevisions {
+  private readonly revisions = new Map<ChangeId, number>();
+  revise(changeId: ChangeId): void {
+    this.revisions.set(changeId, (this.revisions.get(changeId) ?? 0) + 1);
+  }
+  async current(changeId: ChangeId) {
+    return this.revisions.get(changeId);
   }
 }
 
@@ -250,7 +289,7 @@ export class FakePhaseEntries implements PhaseEntries {
 /** Keeps stuck requests in memory. */
 export class FakeStuckRequests implements StuckRequests, StuckRaiser {
   readonly raised: { id: RequestId; changeId: ChangeId; iterations: number; reason: string }[] = [];
-  private readonly answers = new Map<RequestId, "allowing" | "not-allowing" | "pending">();
+  private readonly answers = new Map<RequestId, LatestStuck["answer"]>();
 
   /** Returns a function that drops the requests raised since this call. */
   checkpoint(): () => void {
@@ -258,22 +297,27 @@ export class FakeStuckRequests implements StuckRequests, StuckRaiser {
     return () => void this.raised.splice(0, this.raised.length, ...before);
   }
 
-  async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
-    const known = this.raised.find(
-      (r) => r.changeId === req.changeId && r.iterations === req.iterations,
+  private newest(changeId: ChangeId, iterations: number): LatestStuck | undefined {
+    const found = this.raised.findLast(
+      (r) => r.changeId === changeId && r.iterations === iterations,
     );
-    if (known !== undefined) return known.id;
+    return found && { id: found.id, answer: this.answers.get(found.id) ?? "pending" };
+  }
+  async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
+    const newest = this.newest(req.changeId, req.iterations);
+    if (newest !== undefined && newest.answer !== "not-allowing") {
+      return { id: newest.id, was: "stored" as const };
+    }
     const id = idOf("request", `stuck-${this.raised.length + 1}`);
     this.raised.push({ id, ...req });
-    return id;
+    return { id, was: newest === undefined ? ("first" as const) : ("again" as const) };
   }
-  setAnswer(id: RequestId, answer: "allowing" | "not-allowing" | "pending"): void {
+  /** `not-allowing` stands for `stop` and for a withdrawn request. */
+  setAnswer(id: RequestId, answer: LatestStuck["answer"]): void {
     this.answers.set(id, answer);
   }
-  async answer(req: { changeId: ChangeId; id: RequestId }) {
-    const owner = this.raised.find((r) => r.id === req.id);
-    if (owner === undefined || owner.changeId !== req.changeId) return "not-allowing";
-    return this.answers.get(req.id) ?? "pending";
+  async latest(req: { changeId: ChangeId; iterations: number }) {
+    return this.newest(req.changeId, req.iterations);
   }
 }
 
@@ -324,20 +368,22 @@ export class FakeChangeUnits implements ChangeUnits {
     private readonly bound: Readonly<{
       stuck: FakeStuckRequests;
       closing?: FakeChangeClosing;
-      gates: BoundPorts["gates"];
+      gates: BoundGates & Partial<Pick<FakeGateStatus, "checkpoint">>;
       deltas: BoundPorts["deltas"];
+      plans?: PlanRevisions;
     }>,
   ) {}
 
   async transact<T>(work: (unit: ChangeUnit, bound: BoundPorts) => Promise<T>) {
-    const { stuck, gates, deltas, closing = new FakeChangeClosing() } = this.bound;
-    const restores = [stuck.checkpoint(), closing.checkpoint()];
+    const { stuck, gates, deltas } = this.bound;
+    const { closing = new FakeChangeClosing(), plans = new FakePlanRevisions() } = this.bound;
+    const restores = [stuck.checkpoint(), closing.checkpoint(), gates.checkpoint?.()];
     try {
       return await transact(this.db, this.clock, (uow: ChangeUnit) =>
-        work(uow, { stuck, closing, gates, deltas }),
+        work(uow, { stuck, closing, gates, deltas, plans }),
       );
     } catch (error) {
-      for (const restore of restores) restore();
+      for (const restore of restores) restore?.();
       throw error;
     }
   }

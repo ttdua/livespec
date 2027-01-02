@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Clock, GitPort } from "@livespec/contracts";
+import type { ChangeId, Clock, GitPort } from "@livespec/contracts";
 import type { AppConfig } from "@livespec/config";
 import type {
   ForgeAdapters,
@@ -19,10 +19,16 @@ import { systemIdGenerator } from "@livespec/contracts/system";
 import { passThroughSandbox, recordingScratch } from "@livespec/session-pool/fakes";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
-import { EventBusToken, RequestsToken, SessionPoolToken } from "#lib/server/composition/tokens.ts";
+import {
+  EventBusToken,
+  RequestsToken,
+  SessionPoolToken,
+  UnitsToken,
+} from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
 import { chatCounters, type ChatCounter } from "./chat-counters.ts";
 import {
+  anyPlanExcept,
   createFixtureGates,
   noGateConditions,
   noUnitIssues,
@@ -87,6 +93,8 @@ export type Handles = {
   /** Board fixtures: settable signals, gate approvals and the board call counter. */
   signals: FixtureSignals;
   gates: FixtureGates;
+  /** Seeded changes whose plan approval is checked for real. */
+  plans: Set<ChangeId>;
   board: { current?: CountingBoard };
   /** Chat read counters (`decorateChatService`, `decorateReferenceSearch`). */
   chat: ChatCounter;
@@ -136,7 +144,11 @@ function createHandles(): Handles {
       async () => (await appScope()).resolve(EventBusToken),
       systemIdGenerator,
     ),
-    gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
+    gates: createFixtureGates(async () => {
+      const scope = await appScope();
+      return gateStatusOf(scope.resolve(RequestsToken), () => scope.resolve(UnitsToken));
+    }),
+    plans: new Set(),
     clock: createFixtureClock(),
     board: {},
     chat: chatCounters(),
@@ -238,6 +250,7 @@ export function devFixtureAdapters(
     shapingSignals: handles.signals.shapings,
     gateStatus: handles.gates,
     gateConditions: noGateConditions,
+    decoratePlanApprovals: anyPlanExcept(handles.plans),
     unitsExitCheck: noUnitIssues,
     reviewsExitCheck: noUnitIssues,
     decorateBoardService: (service) => {

@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 import type { UnitContract } from "../domain/unit.ts";
 import type { UnitsTables } from "../store/schema.ts";
 import type {
+  BaseRunReports,
   BuildModeAdvisor,
   ChangeFacts,
   ChangeSpec,
@@ -34,6 +35,7 @@ export type UnitsServiceDeps = {
   readonly requests: UnitRequests;
   readonly reviews: UnitReviews;
   readonly answers: RequestAnswers;
+  readonly reports: BaseRunReports;
   readonly digest: (contract: UnitContract) => string;
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -48,7 +50,7 @@ export type { UnitsUnit };
 export const readRepo = (deps: UnitsServiceDeps): UnitRepository => deps.repos(deps.db);
 
 /** Repository bound to the unit's transaction. */
-export function unitRepo(deps: UnitsServiceDeps, uow: UnitsUnit): UnitRepository {
+export function unitRepo(deps: Pick<UnitsServiceDeps, "repos">, uow: UnitsUnit): UnitRepository {
   // Widened to the store type first: a `Transaction` does not narrow to fewer tables directly.
   const trx: Kysely<UnitsDb> = uow.trx;
   return deps.repos(trx);

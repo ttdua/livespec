@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { DeltaOperationArg } from "@livespec/mcp";
-import { formatChip, formatReference, type Reference } from "@livespec/references";
+import { formatChip, formatReference, parseReference, type Reference } from "@livespec/references";
 import type { ReferenceSearch, Resolution } from "@livespec/references/server";
 import { changeDraftsOf } from "../../../../apps/web/src/lib/server/composition/change-agent/delta.ts";
 import {
   changeDocumentReference,
   specDeltaReference,
+  unitPlanReference,
   withDraftReferences,
   type DraftSources,
 } from "../../../../apps/web/src/lib/server/composition/change-agent/draft-references.ts";
@@ -17,6 +18,7 @@ import {
   UserAnswersToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { addTerm, requestedGate, writeDrafts } from "./gate-support.ts";
+import { answerOf, planHarness, runsEnded, unitArg } from "./plan-support.ts";
 import {
   agentHarness,
   bindingOf,
@@ -27,7 +29,11 @@ import {
 } from "./support.ts";
 
 const harness = agentHarness();
-afterEach(() => harness.cleanUp());
+const plans = planHarness();
+afterEach(async () => {
+  await harness.cleanUp();
+  await plans.cleanUp();
+});
 
 async function writeDocument(w: AgentWorld, problem: string): Promise<Reference> {
   const written = await w.app.resolve(ChangesToken).writeDocument(w.changeId, { problem }, "agent");
@@ -47,6 +53,85 @@ const read = (w: AgentWorld, reference: Reference) =>
   call(w, "read_item", { reference: formatReference(reference) });
 
 describe("Drafts as references", () => {
+  test("Reading the plan", async () => {
+    const w = await plans.planning();
+    const written = await answerOf(w, "write_plan", {
+      units: [
+        unitArg("form", w.requirementId, { buildMode: "subagent", difficulty: "high" }),
+        unitArg("api", w.requirementId, { depends: ["form"], scenarios: [] }),
+      ],
+    });
+    await runsEnded(w);
+
+    const found = await call(w, "read_item", { reference: written.reference });
+
+    expect(found).toMatchObject({
+      outcome: "ok",
+      data: {
+        status: "current",
+        item: { title: "Plan of per-ip-cap", state: "draft", version: 1 },
+      },
+    });
+    expect(JSON.parse(JSON.stringify(found)).data.item.text).toBe(
+      [
+        [
+          "## 1. form",
+          "Difficulty: high",
+          "Tags: none",
+          "Build mode: subagent by main-agent",
+          `Covers: ${w.requirementId}`,
+          `Scenario: ${w.requirementId} Per-IP cap holds`,
+          "Files: src/limits/form.ts",
+          "Depends: none",
+          "Verify: bun test src/limits/form.test.ts",
+        ],
+        [
+          "## 2. api",
+          "Difficulty: low",
+          "Tags: none",
+          "Build mode: inline by rules",
+          `Covers: ${w.requirementId}`,
+          "Files: src/limits/api.ts",
+          "Depends: form",
+          "Verify: bun test src/limits/api.test.ts",
+        ],
+      ]
+        .map((lines) => lines.join("\n"))
+        .join("\n\n"),
+    );
+  });
+
+  test("a dropped unit is not read and a plan not written is missing", async () => {
+    const w = await plans.planning();
+    const search = w.app.resolve(ReferenceSearchToken);
+    const unwritten = await search.resolve(w.projectId, unitPlanReference(w.changeId, 1));
+    expect(unwritten.status).toBe("missing");
+    const both = ["form", "api"].map((name) => unitArg(name, w.requirementId));
+    await answerOf(w, "write_plan", { units: both });
+    const written = await answerOf(w, "write_plan", { units: both.slice(0, 1) });
+    await runsEnded(w);
+
+    const found = await call(w, "read_item", { reference: written.reference });
+
+    expect(JSON.stringify(found)).toContain("## 1. form");
+    expect(JSON.stringify(found)).not.toContain("api");
+  });
+
+  test("a plan of another project is missing", async () => {
+    const w = await plans.planning();
+    const written = await answerOf(w, "write_plan", {
+      units: [unitArg("form", w.requirementId)],
+    });
+    await runsEnded(w);
+    const reference = parseReference(String(written.reference));
+    if (!reference.ok) throw new Error("no reference");
+    const search = w.app.resolve(ReferenceSearchToken);
+
+    const found = await search.resolve(idOf("project", "other"), reference.value);
+
+    expect(found.status).toBe("missing");
+  });
+
   test("Reading the spec delta", async () => {
     const w = await harness.started();
     const capability = await answered(w, [
@@ -174,6 +259,7 @@ function recordingSearch() {
 }
 
 const sources: DraftSources = {
+  plans: { plan: async () => undefined, units: async () => [] },
   changes: {
     get: async () => ({
       id: CHANGE,

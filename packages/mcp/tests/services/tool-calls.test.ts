@@ -23,6 +23,11 @@ const binding = (role: SessionBinding["role"] = "main"): SessionBinding => ({
   taskId: "t1",
 });
 
+const TWO_ISSUES = [
+  { source: "gate", code: "gate-not-approved", message: "not approved" },
+  { source: "dependency", code: "dependency-not-merged", message: "not merged" },
+];
+
 function setup() {
   const checkSpy = mock(async () => ok(undefined));
   const lockedCheck = mock(async () => err({ message: "the plan is locked" }));
@@ -78,6 +83,14 @@ function setup() {
       roles: ["main"],
       args: v.strictObject({}),
       run: async () => err(domainError("not-found", "no such unit")),
+    }),
+    defineTool({
+      name: "incomplete",
+      description: "d",
+      roles: ["main"],
+      args: v.strictObject({}),
+      run: async () =>
+        err(domainError("phase-incomplete", "the phase is incomplete", { issues: TWO_ISSUES })),
     }),
     defineTool({
       name: "big",
@@ -222,6 +235,16 @@ describe("createToolCalls", () => {
       outcome: "failed",
       code: "not-found",
       message: "no such unit",
+    });
+  });
+
+  test("Details of a failure", async () => {
+    const { calls } = setup();
+    expect(await calls.call(binding(), "incomplete", {})).toEqual({
+      outcome: "failed",
+      code: "phase-incomplete",
+      message: "the phase is incomplete",
+      details: { issues: TWO_ISSUES },
     });
   });
 

@@ -47,9 +47,9 @@ function resolveLocal(from: string, raw: string): string | null {
   return null;
 }
 
-/** `@livespec/contracts` is pure (ids, results) and already used by shared client code; so are the root of `@livespec/references` (chips, kinds), not its `/server`, and `@livespec/durable-docs/references` (no runtime import), not the root or `/server` of durable docs; `@livespec/shapings/proposal` reaches no storage module. */
+/** `@livespec/contracts` is pure (ids, results) and already used by shared client code; so are the root of `@livespec/references` (chips, kinds), not its `/server`, and `@livespec/durable-docs/references` (no runtime import), not the root or `/server` of durable docs; `@livespec/shapings/proposal` and `@livespec/units/edits` reach no storage module. */
 const FORBIDDEN =
-  /^(bun:|node:|@livespec\/(?!(contracts(\/|$)|references$|durable-docs\/references$|shapings\/proposal$)))/;
+  /^(bun:|node:|@livespec\/(?!(contracts(\/|$)|references$|durable-docs\/references$|shapings\/proposal$|units\/edits$)))/;
 
 /**
  * Violations reachable from `entries` through relative and `#lib/` runtime imports: forbidden

@@ -31,6 +31,19 @@ export function inMemoryRequestRepositories(): () => RequestRepository {
       const id = keys.get(keyOf(projectId, key));
       return id === undefined ? undefined : requests.get(id);
     },
+    async byChangeKey(changeId, key) {
+      for (const [scoped, id] of keys) {
+        const found = requests.get(id);
+        if (
+          found !== undefined &&
+          changeOf(found) === changeId &&
+          scoped === keyOf(found.projectId, key)
+        ) {
+          return found;
+        }
+      }
+      return undefined;
+    },
     async openGate(kind, changeId, phaseId, iteration) {
       return select(
         (r) =>

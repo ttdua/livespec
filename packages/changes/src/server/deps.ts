@@ -16,6 +16,7 @@ import type {
   PackFlows,
   PhaseEntries,
   PhaseExitCheck,
+  PlanRevisions,
   ProjectRules,
   SpecDeltas,
   StatusSignalSource,
@@ -29,6 +30,7 @@ export type ChangesServiceDeps = {
   readonly projects: ProjectRules;
   readonly deltas: SpecDeltas;
   readonly gates: GateStatus;
+  readonly plans: PlanRevisions;
   readonly exitChecks: readonly PhaseExitCheck[];
   readonly signals: readonly StatusSignalSource[];
   readonly sessions: MainSessions;

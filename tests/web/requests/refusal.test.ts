@@ -20,6 +20,36 @@ describe("refusal of an answer", () => {
     });
   });
 
+  const planRefusal = (codes: readonly string[]) =>
+    answerRefusal(
+      {
+        code: "gate-conditions-unmet",
+        message: "domain text",
+        details: {
+          kind: "plan-gate",
+          code: "plan-not-ready",
+          details: { issues: codes.map((code) => ({ code, subject: "u-1" })) },
+        },
+      },
+      option,
+    );
+
+  test("Approval while a run is going", () => {
+    expect(planRefusal(["base-run-pending"])).toEqual({
+      path: undefined,
+      message: "The checks on the base are still running. Try again when they have ended.",
+    });
+  });
+
+  test("Approval of a plan with a gap", () => {
+    for (const codes of [["coverage-gap"], ["base-run-pending", "coverage-gap"], []]) {
+      expect(planRefusal(codes)).toEqual({
+        path: undefined,
+        message: "The plan cannot be approved as it is. Request changes to have it fixed.",
+      });
+    }
+  });
+
   test("changed content", () => {
     expect(refused("stale")).toEqual({
       path: "contentVersion",

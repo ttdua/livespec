@@ -137,7 +137,7 @@ Every tool call SHALL go through one dispatcher, which passes the caller's bindi
 - **THEN** the result is `refused` with message `the plan is locked`, and the handler does not run
 
 ### Requirement: Call results
-The dispatcher SHALL answer `ok` with the handler's data, or `failed` with the error code and message the handler returns. A state check or handler that throws MUST give `error` with a generic message that does not reveal the exception, and the exception MUST be logged at `error` level with the tool name.
+The dispatcher SHALL answer `ok` with the handler's data, or `failed` with the error code, the message and, when the handler gives them, the structured details. A state check or handler that throws MUST give `error` with a generic message that does not reveal the exception, and the exception MUST be logged at `error` level with the tool name.
 
 #### Scenario: Handler error result
 - **WHEN** a handler returns the error `not-found` with message `no such unit`
@@ -146,6 +146,10 @@ The dispatcher SHALL answer `ok` with the handler's data, or `failed` with the e
 #### Scenario: Handler throws
 - **WHEN** a handler throws `boom`
 - **THEN** the result is `error` with a message that does not contain `boom`, and an `error` log entry names the tool and holds `boom`
+
+#### Scenario: Details of a failure
+- **WHEN** a handler returns the error `phase-incomplete` with details holding two issues
+- **THEN** the result is `failed` with that code, its message and both issues as details
 
 ### Requirement: Tool call audit
 Every dispatched call, whatever its result, SHALL be recorded in the audit log with session id, project id, role, tool name (cut to 100 characters), result, error code if any, duration in milliseconds and time of call. The audit record MUST NOT contain argument values or results. A failure to write the audit record MUST be logged at `error` level and MUST NOT change the call's result.
@@ -191,7 +195,7 @@ The MCP HTTP handler SHALL serve the Model Context Protocol over streamable HTTP
 - **THEN** the server name is `livespec` and the listed tools are exactly those registered for `shaping`, with their JSON Schemas as input schemas
 
 ### Requirement: MCP call results
-Over MCP, an `ok` result SHALL be returned as text content holding the JSON of the data, plus structured content when the data is an object. Every other result SHALL be returned as an error result whose text names the result and its details.
+Over MCP, an `ok` result SHALL be returned as text content holding the JSON of the data, plus structured content when the data is an object. Every other result SHALL be returned as an error result whose text names the result and its details; the structured details a handler gave with a failure SHALL follow as JSON on a second line. The orchestrator SHALL give its model the same text.
 
 #### Scenario: Call over MCP
 - **WHEN** an MCP client with the token of a `main` session calls `search_project` with `{ "query": "cache" }`
@@ -200,6 +204,14 @@ Over MCP, an `ok` result SHALL be returned as text content holding the JSON of t
 #### Scenario: Refused call over MCP
 - **WHEN** an MCP client with the token of a `scout` session calls a tool registered for `reviewer` only
 - **THEN** the result is an error result whose text says the tool is unavailable
+
+#### Scenario: Failed call with details over MCP
+- **WHEN** a tool answers `failed` with code `phase-incomplete` and details
+- **THEN** the first line of the text is `failed: phase-incomplete: <message>` and the second is the JSON of the details
+
+#### Scenario: Failed call without details
+- **WHEN** a tool answers `failed` without details
+- **THEN** the text is one line
 
 ### Requirement: Shared read tools
 The package SHALL provide the tools `get_status`, `read_item`, `search_project` and `read_forge`, each allowed for every session role, each with a strict argument schema that refuses unknown keys. Each MUST read the project, and for `get_status` the subject, from the caller's binding only, so items of other projects are never reachable.

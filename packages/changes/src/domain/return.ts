@@ -20,14 +20,19 @@ import { enterPhase } from "./phase-entry.ts";
 
 type StartedState = Extract<ChangeState, { stage: "started" }>;
 
+/** A Stuck request of the iterations cap with its answer. */
+export type LatestStuck = Readonly<{
+  id: RequestId;
+  answer: "allowing" | "not-allowing" | "pending";
+}>;
+
 export type ReturnInput = Readonly<{
   phaseId: string;
   reason: string;
-  stuck?: "allowing" | "not-allowing" | "pending";
-  /** The Stuck request behind `stuck`; an allowing move records it so it cannot be reused. */
-  stuckRequestId?: RequestId;
-  /** A `stuck-raised` row exists since the last allowing return (the current episode). */
-  stuckAlreadyRaised: boolean;
+  /** The newest Stuck request of the cap at `capIterations`; absent when none was raised. */
+  latest?: LatestStuck;
+  /** The Stuck request the call names; ignored while the return is within the cap. */
+  named?: RequestId;
   /** Stuck requests already used to pass the cap; each one started a new budget. */
   spentEpisodes?: number;
 }>;
@@ -37,6 +42,7 @@ export type ReturnDecision =
   | {
       kind: "cap-reached";
       iterations: number;
+      /** The `stuck-raised` row with its event, for the caller to leave out when it is stored. */
       steps: readonly NewStep[];
       events: readonly DomainEvent[];
     };
@@ -58,6 +64,16 @@ function validate(state: StartedState, flow: Flow, input: ReturnInput) {
   return undefined;
 }
 
+/**
+ * The change iterations over every budget, which name the Stuck request of the cap; each used
+ * request (`spentEpisodes`) started a new budget. Rises with each used request, also at a cap of 0.
+ */
+export const capIterations = (
+  state: Pick<StartedState, "changeIterations">,
+  flow: Flow,
+  spentEpisodes: number,
+): number => spentEpisodes * Math.max(1, flow.changeIterations) + state.changeIterations;
+
 function capReached(
   change: Change,
   state: StartedState,
@@ -65,9 +81,7 @@ function capReached(
   input: ReturnInput,
   f: Facts,
 ): ReturnDecision {
-  // Total change iterations over every budget, so each episode raises its own request.
-  const iterations = (input.spentEpisodes ?? 0) * flow.changeIterations + state.changeIterations;
-  if (input.stuckAlreadyRaised) return { kind: "cap-reached", iterations, steps: [], events: [] };
+  const iterations = capIterations(state, flow, input.spentEpisodes ?? 0);
   return {
     kind: "cap-reached",
     iterations,
@@ -146,11 +160,10 @@ export function decideReturn(
   if (state.changeIterations + 1 <= flow.changeIterations) {
     return ok(move(change, state, flow, target, input, state.changeIterations + 1, f));
   }
-  if (input.stuck === "allowing") {
-    return ok(move(change, state, flow, target, input, 1, f, input.stuckRequestId));
-  }
-  if (input.stuck === "pending" || input.stuck === "not-allowing") {
+  const allowing = input.latest?.answer === "allowing" ? input.latest.id : undefined;
+  if (input.named !== undefined && input.named !== allowing) {
     return refuse("stuck-not-allowing", "the stuck request does not allow the return");
   }
+  if (allowing !== undefined) return ok(move(change, state, flow, target, input, 1, f, allowing));
   return ok(capReached(change, state, flow, input, f));
 }

@@ -7,7 +7,6 @@ type Input = Parameters<typeof decideReturn>[2];
 const input = (over: Partial<Input> = {}): Input => ({
   phaseId: "define",
   reason: "spec was wrong",
-  stuckAlreadyRaised: false,
   ...over,
 });
 const code = (r: ReturnType<typeof decideReturn>) => (r.ok ? r.value.kind : r.error.code);
@@ -91,79 +90,60 @@ describe("decideReturn", () => {
     expect(toBuild.change.state).toMatchObject({ leftPlan: true });
   });
 
-  test("cap reached raises stuck once", () => {
-    const c = startedAt("build", { state: { leftPlan: true, changeIterations: 3 } });
-    const first = decideReturn(c, FLOW, input(), facts());
-    if (!first.ok || first.value.kind !== "cap-reached") throw new Error("expected cap");
-    expect(first.value.iterations).toBe(3);
-    expect(first.value.steps.map((s) => s.kind)).toEqual(["stuck-raised"]);
-    expect(first.value.events[0]).toMatchObject({
-      type: "change.step-recorded",
-      payload: { step: "stuck-raised" },
-    });
-    const again = decideReturn(c, FLOW, input({ stuckAlreadyRaised: true }), facts());
-    if (!again.ok || again.value.kind !== "cap-reached") throw new Error("expected cap");
-    expect(again.value.steps).toEqual([]);
-    expect(again.value.events).toEqual([]);
-  });
-
-  test("an allowing answer moves and restarts the count at 1", () => {
+  describe("at the cap", () => {
     const c = startedAt("build", {
       iterations: { define: 1, build: 1 },
       state: { leftPlan: true, changeIterations: 3 },
     });
-    const m = moved(
-      decideReturn(c, FLOW, input({ stuck: "allowing", stuckAlreadyRaised: true }), facts()),
-    );
-    expect(m.change.state).toMatchObject({
-      changeIterations: 1,
-      phase: { phaseId: "define", iteration: 2 },
+    const newest = idOf("request", "stuck-2");
+    const other = idOf("request", "stuck-1");
+    type Outcome = ReturnType<typeof code>;
+    type Answer = NonNullable<Input["latest"]>["answer"];
+    const TABLE: readonly (readonly [Answer | "none", Outcome, Outcome | undefined, Outcome])[] = [
+      ["none", "cap-reached", undefined, "stuck-not-allowing"],
+      ["pending", "cap-reached", "stuck-not-allowing", "stuck-not-allowing"],
+      ["allowing", "moved", "moved", "stuck-not-allowing"],
+      ["not-allowing", "cap-reached", "stuck-not-allowing", "stuck-not-allowing"],
+    ];
+    for (const [answer, bare, own, foreign] of TABLE) {
+      const latest = answer === "none" ? {} : { latest: { id: newest, answer } };
+      const outcome = (named?: typeof newest) =>
+        code(decideReturn(c, FLOW, input({ ...latest, ...(named && { named }) }), facts()));
+      test(`newest request ${answer}`, () => {
+        expect(outcome()).toBe(bare);
+        if (own !== undefined) expect(outcome(newest)).toBe(own);
+        expect(outcome(other)).toBe(foreign);
+      });
+    }
+
+    test("the row and its event carry the iterations over every budget", () => {
+      const r = decideReturn(c, FLOW, input({ spentEpisodes: 2 }), facts());
+      if (!r.ok || r.value.kind !== "cap-reached") throw new Error("expected cap");
+      expect(r.value.iterations).toBe(9);
+      expect(r.value.steps).toMatchObject([{ kind: "stuck-raised", detail: "9" }]);
+      expect(r.value.events).toMatchObject([
+        { type: "change.step-recorded", payload: { step: "stuck-raised" } },
+      ]);
     });
+
+    for (const named of [undefined, newest]) {
+      test(`a move by ${named === undefined ? "a call without the id" : "its id"} restarts the count and records the request`, () => {
+        const latest = { id: newest, answer: "allowing" } as const;
+        const m = moved(decideReturn(c, FLOW, input({ latest, ...(named && { named }) }), facts()));
+        expect(m.change.state).toMatchObject({
+          changeIterations: 1,
+          phase: { phaseId: "define", iteration: 2 },
+        });
+        expect(m.steps).toMatchObject([{ kind: "phase-returned", detail: newest }]);
+      });
+    }
   });
 
-  test("an allowing move records the request it used on its row", () => {
-    const c = startedAt("build", { state: { leftPlan: true, changeIterations: 3 } });
-    const stuckRequestId = idOf("request", "stuck-1");
-    const m = moved(
-      decideReturn(
-        c,
-        FLOW,
-        input({ stuck: "allowing", stuckRequestId, stuckAlreadyRaised: true }),
-        facts(),
-      ),
-    );
-    expect(m.steps[0]).toMatchObject({ kind: "phase-returned", detail: stuckRequestId });
-  });
-
-  test("a move within the cap records no request", () => {
+  test("a named request is ignored within the cap and not recorded", () => {
     const c = startedAt("build", { state: { leftPlan: true, changeIterations: 1 } });
-    const stuckRequestId = idOf("request", "stuck-1");
-    const m = moved(decideReturn(c, FLOW, input({ stuck: "allowing", stuckRequestId }), facts()));
-    expect(m.steps[0]?.detail).toBeUndefined();
-  });
-
-  test("pending or not-allowing does not move", () => {
-    const c = startedAt("build", { state: { leftPlan: true, changeIterations: 3 } });
-    expect(
-      code(decideReturn(c, FLOW, input({ stuck: "pending", stuckAlreadyRaised: true }), facts())),
-    ).toBe("stuck-not-allowing");
-    expect(
-      code(
-        decideReturn(c, FLOW, input({ stuck: "not-allowing", stuckAlreadyRaised: true }), facts()),
-      ),
-    ).toBe("stuck-not-allowing");
-  });
-
-  test("stuck is ignored within the cap", () => {
-    const m = moved(
-      decideReturn(
-        startedAt("build", { state: { leftPlan: true, changeIterations: 1 } }),
-        FLOW,
-        input({ stuck: "not-allowing" }),
-        facts(),
-      ),
-    );
+    const m = moved(decideReturn(c, FLOW, input({ named: idOf("request", "stuck-1") }), facts()));
     expect(m.change.state).toMatchObject({ changeIterations: 2 });
+    expect(m.steps[0]?.detail).toBeUndefined();
   });
 
   test("cap comes from the flow", () => {

@@ -4,6 +4,7 @@ import type { InlineComment, NewRequest } from "@livespec/requests";
 import { requirementTarget } from "#lib/features/define-gate/domain.ts";
 import type { RequestScenario } from "../schemas/request-seed.ts";
 import { createChange, moveTo, unwrap, type StepContext } from "./board-seed-steps.ts";
+import { seedPlan, type PlanScenario } from "./plan-seed.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
 import {
   draftEvidence,
@@ -203,15 +204,36 @@ async function seedGate(ctx: Ctx, writeDrafts: WriteDrafts = smallDrafts): Promi
   });
 }
 
+const seedPlanGate =
+  (scenario: PlanScenario): Seed =>
+  async (ctx) => {
+    const plan = await seedPlan(ctx.ports, ctx, scenario);
+    return openRequest(ctx, "plan-gate", {
+      ask: "Approve the plan of the per-IP cap?",
+      whyNow: "The build starts from it",
+      evidence: [await changeReference(ctx), ...plan, await citedReference(ctx)],
+      ifNotAnswered: { blocking: true, onLater: "The change waits" },
+    });
+  };
+
 /** A gate of a kind without a view of its own. */
-async function seedPlanGate(ctx: Ctx): Promise<RequestId> {
-  return openRequest(ctx, "plan-gate", {
-    ask: "Approve the plan of the per-IP cap?",
-    whyNow: "The build starts from it",
+const seedShipGate: Seed = async (ctx) =>
+  openRequest(ctx, "ship-gate", {
+    ask: "Ship the per-IP cap?",
+    whyNow: "The build is done",
     evidence: [await citedReference(ctx)],
     ifNotAnswered: { blocking: true, onLater: "The change waits" },
   });
-}
+
+/** A question that cites the requirement and an ended session of the change. */
+const seedSessionQuestion: Seed = async (ctx) => {
+  const session = await ctx.ports.storeSession(ctx.projectId, ctx.changeId);
+  const evidence: Reference[] = [
+    await citedReference(ctx),
+    { kind: "session", id: session, version: 1 },
+  ];
+  return openRequest(ctx, "question", headerQuestion(evidence));
+};
 
 type GateComments = (ctx: Ctx) => Promise<InlineComment[]>;
 
@@ -297,7 +319,7 @@ async function seedLarge(ctx: Ctx): Promise<RequestId> {
 
 type ChangeScenario = Exclude<RequestScenario, ShapingScenario>;
 
-const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build"; seed: Seed }> = {
+const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build" | "ship"; seed: Seed }> = {
   question: { phase: "build", seed: (ctx) => seedQuestion(ctx) },
   "not-blocking": { phase: "build", seed: (ctx) => seedQuestion(ctx, false) },
   "needs-notes": { phase: "build", seed: seedNeedsNotes },
@@ -311,7 +333,12 @@ const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build"; seed: 
   withdrawn: { phase: "build", seed: seedWithdrawn },
   small: { phase: "build", seed: seedSmall },
   large: { phase: "build", seed: seedLarge },
-  "plan-gate": { phase: "plan", seed: seedPlanGate },
+  "plan-gate": { phase: "plan", seed: seedPlanGate("plan-gate") },
+  "plan-gate-gap": { phase: "plan", seed: seedPlanGate("plan-gate-gap") },
+  "plan-gate-large": { phase: "plan", seed: seedPlanGate("plan-gate-large") },
+  "plan-gate-limits": { phase: "plan", seed: seedPlanGate("plan-gate-limits") },
+  "question-session": { phase: "build", seed: seedSessionQuestion },
+  "ship-gate": { phase: "ship", seed: seedShipGate },
 };
 
 /** The specs of `seedSpecs` with every delta applied, so the cited requirement is not locked. */

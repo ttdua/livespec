@@ -55,13 +55,19 @@ const WAKING: readonly EventType[] = [
   "shaping.step-recorded",
   "change.step-recorded",
   "doc.delta-changed",
+  "verify.started",
+  "verify.finished",
 ];
 
 describe("request item source", () => {
   test("loads the ask as plain text with the loaded version", async () => {
     const h = await setupRequests();
     try {
-      const views = createRequestViews({ requests: h.service, answers: createUserAnswers(h.deps) });
+      const views = createRequestViews({
+        progressOf: async () => "",
+        requests: h.service,
+        answers: createUserAnswers(h.deps),
+      });
       const source = createRequestItemSource(views, h.bus);
       const ask = `Keep ${formatChip("Per-IP cap", doc())}?`;
       const id: RequestId = must(await h.service.open(question({}, { ask }))).id;
@@ -82,7 +88,7 @@ describe("request item source", () => {
     try {
       const answers = createUserAnswers(h.deps);
       const source = createRequestItemSource(
-        createRequestViews({ requests: h.service, answers }),
+        createRequestViews({ progressOf: async () => "", requests: h.service, answers }),
         h.bus,
       );
       const id: RequestId = must(await h.service.open(question())).id;
@@ -106,7 +112,11 @@ describe("request item source", () => {
   test.each(["request/", "", "nope"])("the id %p is not found", async (id) => {
     const h = await setupRequests();
     try {
-      const views = createRequestViews({ requests: h.service, answers: createUserAnswers(h.deps) });
+      const views = createRequestViews({
+        progressOf: async () => "",
+        requests: h.service,
+        answers: createUserAnswers(h.deps),
+      });
       const source = createRequestItemSource(views, h.bus);
 
       expect(await source.load(id)).toBeNull();

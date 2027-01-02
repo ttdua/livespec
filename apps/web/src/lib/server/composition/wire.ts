@@ -121,11 +121,12 @@ import {
 import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { forgeItemSource } from "@livespec/forge-items";
 import {
+  type PlanApprovals,
   requestItemSource,
   type DefineGateConditions,
   type ReviewFindings,
 } from "@livespec/requests";
-import { unitItemSource, type UnitReviews } from "@livespec/units";
+import { sqliteUnitRepositories, unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
@@ -212,6 +213,7 @@ import {
 import { lateResolver } from "./late-resolver.ts";
 import { guardedProjectUnitsOf, holderSourcesOf } from "./guarded-projects.ts";
 import { phaseEntriesOf } from "./phase-entries.ts";
+import { planRevisionsOf } from "./change-units.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
@@ -338,6 +340,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;
+  /** Wraps the plan approval bound to the answer's transaction; absent → the units check. */
+  decoratePlanApprovals?: (real: PlanApprovals) => PlanApprovals;
   /** Per-unit review state the unit statuses read; absent → the reviews service's unit reviews. */
   unitReviews?: UnitReviews;
   /** Absent → the count of waiting requests. */
@@ -428,6 +432,7 @@ export function wireApp(a: AppAdapters): Scope {
       projects: projectRulesOf(r.resolve(ProjectsToken)),
       deltas: specDeltasOf(r.resolve(DurableDocsToken)),
       ...requestAdaptersOf(r, a),
+      plans: planRevisionsOf(sqliteUnitRepositories(r.resolve(StoreToken))),
       exitChecks: [
         a.unitsExitCheck ?? unitsExitCheck(r),
         a.reviewsExitCheck ?? reviewsExitCheck(r),
@@ -647,6 +652,7 @@ export function wireApp(a: AppAdapters): Scope {
           {
             changes: sqliteChangeRepositories(r.resolve(StoreToken)),
             docs: r.resolve(DurableDocsToken),
+            plans: sqliteUnitRepositories(r.resolve(StoreToken)),
           },
         );
         return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
@@ -943,6 +949,7 @@ export function wireApp(a: AppAdapters): Scope {
       a,
     ),
     a,
+    changesDepsOf,
   ).build();
   late.attach(scope);
   return scope;

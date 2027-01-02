@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2027-01-02T06:38:05.420Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on button \"Close\" in \"Approve the plan of the per-IP cap?\"",
+        "target": {
+          "role": "button",
+          "name": "Close",
+          "within": "Approve the plan of the per-IP cap?"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-plan-gate.journey.ts::Editing%20the%20classification%20%2F%20Edits%20survive%20closing",
+      "targetId": "journeys",
+      "instructionDigest": "665aebce7ae7c2483e9f841a418fd62b87f88be7dfdcbf98268719f229deed1f",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Escape; the request dialog closed and the screen returned to the Projects list.",
+    "startPath": "/?d=request:01a2d51e-856b-7082-8686-b36b79f091e7",
+    "endPath": "/",
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Approve the plan of the per-IP cap?"
+      },
+      {
+        "role": "link",
+        "name": "Approve the plan of the per-IP cap?"
+      },
+      {
+        "text": "Plan gate"
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "per-ip-cap"
+      },
+      {
+        "text": "phase plan"
+      },
+      {
+        "text": "Plan"
+      },
+      {
+        "text": "asked just now"
+      }
+    ],
+    "endWaitMs": 12301,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

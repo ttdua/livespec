@@ -36,7 +36,7 @@ describe("requestAmendment", () => {
         reason: "the test moved",
         sessionId: SESSION,
         key: `amend:${CHANGE}:form:1`,
-        planVersion: before + 1,
+        unitVersion: 1,
         id: amendment.requestId,
       },
     ]);

@@ -26,6 +26,7 @@ import {
   FakeDefineGateConditions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
+  FakePlanApprovals,
   FakeReviewFindings,
   FakeReviewedShapings,
   RecordingAnswerDrafts,
@@ -119,6 +120,7 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     conditions: new FakeDefineGateConditions(),
+    plans: new FakePlanApprovals(),
     inputs: new RecordingRequestInputs(),
     askers: new FakeAskerSessions(),
     mainSessions: new FakeMainSessionOf(),
@@ -304,7 +306,7 @@ export async function raiseStuckStored(h: Harness, cap: IterationStuck): Promise
     raiseIterationStuckInUnit(h.deps, unit, cap),
   );
   await publishAfterCommit(h.bus, events, h.logger);
-  return value;
+  return value.id;
 }
 
 /** Withdraws directly, bypassing the lifecycle. */

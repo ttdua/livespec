@@ -71,7 +71,10 @@ const raise = (units: ChangeUnits, changeId = C) =>
 describe("Stuck requests of changeUnitsOf", () => {
   test("raising in the transaction stores the request of the change", async () => {
     const h = await setup();
-    const { value: id, events } = await raise(h.units);
+    const { value, events } = await raise(h.units);
+    const { id } = value;
+    expect(value.was).toBe("first");
+    expect((await raise(h.units)).value).toEqual({ id, was: "stored" });
     expect(await h.requests.get(id)).toMatchObject({
       kind: "stuck",
       projectId: P,
@@ -100,13 +103,13 @@ describe("Stuck requests of changeUnitsOf", () => {
 });
 
 describe("stuckRequestsOf", () => {
-  test("the answer is the one stored for that change and request", async () => {
+  test("latest is the newest request stored for that change and count", async () => {
     const id = idOf("request", "r-1");
     const stuck = stuckRequestsOf({
-      stuckAnswer: async (changeId, requestId) =>
-        changeId === C && requestId === id ? "allowing" : "not-allowing",
+      iterationStuck: async (changeId, iterations) =>
+        changeId === C && iterations === 3 ? { id, answer: "allowing" } : undefined,
     });
-    expect(await stuck.answer({ changeId: C, id })).toBe("allowing");
-    expect(await stuck.answer({ changeId: idOf("change", "c-2"), id })).toBe("not-allowing");
+    expect(await stuck.latest({ changeId: C, iterations: 3 })).toEqual({ id, answer: "allowing" });
+    expect(await stuck.latest({ changeId: C, iterations: 6 })).toBeUndefined();
   });
 });

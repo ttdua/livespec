@@ -2,8 +2,8 @@ import { domainError, err, ok, type ChangeId, type Result, type UnitId } from "@
 import { mergeTags, needsAdvice, type AdvisedBuildMode } from "../domain/classification.ts";
 import { checkContracts } from "../domain/contract.ts";
 import { refuse, type UnitsRefusal } from "../domain/decision.ts";
-import type { ChangeInfo } from "../domain/facts.ts";
-import { writePlanRefusal, type WritePlanFacts } from "../domain/plan.ts";
+import type { ChangeInfo, PlanState } from "../domain/facts.ts";
+import { planStateRefusal, writePlanRefusal, type WritePlanFacts } from "../domain/plan.ts";
 import type { PlannedUnit, Unit } from "../domain/unit.ts";
 import { parsePlannedUnits } from "../validate/validate-plan.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
@@ -39,12 +39,17 @@ async function adviseBuildModes(
   stored: readonly Unit[],
   planned: readonly PlannedUnit[],
   ids: ReadonlyMap<string, UnitId>,
+  digests: ReadonlyMap<string, string>,
 ): Promise<ReadonlyMap<string, AdvisedBuildMode>> {
   const storedByName = new Map(stored.map((u) => [u.name, u]));
   const advice = new Map<string, AdvisedBuildMode>();
+  const storedCount = stored.filter((u) => !u.dropped).length;
   for (const p of planned) {
     const unitId = ids.get(p.name);
-    if (unitId === undefined || !needsAdvice(p, storedByName.get(p.name))) continue;
+    const digest = digests.get(p.name);
+    if (unitId === undefined || digest === undefined) continue;
+    const same = { digest, unitCount: planned.length, storedCount };
+    if (!needsAdvice(p, storedByName.get(p.name), same)) continue;
     const answer = await deps.advisor.decide({
       projectId: change.projectId,
       changeId,
@@ -61,9 +66,21 @@ async function adviseBuildModes(
 const invalidPlan = (issues: readonly { path: string; message: string }[]) =>
   refuse("invalid-plan", "the plan is invalid", { issues });
 
+/** Whether the gate of the current phase iteration is approved, as read outside the write. */
+async function planStateOf(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+  { phase }: ChangeInfo,
+): Promise<PlanState> {
+  if (phase === undefined) return "left-plan";
+  const approved = await deps.gates.approved(changeId, phase.id, phase.iteration);
+  return approved ? "approved" : "writable";
+}
+
 /**
- * Gathers a plan write outside any unit, refusing in spec order: change state, then the shape
- * and contracts of every unit, then a failing change branch read; the advisor runs last.
+ * Gathers a plan write outside any unit, refusing in spec order: change state, then an approved
+ * gate, then the shape and contracts of every unit, then a failing change branch read; the advisor
+ * runs last.
  */
 export async function gatherWritePlan(
   deps: UnitsServiceDeps,
@@ -74,6 +91,8 @@ export async function gatherWritePlan(
   const change = await deps.changes.get(changeId);
   const allowed = writePlanRefusal(state.plan, change);
   if (!allowed.ok) return allowed;
+  const open = planStateRefusal(await planStateOf(deps, changeId, allowed.value));
+  if (!open.ok) return open;
   const parsed = parsePlannedUnits(raw);
   if (!parsed.ok) return invalidPlan(parsed.error);
   const planned = parsed.value;
@@ -86,6 +105,7 @@ export async function gatherWritePlan(
   const head = await deps.workspace.changeHead(changeId);
   if (!head.ok) return err(domainError("workspace-failed", head.error.message));
   const { byName, newIds } = assignIds(deps, state.units, planned);
+  const digests = new Map(planned.map((p) => [p.name, deps.digest(p)]));
   const advisor = await adviseBuildModes(
     deps,
     allowed.value,
@@ -93,8 +113,8 @@ export async function gatherWritePlan(
     state.units,
     planned,
     byName,
+    digests,
   );
-  const digests = new Map(planned.map((p) => [p.name, deps.digest(p)]));
   return ok({
     planned,
     f: { changeId, change, spec, advisor, digests, newIds, baseSha: head.value },

@@ -35,6 +35,9 @@ export type IterationStuck = Readonly<{
   reason: string;
 }>;
 
+/** The newest Stuck request of the change-iterations cap and how it was answered. */
+export type IterationStuckState = Readonly<{ id: RequestId; answer: StuckAnswer }>;
+
 export type OpenBlocking = Readonly<{ requestId: RequestId; ask: string }>;
 
 /** Every request command but the user's answers, which live in `@livespec/requests/user`. */
@@ -51,6 +54,8 @@ export type RequestsService = {
   gateRequested(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
   gateState(changeId: ChangeId, phaseId: string, iteration: number): Promise<GateState>;
   stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
+  /** The newest Stuck request of the iterations cap for that count; `undefined` when none was raised. */
+  iterationStuck(changeId: ChangeId, iterations: number): Promise<IterationStuckState | undefined>;
   openBlockingByChange(
     projectId: ProjectId,
   ): Promise<ReadonlyMap<ChangeId, readonly OpenBlocking[]>>;
@@ -59,7 +64,7 @@ export type RequestsService = {
 /** The narrow view the changes adapters take. */
 export type RequestQueries = Pick<
   RequestsService,
-  "gateApproved" | "gateRequested" | "stuckAnswer" | "openBlockingByChange"
+  "gateApproved" | "gateRequested" | "stuckAnswer" | "iterationStuck" | "openBlockingByChange"
 >;
 
 type Run<V, C extends string> = (span: Span) => Async<V, C>;
@@ -122,6 +127,10 @@ function queriesOf(deps: RequestsServiceDeps): RequestQueries & Pick<RequestsSer
     stuckAnswer: (changeId, id) =>
       read("stuckAnswer", { "change.id": changeId, "request.id": id }, () =>
         queries.stuckAnswer(deps, changeId, id),
+      ),
+    iterationStuck: (changeId, iterations) =>
+      read("iterationStuck", { "change.id": changeId }, () =>
+        queries.iterationStuck(deps, changeId, iterations),
       ),
     openBlockingByChange: (projectId) =>
       read("openBlockingByChange", { "project.id": projectId }, () =>

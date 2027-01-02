@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-31T06:28:32.052Z",
+  "createdAt": "2027-01-02T04:24:37.949Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Submit answer\" in \"Approve the plan of the per-IP cap?\"",
+        "summary": "tap button \"Submit answer\" in \"Ship the per-IP cap?\"",
         "target": {
           "role": "button",
           "name": "Submit answer",
-          "within": "Approve the plan of the per-IP cap?"
+          "within": "Ship the per-IP cap?"
         }
       }
     ],
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Submit answer. The request is now marked Answered with the Approve outcome.",
-    "startPath": "/?d=request:01a2cac8-8ee6-764c-89d3-56d6a824a29a",
-    "endPath": "/?d=request:01a2cac8-8ee6-764c-89d3-56d6a824a29a",
+    "summary": "Clicked Submit answer. The request is now marked Answered with the response Approve.",
+    "startPath": "/?d=request:01a2d4a3-d472-7646-b76f-5e4ea9cbc278",
+    "endPath": "/?d=request:01a2d4a3-d472-7646-b76f-5e4ea9cbc278",
     "endAnchors": [
       {
         "role": "heading",
@@ -57,7 +57,7 @@
         "states": ["checked"]
       },
       {
-        "text": "Plan gate passes"
+        "text": "Ship gate passes"
       },
       {
         "role": "radio",
@@ -73,7 +73,7 @@
         "text": "Notes"
       }
     ],
-    "endWaitMs": 12795,
+    "endWaitMs": 13015,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

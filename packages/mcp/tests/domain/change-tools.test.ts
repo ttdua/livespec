@@ -8,11 +8,18 @@ import {
   type MainAgentTool,
 } from "../../src/domain/change-tools.ts";
 
-const DRAFTING: readonly MainAgentTool[] = [
+const FREEZABLE: readonly MainAgentTool[] = [
   "write_change_document",
   "edit_spec_delta",
+  "write_plan",
   "request_gate",
 ];
+const KINDS_OF: Partial<Record<MainAgentTool, readonly PhaseKind[]>> = {
+  write_change_document: ["specify"],
+  edit_spec_delta: ["specify"],
+  write_plan: ["plan"],
+  request_gate: ["specify", "plan"],
+};
 const WHILE_PAUSED: readonly MainAgentTool[] = [
   "reply_to_request",
   "acknowledge_message",
@@ -42,8 +49,10 @@ function expected(tool: MainAgentTool, s: ChangeToolState): string | undefined {
     return s.stage === "closed" ? "the change is closed" : "the change is not started";
   }
   if (s.paused && !WHILE_PAUSED.includes(tool)) return "the change is paused";
-  if (!DRAFTING.includes(tool)) return undefined;
-  if (s.phase.kind !== "specify") return `${tool} is not allowed in a ${s.phase.kind} phase`;
+  if (!FREEZABLE.includes(tool)) return undefined;
+  if (KINDS_OF[tool]?.includes(s.phase.kind) !== true) {
+    return `${tool} is not allowed in a ${s.phase.kind} phase`;
+  }
   if (tool === "request_gate" && s.phase.gate === "self") return "this phase has no gate";
   return s.gateApproved ? "the gate of this iteration is approved" : undefined;
 }
@@ -58,16 +67,19 @@ const specifying = (
 });
 
 describe("main agent tool rules", () => {
-  test("names the eight main agent tools", () => {
+  test("names the eleven main agent tools", () => {
     expect([...MAIN_AGENT_TOOLS].toSorted()).toEqual([
       "acknowledge_message",
       "ask_question",
       "edit_spec_delta",
       "hand_back_message",
+      "next_phase",
       "reply_to_request",
       "report_progress",
       "request_gate",
+      "return_to_phase",
       "write_change_document",
+      "write_plan",
     ]);
   });
 
@@ -89,7 +101,7 @@ describe("main agent tool rules", () => {
 
   test("Approved gate freezes the drafts", () => {
     const approved = specifying({ gateApproved: true });
-    for (const tool of DRAFTING) {
+    for (const tool of ["write_change_document", "edit_spec_delta", "request_gate"] as const) {
       expect(changeToolRefusal(tool, approved)).toBe("the gate of this iteration is approved");
     }
   });
@@ -101,9 +113,23 @@ describe("main agent tool rules", () => {
     expect(changeToolRefusal("edit_spec_delta", ungated)).toBeUndefined();
   });
 
+  test("Approved Plan gate closes the plan", () => {
+    const approved: Started = {
+      stage: "started",
+      paused: false,
+      phase: { id: "plan", kind: "plan", iteration: 1, gate: "escalating" },
+      gateApproved: true,
+    };
+    for (const tool of ["write_plan", "request_gate"] as const) {
+      expect(changeToolRefusal(tool, approved)).toBe("the gate of this iteration is approved");
+    }
+    expect(changeToolRefusal("next_phase", approved)).toBeUndefined();
+  });
+
   test("Paused change", () => {
     const paused = specifying({ paused: true });
     expect(changeToolRefusal("ask_question", paused)).toBe("the change is paused");
+    expect(changeToolRefusal("next_phase", paused)).toBe("the change is paused");
     expect(changeToolRefusal("reply_to_request", paused)).toBeUndefined();
   });
 });

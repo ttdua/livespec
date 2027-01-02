@@ -11,7 +11,7 @@ import { chatCalls, chatMergeChange, chatPost } from "./support/chat-seed.ts";
 import { openAnswered } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { discussionList, region, requirementChip } from "./support/requests-dialog.ts";
-import { seedRequest } from "./support/requests-seed.ts";
+import { driveRequest, seedRequest, type SeededRequest } from "./support/requests-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { failAll, gateRequests, topDialog } from "./support/timelines-dialog.ts";
 import {
@@ -147,10 +147,14 @@ test("Chip the page already held shows the current state", async ({ agent, conte
 async function measureReview(
   launch: WebFixtures["launch"],
   setup: WebScreen,
-  scenario: "define-gate" | "define-gate-large" | "shaping-review",
+  scenario:
+    "define-gate" | "define-gate-large" | "shaping-review" | "plan-gate" | "plan-gate-large",
   ready: (screen: WebScreen) => Promise<void>,
+  prepare?: (seeded: SeededRequest) => Promise<void>,
 ) {
-  const { ids } = await seedRequest(setup, scenario);
+  const seeded = await seedRequest(setup, scenario);
+  await prepare?.(seeded);
+  const { ids } = seeded;
   const before = (await chatCalls(setup)).resolveMany;
   const session = await launch({ name: scenario });
   try {
@@ -208,6 +212,36 @@ test("Shaping review reads its content once", async ({ launch, screen }) => {
   expect(review.count("getShapingReview")).toBe(1);
   expect(review.count("previewNames")).toBeLessThanOrEqual(1);
   for (const [batch, sent] of Object.entries(review.batches)) {
+    expect(sent, batch).toBeLessThanOrEqual(1);
+  }
+});
+
+test("Small and large plan", async ({ launch, screen }) => {
+  const small = await measureReview(
+    launch,
+    screen,
+    "plan-gate",
+    async (page) => {
+      await expect(inDialog(page, "api")).toBeVisible();
+      await expect(inDialog(page, "form")).toHaveCount(0);
+    },
+    // Leaves the plan of one unit.
+    ({ projectId, ids }) =>
+      driveRequest(screen, {
+        projectId,
+        requestId: ids["request"] ?? "",
+        step: { kind: "write-plan", edit: "remove-unit" },
+      }),
+  );
+  const large = await measureReview(launch, screen, "plan-gate-large", async (page) => {
+    await expect(inDialog(page, "unit-20")).toBeVisible();
+    await expect(inDialog(page, "Coverage")).toContainText("Rule 12 case 5");
+  });
+  expect(large.fixed).toEqual(small.fixed);
+  expect(small.count("getPlanGate")).toBe(1);
+  expect(large.count("getPlanGate")).toBe(1);
+  expect(large.batches).toEqual(small.batches);
+  for (const [batch, sent] of Object.entries(large.batches)) {
     expect(sent, batch).toBeLessThanOrEqual(1);
   }
 });

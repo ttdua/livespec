@@ -4,6 +4,7 @@ import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { ToolResultEntry } from "@earendil-works/pi-durable";
 import { idOf } from "@livespec/contracts";
+import { toToolResult } from "../../src/runtime/tool-bridge.ts";
 import { P1 } from "../testing/testbed.ts";
 import { setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 
@@ -14,6 +15,18 @@ afterEach(async () => {
 });
 
 describe("tool bridge", () => {
+  test("Failed call with details over MCP: the model gets the same text", () => {
+    const failed = {
+      outcome: "failed",
+      code: "phase-incomplete",
+      message: "the phase is incomplete",
+      details: { issues: ["a"] },
+    } as const;
+    expect(toToolResult(failed).output).toEqual([
+      { type: "text", text: 'failed: phase-incomplete: the phase is incomplete\n{"issues":["a"]}' },
+    ]);
+  });
+
   test("Tool call is audited", async () => {
     kit = await setupRuntime();
     const message = await kit.user("Please reply to me", "k1");

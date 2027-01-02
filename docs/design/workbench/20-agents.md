@@ -1048,7 +1048,7 @@ compute the compatibility between them.
 |---|---|---|---|
 | Shaping | fixed profile (investigation, specification, verification, writing) + tags of the sources | code | — |
 | Change | the shaping brief: implementation areas, UI, data, security, size | shaping agent, through the brief tool | Shaping review |
-| Unit | its files and kind (rules), plus the main agent's plan | code + main agent, through `plan_units` | Plan gate |
+| Unit | its files and kind (rules), plus the main agent's plan | code + main agent, through `write_plan` | Plan gate |
 | Session | the work item's needs + the session kind's needs (table above) | code | the launch dialog (override) |
 
 Each need has a weight: `core` (1.0) or `useful` (0.5). Each work item also has

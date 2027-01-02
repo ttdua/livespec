@@ -126,7 +126,7 @@ still be closed.
 **Who builds each unit** (`inline` = the main agent, `subagent` = an
 implementer subagent), decided per unit when the plan is written:
 
-1. The main agent may set it for a unit in `plan_units`; then it stands.
+1. The main agent may set it for a unit in `write_plan`; then it stands.
 2. For every unit left open, the application asks the **decider** (Jev, then the
    fallback deciders) with the unit's profile, the main session's model and
    its fit for the unit, and the main session's context usage. No extra tool for
@@ -136,8 +136,26 @@ implementer subagent), decided per unit when the plan is written:
    model does not fit the unit; else inline.
 
 The result is shown on the Plan gate as the selected value, marked with who
-proposed it (main agent, Jev, rules); the user changes any unit before
-approving.
+proposed it (the agent, the decider, the rules); the user changes any unit
+before approving, and an edited build mode is proposed by the user.
+
+### Writing and approving the plan
+
+- `write_plan` writes the whole plan at once: units are matched by name, a unit
+  left out is dropped, and one `Verify` run per unit starts on the base.
+- The Plan gate can be asked once no check but `size-limits` fails. Approving
+  stores the user's edits and closes the plan in one step.
+- **A closed plan** stays closed for the iteration of the phase: writing it
+  again is refused. A return to `plan` or `define` opens it in the new
+  iteration. Leaving `plan` locks it.
+- **Messages.** The main agent never has to poll for what it waits for:
+
+| Wait | Message to the main session |
+|---|---|
+| base runs still going when `write_plan` or `request_gate` ended | one, after the last run, with each unit's outcome |
+| change paused | at Resume: read the status; call a held `next_phase` again |
+| `next_phase` held by a dependency | when the last one is merged |
+| Plan gate | the answer to the request, with the edits |
 
 ### Worktrees
 

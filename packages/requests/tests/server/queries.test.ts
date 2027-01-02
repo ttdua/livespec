@@ -117,6 +117,61 @@ describe("stuckAnswer", () => {
   });
 });
 
+describe("iterationStuck", () => {
+  const raise = (iterations: number, reason = "Tests keep failing") =>
+    raiseStuckStored(h, {
+      projectId: P1,
+      changeId: C1,
+      changeVersion: 1,
+      origin: { phaseId: "build", phaseKind: "build", iteration: 4 },
+      iterations,
+      reason,
+    });
+  const newest = () => h.service.iterationStuck(C1, 4);
+
+  test("Stuck raised once", async () => {
+    expect(await newest()).toBeUndefined();
+    const first = await raise(4);
+    const second = await raise(4);
+    expect(second).toBe(first);
+    expect(await newest()).toEqual({ id: first, answer: "pending" });
+    await answerStored(h, first, "continue");
+    expect(await newest()).toEqual({ id: first, answer: "allowing" });
+    expect(await raise(4)).toBe(first);
+  });
+
+  test("Stuck raised again after stop", async () => {
+    const first = await raise(4);
+    await answerStored(h, first, "stop");
+    expect(await newest()).toEqual({ id: first, answer: "not-allowing" });
+    const second = await raise(4, "Still failing");
+    expect(second).not.toBe(first);
+    expect((await h.repo().get(second))?.content.whyNow).toBe("Still failing");
+    expect(await newest()).toEqual({ id: second, answer: "pending" });
+  });
+
+  test("Stuck request of a unit", async () => {
+    const unitStuck = must(
+      await h.service.open(
+        question({
+          kind: "stuck",
+          key: "stuck:unit:u1",
+          subject: { kind: "change", changeId: C1 },
+        }),
+      ),
+    );
+    await answerStored(h, unitStuck.id, "a");
+    expect(await newest()).toBeUndefined();
+  });
+
+  test("the request of another count or change is not reported", async () => {
+    await raise(5);
+    expect(await newest()).toBeUndefined();
+    await raise(4);
+    expect(await h.service.iterationStuck(C2, 4)).toBeUndefined();
+  });
+});
+
 test("openBlockingByChange lists open blocking requests not awaiting a revision", async () => {
   const hard = must(await h.service.open(question({}, { ask: "hard" })));
   must(

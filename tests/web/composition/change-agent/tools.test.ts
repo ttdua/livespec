@@ -47,7 +47,7 @@ describe("Main agent tools in the app", () => {
     const w = await harness.started();
     const registry = w.app.resolve(ToolRegistryToken);
     const names = (role: "main" | "shaping") => registry.list(role).map((t) => t.name);
-    expect(names("main")).toHaveLength(12);
+    expect(names("main")).toHaveLength(15);
     expect(names("shaping")).not.toContain("edit_spec_delta");
   });
 });

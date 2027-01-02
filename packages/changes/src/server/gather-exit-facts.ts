@@ -1,19 +1,26 @@
 import { domainError, err, ok, type ChangeId } from "@livespec/contracts";
 import type { Change, ChangeState, ExitIssue, Flow, FlowPhase } from "../domain/change.ts";
+import { isWaitIn, unmergedOf } from "../domain/dependencies.ts";
 import type { ExitFacts } from "../domain/exit-issues.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
-import type { ProjectRuleValues } from "./ports.ts";
+import type { ChangeRepository, ProjectRuleValues } from "./ports.ts";
 import type { ChangeResult } from "./run-command.ts";
 
 export const NO_FLOW: Flow = { phases: [], changeIterations: 0 };
 
 type Started = Extract<ChangeState, { stage: "started" }>;
 
-export type PhaseFacts = Readonly<{ flow: Flow; exit: ExitFacts }>;
+export type PhaseFacts = Readonly<{
+  flow: Flow;
+  exit: ExitFacts;
+  /** The plan's revision before the exit checks ran; absent without a plan. */
+  planRevision: number | undefined;
+}>;
 
 /** Facts of a change that is not started: every decision refuses it before reading them. */
 const IDLE: PhaseFacts = {
   flow: NO_FLOW,
+  planRevision: undefined,
   exit: {
     hasDelta: false,
     gateApproved: false,
@@ -23,6 +30,7 @@ const IDLE: PhaseFacts = {
     unmerged: [],
     checkIssues: [],
     waitRecorded: false,
+    isPlanRevised: false,
   },
 };
 
@@ -49,16 +57,10 @@ export async function projectRules(
 
 /** Dependencies of the change that are not merged (unknown and abandoned ones included). */
 export async function unmergedDependencies(
-  deps: ChangesServiceDeps,
+  repo: ChangeRepository,
   change: Change,
 ): Promise<readonly ChangeId[]> {
-  const stored = await readRepo(deps).byIds(change.dependsOn);
-  const merged = new Set(
-    stored
-      .filter((c) => c.state.stage === "closed" && c.state.outcome.kind === "merged")
-      .map((c) => c.id),
-  );
-  return change.dependsOn.filter((id) => !merged.has(id));
+  return unmergedOf(change, await repo.byIds(change.dependsOn));
 }
 
 async function checkIssues(
@@ -73,11 +75,8 @@ async function checkIssues(
 }
 
 async function waitRecorded(deps: ChangesServiceDeps, change: Change, state: Started) {
-  const { phaseId, iteration } = state.phase;
   const steps = await readRepo(deps).timeline(change.id);
-  return steps.some(
-    (s) => s.kind === "dependency-wait" && s.phaseId === phaseId && s.iteration === iteration,
-  );
+  return steps.some((step) => isWaitIn(step, state.phase));
 }
 
 async function exitFacts(
@@ -95,9 +94,10 @@ async function exitFacts(
     escalated: await deps.gates.escalated(change.id, phaseId, iteration),
     planGate: rules.planGate,
     dependencyBlock: rules.dependencyBlock,
-    unmerged: await unmergedDependencies(deps, change),
+    unmerged: await unmergedDependencies(readRepo(deps), change),
     checkIssues: await checkIssues(deps, change, phase, iteration),
     waitRecorded: await waitRecorded(deps, change, state),
+    isPlanRevised: false,
   };
 }
 
@@ -115,8 +115,10 @@ export async function gatherExitFacts(
   if (!flow.ok) return flow;
   const rules = await projectRules(deps, change);
   if (!rules.ok) return rules;
+  const planRevision = await deps.plans.current(change.id);
   return ok({
     flow: flow.value,
+    planRevision,
     exit: await exitFacts(deps, change, state, flow.value, rules.value),
   });
 }

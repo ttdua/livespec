@@ -1,6 +1,9 @@
 import type { PhaseExitCheck } from "@livespec/changes";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import {
+  type BuildMode,
+  type CapabilityTag,
+  type Difficulty,
   idOf,
   type ChangeId,
   type DocId,
@@ -26,7 +29,6 @@ import { sessionsMigrations } from "@livespec/session-pool";
 import { file, skillMd } from "@livespec/skills/testing";
 import { openStore, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { UnitsService } from "@livespec/units";
 import {
   AppSettingsToken,
   ChangesToken,
@@ -52,10 +54,12 @@ type PackOptions = {
   readonly loops?: Readonly<Record<string, number>>;
   /** Checks of the review phase; none by default. */
   readonly reviewChecks?: readonly string[];
+  /** Gate of the plan phase; `self` by default. */
+  readonly planGate?: "human" | "escalating";
 };
 
 /** Self-gated define, plan (only the red-on-base check), build and review phases. */
-const unitsManifest = ({ loops = {}, reviewChecks = [] }: PackOptions) => `name: units
+const unitsManifest = ({ loops = {}, reviewChecks = [], planGate }: PackOptions) => `name: units
 phases:
 ${[
   ["define", "specify", "[]"],
@@ -66,7 +70,7 @@ ${[
   .map(
     ([id, kind, checks]) => `  - id: ${id}
     kind: ${kind}
-    gate: self
+    gate: ${id === "plan" ? (planGate ?? "self") : "self"}
     checks: ${checks}
     skills:
       main:
@@ -110,6 +114,7 @@ export type World = {
 
 type Parts = Pick<World, "git" | "verify" | "ids" | "mains"> & {
   readonly unitsExitCheck?: PhaseExitCheck;
+  readonly knownSecrets?: () => readonly string[];
 };
 
 /** The app over `store`; disposing it closes that connection. */
@@ -132,6 +137,9 @@ function wire(store: Store, { git, verify, ids, mains, ...opts }: Parts) {
   });
   return { app, bus };
 }
+
+/** A new app on the database of `w` with nothing resolved yet; the caller disposes it. */
+export const unstartedApp = (w: World): Scope => wire(openStore<AppDatabase>(w.storePath), w).app;
 
 /** Installs the pack `units`. */
 export async function installUnitsPack(app: Scope, options: PackOptions = {}): Promise<void> {
@@ -156,9 +164,12 @@ export async function useUnitsPack(app: Scope, projectId: ProjectId): Promise<vo
 export async function setup({
   loops = {},
   modules = [],
+  planGate,
   ...opts
 }: {
   unitsExitCheck?: PhaseExitCheck;
+  knownSecrets?: () => readonly string[];
+  planGate?: PackOptions["planGate"];
   loops?: Readonly<Record<string, number>>;
   /** Migration sets besides those the wired app needs. */
   modules?: readonly ModuleMigrations[];
@@ -176,7 +187,7 @@ export async function setup({
   await startUnits(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
-  await installUnitsPack(app, { loops });
+  await installUnitsPack(app, { loops, ...(planGate === undefined ? {} : { planGate }) });
   const projects = app.resolve(ProjectsToken);
   const added = await projects.add({
     repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
@@ -231,15 +242,17 @@ export async function buildWorld(options: Parameters<typeof setup>[0]): Promise<
   return formInBuild(await setup(options));
 }
 
+/** The classification the plan write of `form` gives. */
+type Classified = {
+  readonly difficulty?: Difficulty;
+  readonly tags?: readonly CapabilityTag[];
+  readonly buildMode?: BuildMode;
+};
+
 /** Brings a new change of `w` to `build` with the locked plan of unit `form`. */
-export async function formInBuild(
-  w: World,
-  classified: Parameters<UnitsService["classify"]>[2] = {},
-): Promise<Planned> {
+export async function formInBuild(w: World, classified: Classified = {}): Promise<Planned> {
   const { changeId, requirementId } = await changeInPlan(w);
-  await writeForm(w, changeId, requirementId);
-  const patched = await w.app.resolve(UnitsToken).classify(changeId, "form", classified);
-  if (!patched.ok) throw new Error(patched.error.code);
+  await writeForm(w, changeId, requirementId, classified);
   const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
   if (!moved.ok) throw new Error(moved.error.code);
   const units = w.app.resolve(UnitsToken);
@@ -337,7 +350,12 @@ export async function openChangeWorktree(w: World): Promise<void> {
 }
 
 /** Writes unit `form` and waits for its base run to finish. */
-export async function writeForm(w: World, changeId: ChangeId, requirementId: DocId) {
+export async function writeForm(
+  w: World,
+  changeId: ChangeId,
+  requirementId: DocId,
+  classified: Classified = {},
+) {
   const units = w.app.resolve(UnitsToken);
   const written = await units.writePlan(
     changeId,
@@ -350,6 +368,7 @@ export async function writeForm(w: World, changeId: ChangeId, requirementId: Doc
         files: ["src/form.ts"],
         depends: [],
         verify: VERIFY,
+        ...classified,
       },
     ],
     { actor: "agent" },

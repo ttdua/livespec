@@ -28,7 +28,7 @@ const mergeCommit = (sha: string): CommitInfo => ({
 let h: Harness;
 
 async function plan(...names: string[]): Promise<UnitId[]> {
-  const view = must(await h.service.writePlan(CHANGE, rawPlan(...names), { actor: "agent" }));
+  const { view } = must(await h.service.writePlan(CHANGE, rawPlan(...names), { actor: "agent" }));
   h.setPhase("build");
   return view.units.map((u) => u.id);
 }
@@ -92,7 +92,7 @@ async function planDependent(): Promise<UnitId[]> {
     rawUnit("api", { verify: "bun test api.test.ts" }),
     rawUnit("form", { verify: "bun test form.test.ts", depends: ["api"] }),
   ];
-  const view = must(await h.service.writePlan(CHANGE, units, { actor: "agent" }));
+  const { view } = must(await h.service.writePlan(CHANGE, units, { actor: "agent" }));
   h.setPhase("build");
   await h.service.lock(CHANGE);
   return view.units.map((u) => u.id);
@@ -523,7 +523,7 @@ describe("attempt events and the budget", () => {
     expect(versions).toHaveLength(2 + 10);
     const version = (await h.repo().plan(CHANGE))!.version;
     expect(versions.at(-1)).toBe(version);
-    expect(h.requests.stuck[0]).toMatchObject({ planVersion: version, unitName: "form" });
+    expect(h.requests.stuck[0]).toMatchObject({ unitVersion: 1, unitName: "form" });
   });
 
   test("Failed Stuck request records no round", async () => {

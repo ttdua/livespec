@@ -9,6 +9,7 @@ export {
   FakeMainSessions,
   FakePackFlows,
   FakePhaseEntries,
+  FakePlanRevisions,
   FakeProjectRules,
   FakeSpecDeltas,
   FakeStatusSignals,

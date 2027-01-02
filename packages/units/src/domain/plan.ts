@@ -1,5 +1,5 @@
 import { ok, type Result, type UnitId } from "@livespec/contracts";
-import { classificationOf, mergeTags, type AdvisedBuildMode } from "./classification.ts";
+import { classificationOf, type AdvisedBuildMode } from "./classification.ts";
 import { canonicalContract, checkContracts } from "./contract.ts";
 import {
   bump,
@@ -10,9 +10,10 @@ import {
   withoutLock,
   type Decided,
   type FollowUp,
+  type NextPlan,
   type UnitsRefusal,
 } from "./decision.ts";
-import type { ChangeInfo, SpecFacts } from "./facts.ts";
+import type { ChangeInfo, PlanState, SpecFacts } from "./facts.ts";
 import { withoutStuck } from "./stuck.ts";
 import type { PlannedUnit, Unit, UnitPlan } from "./unit.ts";
 
@@ -63,6 +64,7 @@ function matchUnits(
       id,
       changeId: f.changeId,
       name: p.name,
+      version: old?.version ?? 1,
       position,
       contract: {
         covers: p.covers,
@@ -100,6 +102,22 @@ export function writePlanRefusal(
   return active;
 }
 
+/**
+ * The refusal of a write of a plan that is closed by its approval, or whose change was closed,
+ * paused or left the phase.
+ */
+export function planStateRefusal(state: PlanState): Result<PlanState, UnitsRefusal> {
+  if (state === "approved") {
+    return refuse("gate-approved", "the Plan gate of this phase iteration is approved");
+  }
+  if (state === "closed") return refuse("change-closed", "the change is closed");
+  if (state === "paused") return refuse("change-paused", "the change is paused");
+  if (state === "left-plan") {
+    return refuse("wrong-phase", "the plan is written in a phase of kind plan");
+  }
+  return ok(state);
+}
+
 /** Write the whole plan; matched by name, dropped units restored, left-out units dropped. */
 export function decideWritePlan(
   plan: UnitPlan | undefined,
@@ -117,7 +135,7 @@ export function decideWritePlan(
   if (issues.length > 0) return refuse("invalid-plan", "the plan is invalid", { issues });
 
   const units = matchUnits(stored, planned, f);
-  const base: UnitPlan = plan ?? {
+  const base: NextPlan = plan ?? {
     changeId: f.changeId,
     projectId: change.projectId,
     changeName: change.name,
@@ -135,40 +153,9 @@ export function decideWritePlan(
         return before === undefined || !sameUnit(before, u);
       }),
       followUps,
+      opensReport: true,
     }),
   );
-}
-
-export type ClassifyPatch = {
-  readonly difficulty?: Unit["classification"]["difficulty"];
-  readonly tags?: Unit["classification"]["tags"];
-  readonly buildMode?: Unit["classification"]["buildMode"];
-};
-
-/** Replace the given classification fields; a build mode edit is by `user`. */
-export function decideClassify(
-  plan: UnitPlan | undefined,
-  units: readonly Unit[],
-  name: string,
-  patch: ClassifyPatch,
-  f: { readonly change: ChangeInfo | undefined },
-): Decided {
-  const active = requireActiveChange(f.change);
-  if (!active.ok) return active;
-  if (plan?.lock) return refuse("plan-locked", "the plan is locked");
-  const unit = units.find((u) => u.name === name && !u.dropped);
-  if (!plan || !unit) return refuse("unit-not-found", `no unit "${name}" in the plan`);
-  const c = unit.classification;
-  const next: Unit = {
-    ...unit,
-    classification: {
-      difficulty: patch.difficulty ?? c.difficulty,
-      tags: patch.tags ? mergeTags(patch.tags, unit.contract.files) : c.tags,
-      buildMode: patch.buildMode ?? c.buildMode,
-      buildModeBy: patch.buildMode ? "user" : c.buildModeBy,
-    },
-  };
-  return ok(decision({ plan: bump(plan), units: [next] }));
 }
 
 /** Lock on the first phase after plan: copy each digest to its locked digest. */

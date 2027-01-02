@@ -1,60 +1,27 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, isRecord, type ChangeId, type SessionId } from "@livespec/contracts";
-import type { Scope } from "@livespec/di";
-import { connectMcpClient } from "../../../../packages/mcp/tests/testing/http-client.ts";
+import { idOf, isRecord } from "@livespec/contracts";
 import { requirement } from "../../../../apps/web/src/lib/features/dev-fixture/server/specs-seed.ts";
-import { createHandle } from "../../../../apps/web/src/lib/server/composition/request.ts";
-import { serveMcp } from "../../../../apps/web/src/lib/server/mcp/serve.ts";
 import {
   ChangesToken,
   DurableDocsToken,
-  InputQueueToken,
   RequestsToken,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { requestScope } from "../../support/helpers.ts";
-import { bearerOf, until } from "../../support/sessions.ts";
-import { holderOf, stateOf } from "../support/restarts.ts";
-import { agentHarness, userAnswers, type AgentWorld } from "./support.ts";
+import { holderOf } from "../support/restarts.ts";
+import {
+  agentHarness,
+  agentOf,
+  closeAgents,
+  settled,
+  userAnswers,
+  type Agent,
+  type Running,
+} from "./support.ts";
 
 const harness = agentHarness();
-const clients: Awaited<ReturnType<typeof connectMcpClient>>[] = [];
 afterEach(async () => {
-  for (const client of clients.splice(0)) await client.close();
+  await closeAgents();
   await harness.cleanUp();
 });
-
-/** The app, the change and the agent of one main session. */
-type Running = Pick<AgentWorld, "app" | "port" | "projectId" | "changeId">;
-
-/** The main session's agent: an MCP client with the token the pool gave it, on the app's handler. */
-async function agentOf({ app, port }: Running, sessionId: SessionId) {
-  const handle = createHandle(() => app);
-  const client = await connectMcpClient(
-    (request) =>
-      handle({
-        event: { locals: {}, request, route: { id: "/mcp" } },
-        resolve: (e) => serveMcp({ locals: { scope: requestScope(e) }, request: e.request }),
-      }),
-    bearerOf(port.requestOf(sessionId)),
-  );
-  clients.push(client);
-  const answerOf = async (name: string, args: Record<string, unknown>) => {
-    const result = await client.callTool({ name, arguments: args });
-    const first: unknown = Array.isArray(result.content) ? result.content[0] : undefined;
-    if (!isRecord(first) || typeof first.text !== "string") throw new Error("no text content");
-    return { failed: result.isError === true, text: first.text, data: result.structuredContent };
-  };
-  return {
-    answerOf,
-    async ok(name: string, args: Record<string, unknown> = {}) {
-      const answer = await answerOf(name, args);
-      if (answer.failed || !isRecord(answer.data)) throw new Error(answer.text);
-      return answer.data;
-    },
-  };
-}
-
-type Agent = Awaited<ReturnType<typeof agentOf>>;
 
 const GATE = { ask: "Approve the spec?", whyNow: "Define is done", ifLater: "It waits" };
 const NOTES = "Name the limit";
@@ -104,18 +71,6 @@ const draftsOf = async ({ app, projectId, changeId }: Running) => ({
   document: await app.resolve(ChangesToken).document(changeId),
   delta: await app.resolve(DurableDocsToken).draft(projectId, changeId),
 });
-
-const unreadOf = (app: Scope, sessionId: SessionId) =>
-  app.resolve(InputQueueToken).list({ sessionId }, { states: ["queued", "delivered"] });
-
-/** Ends the session's turns until it is idle and has read every Input. */
-async function settled({ app, port }: Running, changeId: ChangeId, sessionId: SessionId) {
-  await until(async () => {
-    const state = await stateOf(app, changeId, sessionId);
-    if (state === "running") port.finishTurn(sessionId);
-    return state === "idle" && (await unreadOf(app, sessionId)).length === 0;
-  }, "every Input read");
-}
 
 describe("Main agent tools in the app", () => {
   test("From Start to an approved Define gate", async () => {

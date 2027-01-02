@@ -6,7 +6,7 @@ import type {
   VerifyRunRequest,
   VerifyTarget,
 } from "@livespec/repo-git";
-import type { UnitRepository, VerifyRunListing, VerifyRuns } from "@livespec/units";
+import type { Unit, UnitRepository, VerifyRunListing, VerifyRuns } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
 
 /** The runner's timeout for unit, change and base runs. */
@@ -98,6 +98,22 @@ function listingOf(run: VerifyRun, command: string): VerifyRunListing {
     : { ...base, state: "finished", result: resultOf(run) };
 }
 
+/**
+ * The runner's runs as the units module reads them; a command stored redacted is shown as the
+ * unit command it came from.
+ */
+export function verifyListingsOf(
+  runs: readonly VerifyRun[],
+  units: readonly Pick<Unit, "contract">[],
+  secrets: readonly string[],
+): readonly VerifyRunListing[] {
+  const commandOf = commandMatcher(
+    units.map((u) => u.contract.verify),
+    secrets,
+  );
+  return runs.map((run) => listingOf(run, commandOf(run.command)));
+}
+
 /** Unit, change and base Verify runs through the Verify runner, by change id. */
 export function verifyRunsOf(deps: VerifyRunsDeps): VerifyRuns {
   const { refs, runner } = deps;
@@ -137,12 +153,7 @@ export function verifyRunsOf(deps: VerifyRunsDeps): VerifyRuns {
     },
     list: async (changeId: ChangeId) => {
       const runs = await runner.list({ changeId });
-      const units = await deps.units.units(changeId);
-      const commandOf = commandMatcher(
-        units.map((u) => u.contract.verify),
-        deps.knownSecrets(),
-      );
-      return runs.map((run) => listingOf(run, commandOf(run.command)));
+      return verifyListingsOf(runs, await deps.units.units(changeId), deps.knownSecrets());
     },
   };
 }

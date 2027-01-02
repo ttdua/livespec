@@ -94,6 +94,8 @@ export function planToRow(plan: UnitPlan): UnitPlanTable {
     project_id: plan.projectId,
     change_name: plan.changeName,
     version: plan.version,
+    revision: plan.revision,
+    revised_at: plan.revisedAt.getTime(),
     base_sha: plan.baseSha ?? null,
     lock:
       plan.lock === undefined ? null : JSON.stringify({ ...plan.lock, at: plan.lock.at.getTime() }),
@@ -109,6 +111,8 @@ export function rowToPlan(row: UnitPlanTable): UnitPlan {
     projectId: storedId("project", owner, row.project_id),
     changeName: row.change_name,
     version: row.version,
+    revision: row.revision,
+    revisedAt: new Date(row.revised_at),
     ...(row.base_sha === null ? {} : { baseSha: row.base_sha }),
     ...(lock === undefined ? {} : { lock: { ...lock, at: new Date(lock.at) } }),
   };
@@ -119,6 +123,7 @@ export function unitToRow(unit: Unit): UnitTable {
     id: unit.id,
     change_id: unit.changeId,
     name: unit.name,
+    version: unit.version,
     position: unit.position,
     contract: JSON.stringify(unit.contract),
     classification: JSON.stringify(unit.classification),
@@ -141,6 +146,7 @@ export function rowToUnit(row: UnitTable): Unit {
     id: storedId("unit", owner, row.id),
     changeId: storedId("change", owner, row.change_id),
     name: row.name,
+    version: row.version,
     position: row.position,
     contract: contractOf(owner, parseStoredJson(ContractSchema, row.contract, `${owner} contract`)),
     classification,

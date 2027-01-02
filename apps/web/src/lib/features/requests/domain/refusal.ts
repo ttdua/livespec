@@ -1,3 +1,4 @@
+import { isRecord } from "@livespec/contracts";
 import type { RequestErrorCode } from "@livespec/requests";
 import { parseChoice, type Choice } from "./choice.ts";
 
@@ -19,7 +20,15 @@ export const REFUSAL_COPY = {
   noAsker: "No agent can revise this request.",
   notSent: "Your answer was not sent. Try again.",
   messageNotSent: "Your message was not sent. Try again.",
+  unmetPlan: "The plan cannot be approved as it is. Request changes to have it fixed.",
+  runsGoing: "The checks on the base are still running. Try again when they have ended.",
 } as const;
+
+/** What an approval of a Plan gate that fails with these issue codes is told. */
+export const planRefusalText = (codes: readonly unknown[]): string =>
+  codes.length > 0 && codes.every((code) => code === "base-run-pending")
+    ? REFUSAL_COPY.runsGoing
+    : REFUSAL_COPY.unmetPlan;
 
 /** The fields of the answer form a refusal can belong to. */
 export type AnswerField = "choice" | "ownAnswer" | "notes" | "contentVersion";
@@ -50,6 +59,15 @@ type Refused = Readonly<{
   details?: Readonly<Record<string, unknown>>;
 }>;
 
+/** The codes of the plan issues a refused approval names. */
+function issueCodes(details: Readonly<Record<string, unknown>>): readonly unknown[] {
+  const inner = details["details"];
+  const issues: unknown = isRecord(inner) ? inner["issues"] : undefined;
+  return Array.isArray(issues)
+    ? issues.map((issue: unknown) => (isRecord(issue) ? issue["code"] : undefined))
+    : [];
+}
+
 /** How the dialog shows the service's refusal of an answer with `choice`. */
 export function answerRefusal(error: Refused, choice: Choice): AnswerRefusal {
   if (error.code === "stale" && error.details?.["reason"] === "names") {
@@ -63,6 +81,9 @@ export function answerRefusal(error: Refused, choice: Choice): AnswerRefusal {
     return error.details?.["reason"] === "proposal"
       ? { path: undefined, message: REFUSAL_COPY.notSent }
       : invalidAnswer(choice);
+  }
+  if (error.code === "gate-conditions-unmet" && error.details?.["kind"] === "plan-gate") {
+    return { path: undefined, message: planRefusalText(issueCodes(error.details)) };
   }
   const message =
     error.code === "shaping-refused"

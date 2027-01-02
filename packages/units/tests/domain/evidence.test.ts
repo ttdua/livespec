@@ -16,7 +16,7 @@ import { deriveStatus } from "../../src/domain/status.ts";
 import type { Receipt, Unit, UnitPlan, UnitsErrorCode } from "../../src/domain/unit.ts";
 
 const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
-const build = changeInfo({ phase: { id: "build", kind: "build", iteration: 1 } });
+const build = changeInfo({ phase: { id: "build", kind: "build", iteration: 1, checks: [] } });
 const ctx: Ctx = {
   now: new Date(9),
   eventId: () => idOf("event", "e1"),
@@ -58,7 +58,9 @@ describe("start refusals in spec order", () => {
     ["change-paused", state({ change: changeInfo({ paused: true }) })],
     [
       "wrong-phase",
-      state({ change: changeInfo({ phase: { id: "review", kind: "review", iteration: 1 } }) }),
+      state({
+        change: changeInfo({ phase: { id: "review", kind: "review", iteration: 1, checks: [] } }),
+      }),
     ],
     ["plan-not-locked", state({ plan: planOf() })],
     ["unit-not-found", state({ unit: undefined })],
@@ -125,7 +127,9 @@ describe("decideStart", () => {
     );
   });
   test("Start outside build", () => {
-    const review = changeInfo({ phase: { id: "review", kind: "review", iteration: 1 } });
+    const review = changeInfo({
+      phase: { id: "review", kind: "review", iteration: 1, checks: [] },
+    });
     expect(code(start(verifyRun("red"), state({ change: review })))).toBe("wrong-phase");
   });
 });

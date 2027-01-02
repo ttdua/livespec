@@ -10,7 +10,7 @@ import type { Amendment, Unit } from "../../src/domain/unit.ts";
 
 const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
 const build = changeInfo({
-  phase: { id: "build", kind: "build", iteration: 1 },
+  phase: { id: "build", kind: "build", iteration: 1, checks: [] },
   pastPlan: true,
 });
 const form = unitOf("form", { lockedDigest: "d-form" });

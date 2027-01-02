@@ -21,6 +21,7 @@ import {
   FakeDefineGateConditions,
   FakeEvidenceResolver,
   FakeMainSessionOf,
+  FakePlanApprovals,
   FakeReviewFindings,
   FakeReviewedShapings,
   RecordingAnswerDrafts,
@@ -45,6 +46,7 @@ async function setupIndexed() {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     conditions: new FakeDefineGateConditions(),
+    plans: new FakePlanApprovals(),
   };
   const deps = {
     db,
