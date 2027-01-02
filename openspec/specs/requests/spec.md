@@ -114,7 +114,7 @@ A request SHALL accept an optional agent briefing as a list of claims, each with
 - **THEN** it is open, the first claim is `supported` and the second `unsupported`
 
 ### Requirement: Opening a request
-`open` MUST refuse a `shaping-review` with `owned-by-shaping` before anything else: only its Shaping opens it, through `openInUnit`, which accepts it. For every request that is not refused this way the idempotency key SHALL be checked first. A gate request MUST be refused with `gate-already-open` while a gate request of the same kind, change, phase and iteration is open. A Define gate MUST be refused with `gate-approved` when one of the same change, phase and iteration was approved, because the approval froze what it covers; this is checked in the transaction that stores the request. A valid request SHALL be stored open in round 1 with revision 1 and version 1, its asking session recorded, and SHALL publish `request.opened` with the request id, kind and its change or Shaping id after commit. Opening with an idempotency key already used in the project SHALL return the stored request and publish nothing.
+`open` MUST refuse a `shaping-review` with `owned-by-shaping` before anything else: only its Shaping opens it, through `openInUnit`, which accepts it. For every request that is not refused this way the idempotency key SHALL be checked first. A gate request MUST be refused with `gate-already-open` while a gate request of the same kind, change, phase and iteration is open. A Define or Plan gate MUST be refused with `gate-approved` when one of the same kind, change, phase and iteration was approved, because the approval froze what it covers; this is checked in the transaction that stores the request. A valid request SHALL be stored open in round 1 with revision 1 and version 1, its asking session recorded, and SHALL publish `request.opened` with the request id, kind and its change or Shaping id after commit. Opening with an idempotency key already used in the project SHALL return the stored request and publish nothing.
 
 #### Scenario: One gate per phase iteration
 - **WHEN** a Define gate is open for change `c1`, `define`, iteration 1 and another Define gate with the same origin is opened
@@ -139,6 +139,10 @@ A request SHALL accept an optional agent briefing as a list of claims, each with
 #### Scenario: Shaping review is not opened by the service
 - **WHEN** a valid Shaping review about Shaping `s-1` is given to `open`, once without a key and once with the key of a stored review
 - **THEN** both results are `owned-by-shaping`, nothing is stored and no event is published
+
+#### Scenario: Plan gate after its approval
+- **WHEN** the Plan gate of `plan` iteration 1 is approved and another one is opened for iteration 1 and for iteration 2
+- **THEN** the first is refused with `gate-approved` and the second opens
 
 ### Requirement: Gate refused with open review findings
 Opening a Define gate request SHALL ask the `ReviewFindings` port for the spec review findings, and a Plan gate request for the plan review findings, of the request's change, phase and iteration; the port decides which findings count (the reviews adapter counts every iteration of the phase and reports a running review as an open finding). When that review ran and any of its findings is open, the request MUST be refused with `open-findings` listing those findings. When no such review ran, the gate MUST NOT be blocked. Approving a Define or Plan gate SHALL check the findings again and MUST be refused with `open-findings` the same way. Reading a gate request SHALL return every finding of that review with its disposition, one of `fixed`, `rejected`, `moved-to-change`, `new-change` or `needs-shaping` (a rebuttal is evidence on a finding, not a disposition).
@@ -194,7 +198,7 @@ Answer, Request changes and the user's discussion messages SHALL be offered only
 - **THEN** it reports both files
 
 ### Requirement: Answering a request
-Answering SHALL take an option id, optional notes and inline comments, for a Shaping review also the reviewed proposal, and the content version. It MUST be refused, checked in this order, with `invalid-answer` when the option id is missing, an own answer has empty text, the chosen option requires notes and the notes are empty, or a request other than a Shaping review is given a reviewed proposal, `request-closed` when the request is answered or withdrawn, `awaiting-revision` after Request changes until the asker revises it, `unknown-option` for an option id the request does not have, `stale` as above, `open-findings` for a gate as above, `gate-conditions-unmet` when a Define gate is approved while the `DefineGateConditions` port reports that its content can no longer be asked for (with the port's code, message and reasons as details; the gate MUST stay open and the user SHALL still be able to request changes), and `shaping-refused` for a Shaping review (see "Shaping review decides its Shaping"). A recommended option MUST NOT be applied without the user's choice: there is no default answer. A question that allows an own answer SHALL accept the option id `own` with its non-empty text. "Answer later" is not an answer: it records nothing. The answer SHALL record the actor `user`. A successful answer SHALL close the round as answered, store the answer, publish `request.answered` with the request id and option id, store with the answer the outbox effect of one `answer` Input with the choice, the notes and the inline comments for the asker (see "Inputs reach the asker"), except for a Shaping review, whose approval ends the Shaping and its session and MUST store no Input, and clear the request's draft after commit; a refused answer MUST keep the draft.
+Answering SHALL take an option id, optional notes and inline comments, for a Shaping review also the reviewed proposal and for a Plan gate the edits of the plan, and the content version. It MUST be refused, checked in this order, with `invalid-answer` when the option id is missing, an own answer has empty text, the chosen option requires notes and the notes are empty, or a request other than a Shaping review or a Plan gate is given a proposal or edits, `request-closed` when the request is answered or withdrawn, `awaiting-revision` after Request changes until the asker revises it, `unknown-option` for an option id the request does not have, `stale` as above, `open-findings` for a gate as above, `gate-conditions-unmet` when a Define gate is approved while the `DefineGateConditions` port reports that its content can no longer be asked for, or a Plan gate while "Plan approval port" refuses it (with the port's code, message and reasons as details; the gate MUST stay open and the user SHALL still be able to request changes), and `shaping-refused` for a Shaping review (see "Shaping review decides its Shaping"). A recommended option MUST NOT be applied without the user's choice: there is no default answer. A question that allows an own answer SHALL accept the option id `own` with its non-empty text. "Answer later" is not an answer: it records nothing. The answer SHALL record the actor `user`. A successful answer SHALL close the round as answered, store the answer, publish `request.answered` with the request id and option id, store with the answer the outbox effect of one `answer` Input with the choice, the notes and the inline comments for the asker (see "Inputs reach the asker"), except for a Shaping review, whose approval ends the Shaping and its session and MUST store no Input, and clear the request's draft after commit; a refused answer MUST keep the draft.
 
 #### Scenario: Answer moves the request
 - **WHEN** the user answers option `a` of an open question with notes
@@ -225,7 +229,7 @@ Answering SHALL take an option id, optional notes and inline comments, for a Sha
 - **THEN** the result is `gate-conditions-unmet` naming `invalid-docs` and the issue, the gate is still open, no Input is stored, and a Request changes succeeds
 
 #### Scenario: Conditions of other requests
-- **WHEN** a question, a Plan gate and a Ship gate are answered with a recording conditions port
+- **WHEN** a question, a Plan gate and a Ship gate are answered with a recording `DefineGateConditions` port
 - **THEN** each is answered and the port received no call
 
 #### Scenario: Comments of an approval reach the asker
@@ -383,7 +387,7 @@ The service SHALL list the open requests of a project that do not await a revisi
 - **THEN** its row's answer holds that text
 
 ### Requirement: Gate and Stuck queries for changes
-The service SHALL report a gate approved for a change, phase and iteration only when a gate request with that origin is answered `approve`, and a phase iteration escalated when a Plan gate request with that origin exists in any state. The package SHALL raise the Stuck request of the change-iterations cap inside the caller's transaction (see "Request writes inside a caller's transaction"), idempotently per change and iteration count from the change's origin, the iteration count and the return reason given by the caller, with the ask naming the cap, the reason as why now, the change as evidence, the options `continue` (allows the return) and `stop`, and blocking if not answered. The service SHALL report its answer as `allowing` (answered `continue`), `not-allowing` (answered `stop` or withdrawn) or `pending` (open). A withdrawn Plan gate SHALL still count as escalated for its iteration. It SHALL report, per change of a project, its open blocking requests as `open-request` status reasons with the ask as detail.
+The service SHALL report a gate approved for a change, phase and iteration only when a gate request with that origin is answered `approve`, and a phase iteration escalated when a Plan gate request with that origin exists in any state. The package SHALL raise the Stuck request of the change-iterations cap inside the caller's transaction (see "Request writes inside a caller's transaction"), idempotently per change and iteration count while the newest one is open or answered `continue`, and as a new request once it was answered `stop` or withdrawn, from the change's origin, the iteration count and the return reason given by the caller, with the ask naming the cap, the reason as why now, the change as evidence, the options `continue` (allows the return) and `stop`, and blocking if not answered. The service SHALL report the newest request of a change and iteration count with its answer: `allowing` (answered `continue`), `not-allowing` (answered `stop` or withdrawn) or `pending` (open), and nothing when there is none. A Stuck request of another cause MUST NOT be reported. A withdrawn Plan gate SHALL still count as escalated for its iteration. It SHALL report, per change of a project, its open blocking requests as `open-request` status reasons with the ask as detail.
 
 #### Scenario: Approval counts only for its iteration
 - **WHEN** the Define gate of change `c1` in `define` iteration 1 is approved
@@ -396,6 +400,14 @@ The service SHALL report a gate approved for a change, phase and iteration only 
 #### Scenario: Open blocking request is a status reason
 - **WHEN** change `c1` has one open blocking question and change `c2` has one open non-blocking question
 - **THEN** the reasons are `open-request` for `c1` only
+
+#### Scenario: Stuck raised again after stop
+- **WHEN** the Stuck request of change `c1` at 4 iterations is answered `stop` and raised again with another reason
+- **THEN** a second request with that reason is open, and it is the newest of `c1` at 4 iterations with the answer `pending`
+
+#### Scenario: Stuck request of a unit
+- **WHEN** a unit of `c1` has a Stuck request answered `continue` and the newest request of `c1` at 4 iterations is read
+- **THEN** nothing is reported
 
 ### Requirement: Request reference items
 The package SHALL provide an item source of kind `request` for the reference index that handles every request event that changes the request (all but `request.message-posted`) and indexes the request with its version, the ask as title, the why now and option labels as text, its state, and the open flag set while it is open.
@@ -556,7 +568,7 @@ The service SHALL report the gate of a change, phase and iteration as `none`, `w
 - **THEN** it reads true and false
 
 ### Requirement: An answer is checked where it is stored
-An answer SHALL read the request, the current versions of its evidence, the review findings of a Define or Plan gate and the conditions of a Define gate in the transaction that stores it; a Request changes SHALL read the request and the versions of its evidence in its own. An edit is therefore either stored before the answer, which is then refused, or after it. A refusal MUST have written nothing. The commands of an agent and of the application keep their checks before the transaction.
+An answer SHALL read the request, the current versions of its evidence, the review findings of a Define or Plan gate, the conditions of a Define gate and the plan of a Plan gate in the transaction that stores it; a Request changes SHALL read the request and the versions of its evidence in its own. An edit is therefore either stored before the answer, which is then refused, or after it. A refusal MUST have written nothing. The commands of an agent and of the application keep their checks before the transaction.
 
 #### Scenario: Draft edited while an approval is submitted
 - **WHEN** the spec delta a Define gate cites is edited after the user's approval was sent and before it is stored
@@ -570,12 +582,16 @@ An answer SHALL read the request, the current versions of its evidence, the revi
 - **WHEN** a review finding of a Plan gate is stored after the user's approval was sent and before it is stored
 - **THEN** the result is `open-findings` and the gate is open
 
+#### Scenario: Plan written while an approval is submitted
+- **WHEN** the plan a Plan gate cites is written again after the user's approval was sent and before it is stored
+- **THEN** the result is `stale`, the gate is open and the new plan is unchanged
+
 ### Requirement: Answer units port
-The user answers SHALL store every answer and Request changes but those of a Shaping review through the `AnswerUnits` port, which opens the transaction and hands the command the evidence, findings and conditions reads bound to it. A Shaping review uses `ReviewedShapings` instead.
+The user answers SHALL store every answer and Request changes but those of a Shaping review through the `AnswerUnits` port, which opens the transaction and hands the command the evidence, findings and conditions reads and the `PlanApprovals` port bound to it. A Shaping review uses `ReviewedShapings` instead.
 
 #### Scenario: Checks run in the transaction
 - **WHEN** a question, a Define gate and a Plan gate are answered over a recording `AnswerUnits` fake
-- **THEN** every evidence, findings and conditions read of the answers happened inside its transaction
+- **THEN** every evidence, findings and conditions read and the plan approval of the answers happened inside its transaction
 
 ### Requirement: Inline comments
 An inline comment SHALL hold a target, which names what it is about and stays the same when that is revised, a text and an optional label that a person reads. In an Input it SHALL be one line `<label> (<target>): <text>`, or `<target>: <text>` without a label. A comment stored without a label MUST stay readable.
@@ -587,3 +603,33 @@ An inline comment SHALL hold a target, which names what it is about and stays th
 #### Scenario: Comment stored before labels
 - **WHEN** a round is read whose stored comment has only a target and a text
 - **THEN** the round lists it without a label
+
+### Requirement: Withdrawing the gates of a change
+The package SHALL export the withdrawal of every open gate request of a change through a caller's unit of work, whatever its kind, phase and iteration and also when it awaits a revision, reading and writing only through that unit and recording `request.withdrawn` per gate on it. Other requests of the change MUST stay as they are.
+
+#### Scenario: Open gate and question
+- **WHEN** a change has an open Plan gate and an open question, and a caller's unit withdraws its gates and commits
+- **THEN** the gate is withdrawn with the given reason, the unit holds one `request.withdrawn`, and the question is open
+
+#### Scenario: Rolled back with the caller
+- **WHEN** the caller's unit throws after the withdrawal
+- **THEN** the gate is open
+
+### Requirement: Plan approval port
+For the approval of a Plan gate the answer SHALL ask the `PlanApprovals` port, bound to its transaction, to prepare the approval with the gate's change, phase and iteration and the edits of the answer. A refusal SHALL refuse the answer with `gate-conditions-unmet` and the port's code, message and reasons as details. When the answer is accepted, the port SHALL apply the edits at the time of the answer, in the same transaction, and the `answer` Input SHALL hold the lines the port gave, after the choice and before the notes. Request changes and every other kind MUST NOT ask the port.
+
+#### Scenario: Approval with edits
+- **WHEN** a Plan gate is approved with an edit of `api` and the note `Good`
+- **THEN** the edit is stored with the answer, and the asker received one Input with the choice, the line of the edit and `Good`
+
+#### Scenario: Plan that cannot be built
+- **WHEN** a Plan gate is approved while the port refuses with a coverage gap
+- **THEN** the result is `gate-conditions-unmet` naming the gap, the gate is open, nothing is stored, and a Request changes succeeds
+
+#### Scenario: Edits roll back with the answer
+- **WHEN** storing the answer fails after the edits were applied
+- **THEN** neither the answer nor the edits are stored
+
+#### Scenario: Request changes does not ask
+- **WHEN** changes are requested on a Plan gate over a recording port
+- **THEN** the port received no call
