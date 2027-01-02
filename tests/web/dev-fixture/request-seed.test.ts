@@ -637,7 +637,10 @@ describe("driveRequest", () => {
     await drive(seeded, { kind: "write-plan", edit: "gap" });
     expect(uncovered(await planOf(seeded))).toEqual(["Header missing"]);
     expect(await planStatus(seeded)).toBe("changed");
-    expect((await approve(seeded)).ok).toBe(false);
+    expect(await approve(seeded)).toMatchObject({
+      ok: false,
+      error: { code: "gate-conditions-unmet" },
+    });
   });
 
   test("write-plan remove-unit drops form and keeps the plan approvable", async () => {

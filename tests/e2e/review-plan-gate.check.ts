@@ -1,6 +1,11 @@
 import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
-import { expect, type Agent } from "e2e";
+import { expect } from "e2e";
 import { holdRoute } from "./support/hold-route.ts";
+import {
+  chooseClassification,
+  classificationControl,
+  submitApproval,
+} from "./support/plan-dialog.ts";
 import { banner, notesBox, openRequest, region, submitButton } from "./support/requests-dialog.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { chooseAnswer, openReview, reloadDialog, seedReview } from "./support/review-dialog.ts";
@@ -17,25 +22,6 @@ beforeEach(async ({ screen }) => {
 });
 
 const openGate = (screen: WebScreen) => openReview(screen, "plan-gate", "Units");
-
-const control = (screen: WebScreen, field: "Difficulty" | "Build mode", unit: string) =>
-  topDialog(screen).getByRole("combobox", { name: `${field} of ${unit}`, exact: true });
-
-async function choose(
-  agent: Agent,
-  screen: WebScreen,
-  { field, unit, option }: { field: "Difficulty" | "Build mode"; unit: string; option: string },
-) {
-  await agent.act("Choose {option} in the {field} of {unit} dropdown", {
-    params: { option, field, unit },
-  });
-  await expect(control(screen, field, unit)).toHaveValue(option.toLowerCase());
-}
-
-async function submit(agent: Agent, screen: WebScreen) {
-  await agent.act("Click the Submit answer button");
-  await expect(region(screen, "Answered")).toContainText("Approve");
-}
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/;
 
@@ -82,24 +68,28 @@ test("Plan written after the question", async ({ screen }) => {
 
 test("Edited unit is gone", async ({ agent, screen }) => {
   const { drive } = await openGate(screen);
-  await choose(agent, screen, { field: "Difficulty", unit: "api", option: "Low" });
-  await choose(agent, screen, { field: "Difficulty", unit: "form", option: "High" });
+  await chooseClassification(agent, screen, { field: "Difficulty", unit: "api", option: "Low" });
+  await chooseClassification(agent, screen, { field: "Difficulty", unit: "form", option: "High" });
   await drive({ kind: "write-plan", edit: "remove-unit" });
   await expect(banner(screen)).toBeVisible();
   await reloadDialog(agent, screen);
   await expect(region(screen, "form")).toHaveCount(0);
-  await expect(control(screen, "Difficulty", "api")).toHaveValue("low");
+  await expect(classificationControl(screen, "Difficulty", "api")).toHaveValue("low");
   await chooseAnswer(agent, screen, "Approve");
-  await submit(agent, screen);
+  await submitApproval(agent, screen);
   await expect(region(screen, "api")).toContainText("Difficulty: Low");
 });
 
 test("Approved with edits", async ({ agent, screen }) => {
   const { id, drive } = await openGate(screen);
-  await choose(agent, screen, { field: "Difficulty", unit: "form", option: "High" });
-  await choose(agent, screen, { field: "Build mode", unit: "form", option: "Inline" });
+  await chooseClassification(agent, screen, { field: "Difficulty", unit: "form", option: "High" });
+  await chooseClassification(agent, screen, {
+    field: "Build mode",
+    unit: "form",
+    option: "Inline",
+  });
   await chooseAnswer(agent, screen, "Approve");
-  await submit(agent, screen);
+  await submitApproval(agent, screen);
   await openRequest(screen, id);
   await expect(region(screen, "form")).toContainText("Difficulty: High");
   await expect(region(screen, "form")).toContainText("Build mode: Inline by you");
@@ -108,7 +98,7 @@ test("Approved with edits", async ({ agent, screen }) => {
   await drive({ kind: "write-plan", edit: "amend" });
   await openRequest(screen, id);
   await expect(topDialog(screen)).toContainText(ANSWERED_NOTICE);
-  await expect(control(screen, "Difficulty", "form")).toHaveCount(0);
+  await expect(classificationControl(screen, "Difficulty", "form")).toHaveCount(0);
 });
 
 test("Base run ends while the gate is open", async ({ agent, screen }) => {
@@ -129,7 +119,9 @@ test("Base run ends while the gate is open", async ({ agent, screen }) => {
 test("Edits are locked while the answer is sent", async ({ agent, context, screen }) => {
   await openGate(screen);
   await chooseAnswer(agent, screen, "Approve");
-  await expect(control(screen, "Difficulty", "form")).toBeEnabled();
+  await expect(classificationControl(screen, "Difficulty", "form")).toBeEnabled();
+  const backend = region(screen, "form").getByRole("checkbox", { name: "backend", exact: true });
+  await expect(backend).toBeEnabled();
   const held = await holdRoute(context, "answerRequest");
   // The typed note gives the step an effect to record while the answer is held.
   await agent.act(
@@ -137,9 +129,8 @@ test("Edits are locked while the answer is sent", async ({ agent, context, scree
     { params: { text: "go on" } },
   );
   await held.reached;
-  await expect(control(screen, "Difficulty", "form")).toBeDisabled();
-  await expect(control(screen, "Build mode", "form")).toBeDisabled();
-  const backend = region(screen, "form").getByRole("checkbox", { name: "backend", exact: true });
+  await expect(classificationControl(screen, "Difficulty", "form")).toBeDisabled();
+  await expect(classificationControl(screen, "Build mode", "form")).toBeDisabled();
   await expect(backend).toBeDisabled();
   held.release();
   await expect(region(screen, "Answered")).toContainText("Approve");
@@ -150,11 +141,11 @@ test("Markup in a unit name and a run output is shown as characters", async ({ a
   await drive({ kind: "write-plan", edit: "markup" });
   await openRequest(screen, id);
   const units = region(screen, "Units");
-  await expect(units).toContainText(`<b>form</b> ${CHIP}`);
+  await expect(units).toContainText("<b>form</b>");
   await agent.act("Click the text that starts with Details of <b>form</b>");
   await expect(units).toContainText(`<img src=x> <b>1 fail</b> ${CHIP}`);
   for (const section of NAMING) {
-    await expect(region(screen, section)).toContainText("<b>form</b>");
+    await expect(region(screen, section)).toContainText(`<b>form</b> ${CHIP}`);
     const markup = screen.locator("b, img, a", { within: region(screen, section) });
     await expect(markup).toHaveCount(0);
   }
