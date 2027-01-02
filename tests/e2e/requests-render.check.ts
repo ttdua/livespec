@@ -84,3 +84,15 @@ test("Markup in texts is shown as characters", async ({ screen }) => {
   await expect(ask(screen)).toHaveText("Is <b>bold</b> trusted?");
   await expect(discussionList(screen)).toContainText("No <i>italic</i>");
 });
+
+test("Cited session opens its dialog", async ({ agent, screen }) => {
+  await open(screen, "question-session");
+  await agent.act("Click the Session button in the evidence");
+  await expect(
+    topDialog(screen).getByRole("heading", { name: "Inputs", exact: true }),
+  ).toBeVisible();
+  await expect(screen.getByRole("dialog")).toHaveCount(2);
+  await agent.act("Close the dialog on top with its Close button");
+  await expect(screen.getByRole("dialog")).toHaveCount(1);
+  await expect(ask(screen)).toHaveText("Which header is trusted?");
+});

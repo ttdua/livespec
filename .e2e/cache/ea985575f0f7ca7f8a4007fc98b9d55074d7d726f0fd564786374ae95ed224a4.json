@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2027-01-02T05:11:42.764Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"Cover the header\" into textbox \"Notes\" in \"Approve the plan of the per-IP cap?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Approve the plan of the per-IP cap?"
+        },
+        "value": "Cover the header"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/review-plan-gate.check.ts::Plan%20changed%20for%20the%20worse",
+      "targetId": "technical",
+      "instructionDigest": "a3ca9dc151c09b5f00701a55f9810c51c60a36502f3cadad3d912963b85120a6",
+      "paramsDigest": "8799cfee90d416e1110b102a7efbd300a22dac6b1e2973e58df86ce8df415c00",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “Cover the header” into the Notes field.",
+    "startPath": "/?d=request:01a2d4cf-3797-74c7-ba8c-e454762adabd",
+    "endPath": "/?d=request:01a2d4cf-3797-74c7-ba8c-e454762adabd",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "Cover the header"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes"
+      }
+    ],
+    "endWaitMs": 12132,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
