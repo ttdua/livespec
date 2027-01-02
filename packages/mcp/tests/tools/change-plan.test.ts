@@ -65,6 +65,28 @@ describe("Plan tool", () => {
     expect(s.ports.calls.plans[0]?.units[0]?.covers).toEqual(["d-1"]);
   });
 
+  test("long scenario names, files and verify commands reach the service", async () => {
+    const s = planning();
+    const long = "x".repeat(3000);
+
+    const result = await s.call("write_plan", {
+      units: [
+        unit("form", {
+          scenarios: [{ requirement: "r1", name: long }],
+          files: [`src/${long}.ts`],
+          verify: `bun test ${long}`,
+        }),
+      ],
+    });
+
+    expect(result.outcome).toBe("ok");
+    expect(s.ports.calls.plans[0]?.units[0]).toMatchObject({
+      scenarios: [{ name: long }],
+      files: [`src/${long}.ts`],
+      verify: `bun test ${long}`,
+    });
+  });
+
   test("arguments outside their shape are invalid", async () => {
     const s = planning();
     const many = Array.from({ length: 31 }, (_, i) => unit(`u${i}`));
@@ -75,6 +97,7 @@ describe("Plan tool", () => {
       [unit("form", { buildMode: "later" })],
       [unit("form", { tags: ["unheard-of"] })],
       [unit("form", { extra: 1 })],
+      [unit("form", { scenarios: [{ requirement: "r1", name: "" }] })],
     ]) {
       expect((await s.call("write_plan", { units })).outcome).toBe("invalid");
     }

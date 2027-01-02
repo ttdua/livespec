@@ -31,9 +31,36 @@ export type GateOfPhase = Readonly<{
   own: readonly Reference[];
 }>;
 
-/** Opens the blocking gate of the phase iteration, or revises the open one as the asker. */
-export function openOrRevise(
-  requests: Pick<RequestsService, "open" | "revise">,
+/** Whether the change is still in the phase iteration. */
+async function isInPhase(
+  changes: Pick<ChangesService, "get">,
+  changeId: ChangeId,
+  { phaseId, iteration }: Request["origin"],
+) {
+  const found = await changes.get(changeId);
+  const state = found.ok ? found.value.state : undefined;
+  return (
+    state?.stage === "started" &&
+    state.phase.phaseId === phaseId &&
+    state.phase.iteration === iteration
+  );
+}
+
+const phaseLeft = () =>
+  err(domainError("phase-changed", "the change left the phase while its gate was requested"));
+
+/**
+ * Opens the blocking gate of the phase iteration, or revises the open one as the asker. A failure
+ * of a change that is no longer in that phase iteration is `phase-changed`.
+ */
+export async function openOrRevise(
+  {
+    changes,
+    requests,
+  }: Readonly<{
+    changes: Pick<ChangesService, "get">;
+    requests: Pick<RequestsService, "open" | "revise">;
+  }>,
   { kind, change, phase, state, asker, gate, own }: GateOfPhase,
 ) {
   const content = {
@@ -43,7 +70,7 @@ export function openOrRevise(
     briefing: gate.claims,
     ifNotAnswered: { blocking: true, onLater: gate.ifLater },
   };
-  return state.state === "none"
+  const stored = await (state.state === "none"
     ? requests.open({
         projectId: change.projectId,
         kind,
@@ -52,7 +79,8 @@ export function openOrRevise(
         asker,
         content,
       })
-    : requests.revise(state.requestId, content, { sessionId: asker });
+    : requests.revise(state.requestId, content, { sessionId: asker }));
+  return stored.ok || (await isInPhase(changes, change.id, phase)) ? stored : phaseLeft();
 }
 
 export type GateKeepers = Readonly<{
@@ -69,17 +97,7 @@ export async function keptInPhase(
   changeId: ChangeId,
   { id, round, origin }: Request,
 ) {
-  const found = await changes.get(changeId);
-  const state = found.ok ? found.value.state : undefined;
-  if (
-    state?.stage === "started" &&
-    state.phase.phaseId === origin.phaseId &&
-    state.phase.iteration === origin.iteration
-  ) {
-    return ok({ requestId: id, round });
-  }
+  if (await isInPhase(changes, changeId, origin)) return ok({ requestId: id, round });
   await requests.withdraw(id, "the change left the phase of the gate");
-  return err(
-    domainError("phase-changed", "the change left the phase while its gate was requested"),
-  );
+  return phaseLeft();
 }

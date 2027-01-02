@@ -51,7 +51,7 @@ export async function requestDefineGate(services: GateServices, by: ChangeCaller
       : [changeDocumentReference(change.id, facts.document.version)]),
     ...(draft === undefined ? [] : [specDeltaReference(change.id, draft.revision)]),
   ];
-  return openOrRevise(services.requests, {
+  return openOrRevise(services, {
     kind: "define-gate",
     change,
     phase,

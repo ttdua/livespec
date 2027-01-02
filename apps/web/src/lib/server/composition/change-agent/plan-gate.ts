@@ -67,7 +67,7 @@ export async function requestPlanGate(services: PlanGateServices, by: ChangeCall
       }),
     );
   }
-  return openOrRevise(services.requests, {
+  return openOrRevise(services, {
     kind: "plan-gate",
     ...asked.value,
     asker: by.sessionId,

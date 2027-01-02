@@ -125,6 +125,27 @@ describe("Plan gate request", () => {
     expect(await openPlanGatesOf(w)).toEqual([]);
   });
 
+  test("Phase left while the open gate is revised", async () => {
+    const w = await harness.planning();
+    await write(w, ["form"]);
+    await requested(w);
+    const requests = w.app.resolve(RequestsToken);
+    const revise = requests.revise;
+    requests.revise = async (...args) => {
+      requests.revise = revise;
+      const back = await w.app
+        .resolve(ChangesToken)
+        .returnToPhase(w.changeId, { phaseId: "define", reason: "again" }, "user");
+      expect(back.ok).toBe(true);
+      return revise(...args);
+    };
+
+    const result = await call(w, "request_gate", GATE);
+
+    expect(result).toMatchObject({ outcome: "failed", code: "phase-changed" });
+    expect(await openPlanGatesOf(w)).toEqual([]);
+  });
+
   test("Too many units", async () => {
     const w = await harness.planning();
     await write(

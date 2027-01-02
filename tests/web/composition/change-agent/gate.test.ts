@@ -224,6 +224,34 @@ describe("Gate request tool", () => {
     expect((await gatesOf(w)).map((row) => row.state)).toEqual(["withdrawn"]);
   });
 
+  test("Phase left while the open gate is revised", async () => {
+    const w = await harness.started();
+    await call(w, "write_change_document", { problem: "p", scope: "s" });
+    const added = await call(w, "edit_spec_delta", {
+      operations: [
+        { op: "add", kind: "glossary-term", content: { term: "Burst", definition: "Many." } },
+      ],
+    });
+    const { applied } = JSON.parse(JSON.stringify(added)).data as { applied: { item: string }[] };
+    await requestedGate(w);
+    const requests = w.app.resolve(RequestsToken);
+    const revise = requests.revise;
+    requests.revise = async (...args) => {
+      requests.revise = revise;
+      await call(w, "edit_spec_delta", {
+        operations: [{ op: "remove", item: applied[0]?.item }],
+      });
+      const moved = await w.app.resolve(ChangesToken).nextPhase(w.changeId, "user");
+      expect(moved.ok).toBe(true);
+      return revise(...args);
+    };
+
+    const result = await call(w, "request_gate", GATE);
+
+    expect(result).toMatchObject({ outcome: "failed", code: "phase-changed" });
+    expect((await gatesOf(w)).map((row) => row.state)).toEqual(["withdrawn"]);
+  });
+
   test("Gate revised before an answer", async () => {
     const w = await ready();
     const first = await requestedGate(w);
