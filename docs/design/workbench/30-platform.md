@@ -202,7 +202,7 @@ normally do; the application commits what it renders and checks the rest.
 | `send_note_to_subagent` | Delivers a note to a running subagent as an Input. | The main agent learned something a child needs. |
 | `request_gate` | Requests the Define, Plan or Ship gate with the required context. The Plan gate cites the change, the plan and every unit, and is refused with `plan-not-ready` while a check other than `size-limits` fails. | The phase's output is ready. |
 | `next_phase` | Moves the change one phase forward; refused with every failing condition. Open gates are withdrawn. | The phase is done. |
-| `return_to_phase` | Moves back to an earlier phase with a reason; `stuckRequestId` optionally names the answered Stuck request. Over the iterations cap it raises that request instead of moving. | Earlier work must change. |
+| `return_to_phase` | Moves back to an earlier phase with a reason; `stuckRequestId` optionally names the answered Stuck request. Over the iterations cap it does not move and answers `stuck-raised`, until the user answers `continue`, which allows one return. | Earlier work must change. |
 | `ask_question` | As for the Shaping agent. | Something only the user can decide. |
 | `report_stuck` | Creates a stuck request with the attempts, a hypothesis and 2–3 options. | A cap is reached. |
 | `request_dependency` | Proposes a dependency on another change; becomes a new-dependency request. | Work outside the change is needed first. |
@@ -540,7 +540,7 @@ Where the current code stands, by priority:
 - **Plan guard.** `write_plan` reads the change and its gates in the transaction
   that stores the plan (R2, through `UnitRequests`), so an approval or a phase
   move stored meanwhile refuses the write. `next_phase` reads the plan's
-  revision again in its transaction and refuses with `plan-changed`.
+  revision again in its transaction and refuses with the issue `plan-changed`.
 - **Approval of a plan.** The answer's transaction prepares it (phase, checks,
   edits), decides the answer, then applies the edits with the time of the answer
   (`preparePlanApprovalInUnit`, R2 and R3). A refusal writes nothing.
