@@ -48,9 +48,9 @@ Blocked by: 4, 5
 
 Blocked by: 6
 
-- [ ] 7.1 Details of a failed call
-- [ ] 7.2 `write_plan`, `next_phase`, `return_to_phase` and the Plan gate request
-- [ ] 7.3 Plan as a reference, status of a change, and the flow from `define` to `build`
+- [x] 7.1 Details of a failed call
+- [x] 7.2 `write_plan`, `next_phase`, `return_to_phase` and the Plan gate request
+- [x] 7.3 Plan as a reference, status of a change, and the flow from `define` to `build`
 
 ## 8. Working skill
 
