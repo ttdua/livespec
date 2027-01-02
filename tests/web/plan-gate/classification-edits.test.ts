@@ -11,9 +11,10 @@ const form = shownUnit("form", { tags: ["frontend"], inferred: ["frontend"] });
 const api = shownUnit("api");
 const units = [api, form];
 
-const stored = (over: Record<string, unknown> = {}) => ({
+/** A unit of the plan as sent: every value. */
+const sent = (over: Record<string, unknown> = {}) => ({
   unit: form.id,
-  difficulty: "high",
+  difficulty: "low",
   tags: ["frontend"],
   buildMode: "subagent",
   ...over,
@@ -25,11 +26,15 @@ describe("classification edits", () => {
 
     const { approval } = reportOf(units, edits, undefined);
 
-    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([stored({ buildMode: "inline" })]);
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      sent({ difficulty: "high", buildMode: "inline" }),
+    ]);
   });
 
   test("nothing changed sends nothing", () => {
-    const back = withEdit(units, [stored()], form, { difficulty: "low" });
+    const back = withEdit(units, [{ unit: form.id, difficulty: "high" }], form, {
+      difficulty: "low",
+    });
 
     expect(back).toBeUndefined();
     expect(reportOf(units, back, undefined)).toEqual({
@@ -50,7 +55,7 @@ describe("classification edits", () => {
 
     expect(edits).toEqual([{ unit: form.id, difficulty: "high" }]);
     expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
-      stored({ tags: ["frontend", "data"], buildMode: "inline" }),
+      sent({ difficulty: "high", tags: ["frontend", "data"], buildMode: "inline" }),
     ]);
     expect(changesComments?.map(({ text }) => text)).toEqual(["Difficulty: high"]);
   });
@@ -73,16 +78,20 @@ describe("classification edits", () => {
   test("the draft holds no inferred tag", () => {
     const edits = withEdit(units, undefined, form, { tags: ["frontend", "data"] });
 
-    expect(edits).toEqual([{ unit: form.id, tags: ["data"] }]);
+    expect(edits).toEqual([{ unit: form.id, added: ["data"] }]);
   });
 
   test("Edited unit is gone", () => {
-    const gone = stored({ unit: "u-gone" });
+    const gone = { unit: "u-gone", difficulty: "high" };
     const odd = [{ unit: api.id, difficulty: "huge" }, null, "text"];
 
-    const { approval } = reportOf(units, [gone, ...odd, stored()], undefined);
+    const { approval } = reportOf(
+      units,
+      [gone, ...odd, { unit: form.id, difficulty: "high" }],
+      undefined,
+    );
 
-    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([stored()]);
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([sent({ difficulty: "high" })]);
     expect(editOf([gone, ...odd], api)).toEqual({
       unit: api.id,
       difficulty: "low",
@@ -95,7 +104,7 @@ describe("classification edits", () => {
   test("Inferred tag stays: a draft older than the plan gets the new inferred tag", () => {
     const grown = shownUnit("form", { tags: ["frontend", "data"], inferred: ["frontend", "data"] });
 
-    const edits = [stored({ tags: ["security-review"] })];
+    const edits = [{ unit: form.id, added: ["security-review"] }];
 
     expect(editOf(edits, grown).tags).toContain("data");
     expect(editOf(edits, grown).tags).toContain("frontend");
@@ -103,8 +112,63 @@ describe("classification edits", () => {
     expect(approval?.proposal).toContain('"data"');
   });
 
+  test("Tag added by the user survives a rewrite that adds another tag", () => {
+    const edits = withEdit(units, undefined, form, { tags: ["frontend", "data"] });
+    const rewritten = shownUnit("form", {
+      tags: ["frontend", "security-review"],
+      inferred: ["frontend", "security-review"],
+    });
+
+    const { approval } = reportOf([api, rewritten], edits, undefined);
+
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      sent({ tags: ["frontend", "security-review", "data"] }),
+    ]);
+  });
+
+  test("Tag removed by the user stays removed after a rewrite that still has it", () => {
+    const tagged = shownUnit("form", { tags: ["frontend", "data"], inferred: ["frontend"] });
+    const edits = withEdit([api, tagged], undefined, tagged, { tags: ["frontend"] });
+    const rewritten = shownUnit("form", {
+      tags: ["frontend", "data", "security-review"],
+      inferred: ["frontend", "security-review"],
+    });
+
+    const { approval } = reportOf([api, rewritten], edits, undefined);
+
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      sent({ tags: ["frontend", "security-review"] }),
+    ]);
+  });
+
+  test("Tag inferred at the edit and later only stored stays", () => {
+    const inferredAtEdit = shownUnit("form", {
+      tags: ["frontend", "data"],
+      inferred: ["frontend", "data"],
+    });
+    const edits = withEdit([api, inferredAtEdit], undefined, inferredAtEdit, {
+      tags: ["frontend", "data", "security-review"],
+    });
+    const rewritten = shownUnit("form", {
+      tags: ["frontend", "data"],
+      inferred: ["frontend"],
+    });
+
+    const { approval } = reportOf([api, rewritten], edits, undefined);
+
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      sent({ tags: ["frontend", "data", "security-review"] }),
+    ]);
+  });
+
+  test("Tag added and then removed by the user leaves no edit", () => {
+    const added = withEdit(units, undefined, form, { tags: ["frontend", "data"] });
+
+    expect(withEdit(units, added, form, { tags: ["frontend"] })).toBeUndefined();
+  });
+
   test("Edits with Request changes: a comment on each changed unit", () => {
-    const { changesComments } = reportOf(units, [stored()], undefined);
+    const { changesComments } = reportOf(units, [{ unit: form.id, difficulty: "high" }], undefined);
 
     expect(changesComments).toEqual([
       { target: "unit/u-form", label: "form", text: "Difficulty: high" },
@@ -112,7 +176,11 @@ describe("classification edits", () => {
   });
 
   test("Edits with Request changes: one comment for each changed field", () => {
-    const { changesComments } = reportOf(units, [stored({ buildMode: "inline" })], undefined);
+    const { changesComments } = reportOf(
+      units,
+      [{ unit: form.id, difficulty: "high", buildMode: "inline" }],
+      undefined,
+    );
 
     expect(changesComments?.map(({ text }) => text)).toEqual([
       "Difficulty: high",
@@ -121,7 +189,7 @@ describe("classification edits", () => {
   });
 
   test("Plan changed for the worse: an issue blocks the approval, not the comments", () => {
-    const report = reportOf(units, [stored()], "Fix it first.");
+    const report = reportOf(units, [{ unit: form.id, difficulty: "high" }], "Fix it first.");
 
     expect(report.approval).toEqual({ blocked: "Fix it first." });
     expect(report.changesComments).toHaveLength(1);

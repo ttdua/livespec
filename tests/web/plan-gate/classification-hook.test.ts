@@ -28,7 +28,7 @@ describe("classification edits hook", () => {
     h.classification.setTag(form, "data", true);
 
     expect(h.edits()).toEqual([
-      { unit: form.id, difficulty: "high", tags: ["data"], buildMode: "inline" },
+      { unit: form.id, difficulty: "high", added: ["data"], buildMode: "inline" },
     ]);
     h.classification.setTag(form, "data", false);
     expect(h.classification.of(form).tags).toEqual(["frontend"]);

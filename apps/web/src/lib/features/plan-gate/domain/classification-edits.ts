@@ -1,38 +1,64 @@
-import { isRecord } from "@livespec/contracts";
-import { editLines, parseEdits, type ClassificationEdit } from "@livespec/units/edits";
+import {
+  BUILD_MODES,
+  CAPABILITY_TAGS,
+  DIFFICULTIES,
+  type BuildMode,
+  type CapabilityTag,
+  type Difficulty,
+} from "@livespec/contracts";
+import { editLines, type ClassificationEdit } from "@livespec/units/edits";
+import * as v from "valibot";
 import type { ShownContent } from "#lib/features/requests/domain.ts";
 import type { PlanUnitView, Proposer } from "./types.ts";
 
 type Report = Pick<Extract<ShownContent, { state: "shown" }>, "approval" | "changesComments">;
 
-type Fields = Partial<Omit<ClassificationEdit, "unit">>;
+type Change = Partial<Omit<ClassificationEdit, "unit">>;
 
-/** What the draft keeps of one unit: only the fields the user changed. */
-export type DraftEdit = Fields & Pick<ClassificationEdit, "unit">;
+/**
+ * What the user did to one unit: the fields they changed, and the tags they added or removed
+ * against the unit as the plan had it. An inferred tag is never removed.
+ */
+export type DraftEdit = Readonly<{
+  unit: string;
+  difficulty?: Difficulty | undefined;
+  buildMode?: BuildMode | undefined;
+  added?: readonly CapabilityTag[] | undefined;
+  removed?: readonly CapabilityTag[] | undefined;
+}>;
 
-const ownEdit = ({ id, difficulty, tags, buildMode }: PlanUnitView): ClassificationEdit => ({
-  unit: id,
-  difficulty,
-  tags,
-  buildMode,
+const draftShape = v.strictObject({
+  unit: v.string(),
+  difficulty: v.optional(v.picklist(DIFFICULTIES)),
+  buildMode: v.optional(v.picklist(BUILD_MODES)),
+  added: v.optional(v.array(v.picklist(CAPABILITY_TAGS))),
+  removed: v.optional(v.array(v.picklist(CAPABILITY_TAGS))),
 });
 
-const withInferred = (tags: ClassificationEdit["tags"], { inferred }: PlanUnitView) => [
+const withInferred = (tags: readonly CapabilityTag[], { inferred }: PlanUnitView) => [
   ...new Set([...tags, ...inferred]),
 ];
 
-/**
- * The values of `unit` with the stored entry of it over them; `undefined` without an entry of a
- * known shape.
- */
-function storedEdit(stored: unknown, unit: PlanUnitView): ClassificationEdit | undefined {
+/** The draft entry of `unit`; `undefined` without an entry of a known shape. */
+function entryOf(stored: unknown, unit: PlanUnitView): DraftEdit | undefined {
   if (!Array.isArray(stored)) return undefined;
   for (const entry of stored) {
-    if (!isRecord(entry) || entry["unit"] !== unit.id) continue;
-    const read = parseEdits([{ ...ownEdit(unit), ...entry }]);
-    if (read.ok) return read.value[0];
+    const read = v.safeParse(draftShape, entry);
+    if (read.success && read.output.unit === unit.id) return read.output;
   }
   return undefined;
+}
+
+/** The unit as it is now with the user's entry over it. */
+function applied(unit: PlanUnitView, entry: DraftEdit | undefined): ClassificationEdit {
+  const removed = entry?.removed ?? [];
+  const tags = [...unit.tags.filter((tag) => !removed.includes(tag)), ...(entry?.added ?? [])];
+  return {
+    unit: unit.id,
+    difficulty: entry?.difficulty ?? unit.difficulty,
+    tags: withInferred(tags, unit),
+    buildMode: entry?.buildMode ?? unit.buildMode,
+  };
 }
 
 /**
@@ -40,8 +66,7 @@ function storedEdit(stored: unknown, unit: PlanUnitView): ClassificationEdit | u
  * files are always among them.
  */
 export function editOf(stored: unknown, unit: PlanUnitView): ClassificationEdit {
-  const edit = storedEdit(stored, unit) ?? ownEdit(unit);
-  return { ...edit, tags: withInferred(edit.tags, unit) };
+  return applied(unit, entryOf(stored, unit));
 }
 
 /** Who proposed the build mode `edit` shows for `unit`. */
@@ -50,16 +75,17 @@ export const proposerOf = (
   edit: ClassificationEdit,
 ): Proposer => (edit.buildMode === buildMode ? proposedBy : "user");
 
-/** The fields in which `edit` differs from `unit`, without the inferred tags. */
+/** What differs between `edit` and `unit` as it is now; `undefined` when nothing does. */
 function draftOf(unit: PlanUnitView, edit: ClassificationEdit): DraftEdit | undefined {
-  const { difficulty, buildMode } = edit;
-  const tags = new Set(withInferred(edit.tags, unit));
-  const fields: Fields = {
-    ...(difficulty === unit.difficulty ? {} : { difficulty }),
-    ...(tags.symmetricDifference(new Set(withInferred(unit.tags, unit))).size === 0
-      ? {}
-      : { tags: edit.tags.filter((tag) => !unit.inferred.includes(tag)) }),
-    ...(buildMode === unit.buildMode ? {} : { buildMode }),
+  const have = withInferred(unit.tags, unit);
+  const tags = withInferred(edit.tags, unit);
+  const added = tags.filter((tag) => !have.includes(tag));
+  const removed = have.filter((tag) => !tags.includes(tag));
+  const fields = {
+    ...(edit.difficulty === unit.difficulty ? {} : { difficulty: edit.difficulty }),
+    ...(edit.buildMode === unit.buildMode ? {} : { buildMode: edit.buildMode }),
+    ...(added.length === 0 ? {} : { added }),
+    ...(removed.length === 0 ? {} : { removed }),
   };
   return Object.keys(fields).length === 0 ? undefined : { unit: unit.id, ...fields };
 }
@@ -73,7 +99,7 @@ function linesOf(unit: PlanUnitView, edit: ClassificationEdit): readonly string[
 /** The user's edits that change something, of the shown units only. */
 const changed = (units: readonly PlanUnitView[], stored: unknown) =>
   units.flatMap((unit) => {
-    if (storedEdit(stored, unit) === undefined) return [];
+    if (entryOf(stored, unit) === undefined) return [];
     const edit = editOf(stored, unit);
     const lines = linesOf(unit, edit);
     return lines.length === 0 ? [] : [{ unit, edit, lines }];
@@ -84,12 +110,12 @@ export function withEdit(
   units: readonly PlanUnitView[],
   stored: unknown,
   unit: PlanUnitView,
-  change: Fields,
+  change: Change,
 ): readonly DraftEdit[] | undefined {
   const next = { ...editOf(stored, unit), ...change };
   const kept = units.flatMap((other) => {
-    const edit = other.id === unit.id ? next : storedEdit(stored, other);
-    return (edit && draftOf(other, edit)) ?? [];
+    const draft = draftOf(other, other.id === unit.id ? next : editOf(stored, other));
+    return draft ? [draft] : [];
   });
   return kept.length === 0 ? undefined : kept;
 }
