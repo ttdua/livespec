@@ -17,6 +17,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/main-agent-messages.ts";
 import {
   ChangesToken,
+  EffectDispatcherToken,
   InputQueueToken,
   SessionPoolToken,
   StoreToken,
@@ -215,6 +216,9 @@ describe("Main agent message wiring", () => {
         expect((await messages()).map((i) => i.text)).toEqual([
           "The base runs of the plan have ended.\n- form: could not run (cancelled)",
         ]);
+        await app.resolve(UnitsToken).resumeReports();
+        await app.resolve(EffectDispatcherToken).wake();
+        expect(await messages()).toHaveLength(1);
       } finally {
         await app.dispose();
       }

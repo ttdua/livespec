@@ -152,6 +152,8 @@ describe("Plan gate request", () => {
       w,
       Array.from({ length: 9 }, (_, i) => `unit-${i}`),
     );
+    const reasons = await w.app.resolve(UnitsToken).planReview(w.changeId);
+    expect(reasons.map(({ code }) => code)).toContain("too-many-units");
 
     await requested(w);
 

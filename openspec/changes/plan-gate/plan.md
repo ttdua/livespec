@@ -66,6 +66,7 @@
 | `UnitRepository` | modified | `+ baseReport(changeId)`, `+ openBaseReports()`, `+ saveBaseReport(changeId, report)`; stores the report of design D7; added during apply, approved by the owner on 2027-01-01 | yes |
 | `RequestRepository.byChangeKey` | new | `(changeId: ChangeId, key: string) => Promise<Request \| undefined>`; `iterationStuck` has no project id for `byKey`; added during apply, approved by the owner on 2027-01-01 | yes |
 | Supporting exports | new | `units`: `PlanWrite`, `PlanGatePreparation`, `PlanApprovalDeps`, `PlanApprovalQuery`; `requests`: `RaisedStuck`, `IterationStuckState`; `changes`: `LatestStuck`, `RaisedStuck`; types of the contracts above, approved by the owner on 2027-01-01 | yes |
+| `UnitRequestOpener` | modified | `raiseStuck` takes `unitVersion: number` and `openAmendment` `unitVersion?: number` in place of `planVersion`, as Task 1 step 3 says; this row was missing and was added in iteration 2 | yes |
 | `UnitsService.resumeReports` | new | `() => Promise<void>`, app-start step | yes |
 | `livingInUnit`, `previewInUnit` | new | `(unit: DocsUnit, p: ProjectId) => Promise<readonly DocItem[]>`; `(unit, p, c: ChangeId) => …` | yes (`@livespec/durable-docs`) |
 | `verifyRunsInUnit` | new | `(unit: UnitOfWork<VerifyDb, DomainEvent>, c: ChangeId) => Promise<readonly VerifyRun[]>` | yes (`@livespec/repo-git`) |
@@ -98,7 +99,7 @@
 | `PlanUnitView` | new | `{ id; name; target: string; covers: number; after: string[]; files: string[]; verify: string; covered: { requirement: string; scenarios: string[] }[]; difficulty; tags: CapabilityTag[]; inferred: CapabilityTag[]; buildMode; proposedBy; run: { state: "red" \| "green" \| "cannot-run" \| "running" \| "missing"; reason?: string; output: string } }` | no |
 | `requestVersion` | modified | `(r: RequestView, digest, progress?: string) => string`; `RequestProgress = (r: RequestView) => Promise<string>` gives the base run states of an answerable Plan gate, `""` otherwise; taken by `requestDialogView`, `RequestViewsService` and `request-item-source.ts`, each through one port `progressOf`; the Plan gate view builds the same text from the `UnitsView` it shows, with the shared function `runProgress(units)`; `REQUEST_DIALOG_EVENTS + "verify.finished"` | no |
 | `getPlanGate` | new | `query(requestIdSchema)`; 404 for an unknown request or another kind | no |
-| Fixture `REQUEST_SCENARIOS`, drive steps | modified | `+ "plan-gate-gap" \| "plan-gate-large" \| "plan-gate-limits" \| "ship-gate" \| "question-session"`; `+ { kind: "write-plan"; edit: "gap" \| "remove-unit" \| "amend" }` | no |
+| Fixture `REQUEST_SCENARIOS`, drive steps | modified | `+ "plan-gate-gap" \| "plan-gate-large" \| "plan-gate-limits" \| "ship-gate" \| "question-session"`; `+ { kind: "write-plan"; edit: "gap" \| "remove-unit" \| "amend" \| "markup" }`, `+ { kind: "base-run" }`; `markup` and `base-run` were added during apply for the technical checks | no |
 
 Comment target of a unit: `unit/<unit id>`, label the unit's name.
 

@@ -18,19 +18,11 @@ export type PlanSources = Readonly<{
   hasDelta: boolean;
 }>;
 
-/** When the gate was closed; `undefined` while it is open. */
-function closedAt({ state }: PlanSources["request"]): Date | undefined {
-  if (state.stage === "open") return undefined;
-  return state.stage === "answered" ? state.answer.at : state.at;
-}
-
+/** An answered gate compares with its answer; an open or withdrawn one with the plan it cites. */
 function changedSince({ request, units, planId }: PlanSources): PlanGateView["changedSince"] {
-  const closed = closedAt(request);
-  if (closed !== undefined) {
-    const answered = request.state.stage === "answered";
-    return answered && units.plan !== undefined && units.plan.revisedAt > closed
-      ? "answered"
-      : null;
+  if (request.state.stage === "answered") {
+    const isNewer = units.plan !== undefined && units.plan.revisedAt > request.state.answer.at;
+    return isNewer ? "answered" : null;
   }
   const moved = request.evidence.some(
     ({ reference, status }) => status !== "current" && reference.id === planId,
@@ -49,7 +41,7 @@ export function planGateView(
     projectId: request.projectId,
     ...at,
     changedSince: changedSince(sources),
-    closed: closedAt(request) !== undefined,
+    closed: request.state.stage !== "open",
     hasDelta,
     ...attentionOf({ issues, reasons, units: units.units, names }),
     units: unitViews(units.units, names),

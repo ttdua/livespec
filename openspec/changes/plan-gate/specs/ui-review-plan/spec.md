@@ -76,7 +76,7 @@ The view SHALL say that the plan changed after the gate was requested, or after 
 
 #### Scenario: Plan written after the question
 - **WHEN** the plan is written after the gate was requested and the gate is opened
-- **THEN** the view says that the plan changed after the question and shows the new plan
+- **THEN** the view says that the plan changed after the question and shows the new plan, also when the gate was withdrawn meanwhile
 
 #### Scenario: Approved with edits
 - **WHEN** a gate was approved with edits and is opened again

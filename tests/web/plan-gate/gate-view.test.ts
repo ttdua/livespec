@@ -83,11 +83,19 @@ describe("plan gate that moved on", () => {
     expect(view.changedSince).toBe("answered");
   });
 
-  test("a withdrawn gate whose plan is written again says nothing about an answer", () => {
+  test("Plan written after the question: also when the gate was withdrawn", () => {
     const state = { stage: "withdrawn" as const, at: answeredAt, reason: "plan left" };
     const later = new Date(answeredAt.getTime() + 1);
 
-    const view = planGateView(sources({ state, revisedAt: later }), at);
+    const view = planGateView(sources({ state, status: "changed", revisedAt: later }), at);
+
+    expect([view.changedSince, view.closed]).toEqual(["asked", true]);
+  });
+
+  test("a withdrawn gate whose plan is unchanged says nothing", () => {
+    const state = { stage: "withdrawn" as const, at: answeredAt, reason: "plan left" };
+
+    const view = planGateView(sources({ state }), at);
 
     expect([view.changedSince, view.closed]).toEqual([null, true]);
   });

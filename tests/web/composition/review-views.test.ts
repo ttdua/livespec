@@ -278,6 +278,18 @@ describe("Plan gate view through the composition", () => {
     });
   });
 
+  test("Plan written after the question: also when the gate was withdrawn", async () => {
+    const { w, requestId } = await plannedGate();
+    const gate = w.app.resolve(PlanGateToken);
+    await answerOf(w, "write_plan", { units: [unitArg("only", w.requirementId)] });
+    await answerOf(w, "return_to_phase", { phase: "define", reason: "The cap is wrong" });
+
+    const view = await gate.view(requestId);
+
+    expect([view?.changedSince, view?.closed]).toEqual(["asked", true]);
+    expect(view?.units.map((u) => u.name)).toEqual(["only"]);
+  });
+
   test("Base run ends while the gate is open", async () => {
     const held = new HeldVerify();
     const w = await plans.planning({ verify: held });

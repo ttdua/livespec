@@ -102,7 +102,7 @@ A move that used a `continue` records the id of that request, also when the call
 ### D14. The view
 `features/plan-gate` follows `features/define-gate`: `getPlanGate(id)` is one query that reads the plan between two reads of the content version. The view reports the changed edits as `proposal`, and for Request changes as comments on `unit/<unit id>`. A failing check blocks the approval and is listed with its reason. The states of the base runs are part of the dialog's live version, not of the content version: a run that ends offers a Reload and makes no answer stale. The view builds that part of its version from the very plan it shows. A run that ends while the view reads therefore gives it an older version, and it reads again. Edits for units that are gone are dropped.
 
-A closed gate shows the newest plan, and says so when `revisedAt` is later than the answer.
+A closed gate shows the newest plan. An answered one says so when `revisedAt` is later than the answer, a withdrawn one when the plan is no longer the one it cites.
 
 ## Risks / Trade-offs
 
