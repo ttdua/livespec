@@ -55,6 +55,7 @@ const WAKING: readonly EventType[] = [
   "shaping.step-recorded",
   "change.step-recorded",
   "doc.delta-changed",
+  "verify.started",
   "verify.finished",
 ];
 

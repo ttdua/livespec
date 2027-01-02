@@ -64,6 +64,14 @@ describe("plan gate service", () => {
     expect(s.reads()).toBe(1);
   });
 
+  test("Change without a delta", async () => {
+    const s = service(0);
+
+    const view = await s.gate.view(idOf("request", "rq-1"));
+
+    expect(view?.hasDelta).toBe(false);
+  });
+
   test("Request of another kind", async () => {
     const gate = createPlanGate({
       requests: { get: async () => ({ ok: true, value: requestView() }) },

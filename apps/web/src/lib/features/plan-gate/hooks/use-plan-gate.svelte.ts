@@ -31,6 +31,7 @@ class PlanGateState implements PlanGate {
   readonly #draft: () => RequestViewProps["draft"];
   readonly #review: ReviewContent<PlanGateView>;
   readonly edits: ClassificationEdits;
+  readonly levels: PlanGate["levels"] = $derived(unitLevels(this.content?.units ?? []));
 
   constructor({ request, draft, sending, shown }: PlanGateInput) {
     this.#draft = draft;
@@ -53,10 +54,6 @@ class PlanGateState implements PlanGate {
 
   get failed(): boolean {
     return this.#review.failed;
-  }
-
-  get levels(): PlanGate["levels"] {
-    return unitLevels(this.content?.units ?? []);
   }
 
   #additions({ closed, units, blocked }: PlanGateView): ContentAdditions {

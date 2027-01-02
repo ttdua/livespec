@@ -27,6 +27,16 @@ describe("order of the units", () => {
     expect(unitLevels([shownUnit("api"), shownUnit("form")])).toEqual([]);
   });
 
+  test("Order follows the dependencies: 30 units that each depend on all before", () => {
+    const names = Array.from({ length: 30 }, (_, i) => `u${i}`);
+
+    const levels = unitLevels(
+      names.map((name, i) => shownUnit(name, { after: names.slice(0, i) })),
+    );
+
+    expect(namesOf(levels)).toEqual(names.map((name) => [name]));
+  });
+
   test("a cycle and a unit that is gone end the path", () => {
     const units = [shownUnit("a", { after: ["b", "gone"] }), shownUnit("b", { after: ["a"] })];
 

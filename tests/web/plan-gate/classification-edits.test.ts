@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   editOf,
+  proposerOf,
   reportOf,
   withEdit,
 } from "../../../apps/web/src/lib/features/plan-gate/domain/classification-edits.ts";
@@ -35,6 +36,44 @@ describe("classification edits", () => {
       approval: { proposal: "" },
       changesComments: [],
     });
+  });
+
+  test("Edit and approve: a rewritten plan keeps only what the user changed", () => {
+    const edits = withEdit(units, undefined, form, { difficulty: "high" });
+    const rewritten = shownUnit("form", {
+      tags: ["frontend", "data"],
+      inferred: ["frontend", "data"],
+      buildMode: "inline",
+    });
+
+    const { approval, changesComments } = reportOf([api, rewritten], edits, undefined);
+
+    expect(edits).toEqual([{ unit: form.id, difficulty: "high" }]);
+    expect(JSON.parse(approval?.proposal ?? "null")).toEqual([
+      stored({ tags: ["frontend", "data"], buildMode: "inline" }),
+    ]);
+    expect(changesComments?.map(({ text }) => text)).toEqual(["Difficulty: high"]);
+  });
+
+  test("Edit and approve: an edited build mode is proposed by the user", () => {
+    const kept = editOf([{ unit: form.id, difficulty: "high" }], form);
+
+    expect(proposerOf(form, kept)).toBe("main-agent");
+    expect(proposerOf(form, { ...kept, buildMode: "inline" })).toBe("user");
+  });
+
+  test("a field set back to the stored value is no edit", () => {
+    const both = withEdit(units, undefined, form, { difficulty: "high", buildMode: "inline" });
+
+    const back = withEdit(units, both, form, { buildMode: "subagent" });
+
+    expect(back).toEqual([{ unit: form.id, difficulty: "high" }]);
+  });
+
+  test("the draft holds no inferred tag", () => {
+    const edits = withEdit(units, undefined, form, { tags: ["frontend", "data"] });
+
+    expect(edits).toEqual([{ unit: form.id, tags: ["data"] }]);
   });
 
   test("Edited unit is gone", () => {

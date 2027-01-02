@@ -104,6 +104,7 @@ describe("request version", () => {
       "request.revised",
       "request.changes-requested",
       "request.withdrawn",
+      "verify.started",
       "verify.finished",
       "doc.version-created",
       "doc.delta-changed",

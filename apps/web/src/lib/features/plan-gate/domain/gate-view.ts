@@ -27,7 +27,10 @@ function closedAt({ state }: PlanSources["request"]): Date | undefined {
 function changedSince({ request, units, planId }: PlanSources): PlanGateView["changedSince"] {
   const closed = closedAt(request);
   if (closed !== undefined) {
-    return units.plan !== undefined && units.plan.revisedAt > closed ? "answered" : null;
+    const answered = request.state.stage === "answered";
+    return answered && units.plan !== undefined && units.plan.revisedAt > closed
+      ? "answered"
+      : null;
   }
   const moved = request.evidence.some(
     ({ reference, status }) => status !== "current" && reference.id === planId,

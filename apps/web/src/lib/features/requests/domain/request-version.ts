@@ -10,6 +10,7 @@ const DIALOG_EVENT_NAMES: ReadonlySet<EventType> = new Set([
   "units.changed",
   "reviews.changed",
   "forge-item.changed",
+  "verify.started",
   "verify.finished",
 ]);
 
