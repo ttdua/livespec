@@ -85,7 +85,7 @@ All in `tests/journeys/review-plan-gate.journey.ts`.
 | Editing the classification | Edits survive closing |
 | Editing the classification | Edits with Request changes |
 
-**Scenarios of the view without a journey.** `plan.md` assigned them to other tests; `AGENTS.md` and the proposal ask for a journey per user scenario.
+**Scenarios of the view without a journey.** `plan.md` assigned them to other tests; `AGENTS.md` and the proposal ask for a journey per user scenario. The owner decided on 2027-01-02 to keep the seven journeys of the plan.
 
 | Scenarios | Test |
 |---|---|
