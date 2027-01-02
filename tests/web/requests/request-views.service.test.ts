@@ -23,7 +23,11 @@ let views: ReturnType<typeof createRequestViews>;
 
 beforeEach(async () => {
   h = await setupRequests();
-  views = createRequestViews({ requests: h.service, answers: createUserAnswers(h.deps) });
+  views = createRequestViews({
+    progressOf: async () => "",
+    requests: h.service,
+    answers: createUserAnswers(h.deps),
+  });
 });
 afterEach(async () => {
   await h.dispose();
@@ -197,6 +201,7 @@ describe("answering", () => {
     const id = await open(question());
     const data = await formData(id, "option:a");
     const unreadable = createRequestViews({
+      progressOf: async () => "",
       requests: { get: () => Promise.reject(new Error("read after the commit")) },
       answers: createUserAnswers(h.deps),
     });
@@ -229,6 +234,7 @@ describe("what a view adds", () => {
     const answers = createUserAnswers(h.deps);
     const calls: unknown[] = [];
     const service = createRequestViews({
+      progressOf: async () => "",
       requests: h.service,
       answers: {
         ...answers,

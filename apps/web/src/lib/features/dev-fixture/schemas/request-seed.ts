@@ -13,6 +13,7 @@ export const REQUEST_SCENARIOS = [
   "small",
   "large",
   "plan-gate",
+  "ship-gate",
   "define-gate",
   "define-gate-large",
   "define-gate-round-2",

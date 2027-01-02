@@ -203,15 +203,32 @@ async function seedGate(ctx: Ctx, writeDrafts: WriteDrafts = smallDrafts): Promi
   });
 }
 
-/** A gate of a kind without a view of its own. */
-async function seedPlanGate(ctx: Ctx): Promise<RequestId> {
-  return openRequest(ctx, "plan-gate", {
-    ask: "Approve the plan of the per-IP cap?",
-    whyNow: "The build starts from it",
+/** A gate that cites the requirement only. */
+async function seedCitingGate(
+  ctx: Ctx,
+  kind: "plan-gate" | "ship-gate",
+  { ask, whyNow }: Pick<Content, "ask" | "whyNow">,
+): Promise<RequestId> {
+  return openRequest(ctx, kind, {
+    ask,
+    whyNow,
     evidence: [await citedReference(ctx)],
     ifNotAnswered: { blocking: true, onLater: "The change waits" },
   });
 }
+
+const seedPlanGate: Seed = (ctx) =>
+  seedCitingGate(ctx, "plan-gate", {
+    ask: "Approve the plan of the per-IP cap?",
+    whyNow: "The build starts from it",
+  });
+
+/** A gate of a kind without a view of its own. */
+const seedShipGate: Seed = (ctx) =>
+  seedCitingGate(ctx, "ship-gate", {
+    ask: "Ship the per-IP cap?",
+    whyNow: "The build is done",
+  });
 
 type GateComments = (ctx: Ctx) => Promise<InlineComment[]>;
 
@@ -297,7 +314,7 @@ async function seedLarge(ctx: Ctx): Promise<RequestId> {
 
 type ChangeScenario = Exclude<RequestScenario, ShapingScenario>;
 
-const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build"; seed: Seed }> = {
+const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build" | "ship"; seed: Seed }> = {
   question: { phase: "build", seed: (ctx) => seedQuestion(ctx) },
   "not-blocking": { phase: "build", seed: (ctx) => seedQuestion(ctx, false) },
   "needs-notes": { phase: "build", seed: seedNeedsNotes },
@@ -312,6 +329,7 @@ const SEEDS: Record<ChangeScenario, { phase: "define" | "plan" | "build"; seed: 
   small: { phase: "build", seed: seedSmall },
   large: { phase: "build", seed: seedLarge },
   "plan-gate": { phase: "plan", seed: seedPlanGate },
+  "ship-gate": { phase: "ship", seed: seedShipGate },
 };
 
 /** The specs of `seedSpecs` with every delta applied, so the cited requirement is not locked. */
