@@ -233,10 +233,8 @@ describe("the plan approval of the app", () => {
 
     expect(result.ok ? "ok" : result.error).toMatchObject({
       code: "gate-conditions-unmet",
-      details: { code: "plan-not-ready" },
+      details: { code: "plan-not-ready", details: { issues: [{ code: "green-on-base" }] } },
     });
-    const nested = result.ok ? undefined : (result.error.details?.details as { issues?: unknown });
-    expect(nested?.issues).toEqual([expect.objectContaining({ code: "green-on-base" })]);
     expect((await viewOf(w, gate.id)).state).toEqual({ stage: "open", awaitingRevision: false });
   });
 

@@ -5,7 +5,6 @@ import { sqliteRepository as sqlitePacksRepository } from "@livespec/packs";
 import { verifyRunsInUnit } from "@livespec/repo-git";
 import type { PlanApprovals } from "@livespec/requests";
 import {
-  baseRunsOf,
   preparePlanApprovalInUnit,
   sqliteUnitRepositories,
   type PlanApprovalReads,
@@ -42,16 +41,8 @@ function readsIn(deps: PlanApprovalsDeps, unit: AppUnit): PlanApprovalReads {
     change: (id) => facts.get(id),
     spec: (id) => docs.of(id),
     limits: (id) => limits.of(id),
-    runs: (changeId, units) =>
-      baseRunsOf(
-        {
-          verify: {
-            list: async (id) =>
-              verifyListingsOf(await verifyRunsInUnit(unit, id), units, deps.knownSecrets()),
-          },
-        },
-        changeId,
-      ),
+    runs: async (id, units) =>
+      verifyListingsOf(await verifyRunsInUnit(unit, id), units, deps.knownSecrets()),
   };
 }
 

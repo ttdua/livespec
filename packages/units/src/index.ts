@@ -1,7 +1,6 @@
 export type * from "./domain/unit.ts";
 export type { PlanReason } from "./domain/review.ts";
 export type { BaseRunStart } from "./domain/base-report.ts";
-export type { BaseRunFact } from "./domain/facts.ts";
 export { BASE_RUNS_EFFECT } from "./server/base-reports.ts";
 export type { PlanGatePreparation } from "./server/plan-gate.ts";
 export type { PlanWrite } from "./server/plan-commands.ts";
@@ -19,7 +18,6 @@ export { parseAmendmentRequest } from "./validate/validate-amendment.ts";
 export type { AmendmentContext } from "./server/amendments.ts";
 export { unitItemSource } from "./server/item-source.ts";
 export { planRevisionInUnit } from "./server/in-unit.ts";
-export { baseRunsOf } from "./server/base-runs.ts";
 export type { ExitQuery } from "./server/reads.ts";
 export { sha256Digest } from "./server/digest.ts";
 export type { UnitsServiceDeps } from "./server/deps.ts";
