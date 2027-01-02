@@ -1,11 +1,12 @@
 import type { ToolExecutionResult, ToolRegistration } from "@earendil-works/pi-durable";
 import { idOf, type ProjectId } from "@livespec/contracts";
-import type {
-  ListedTool,
-  SessionBinding,
-  ToolCallResult,
-  ToolCalls,
-  ToolRegistry,
+import {
+  failureText,
+  type ListedTool,
+  type SessionBinding,
+  type ToolCallResult,
+  type ToolCalls,
+  type ToolRegistry,
 } from "@livespec/mcp";
 import { ProjectDoc, taskScope } from "./project-doc.ts";
 
@@ -40,7 +41,7 @@ export function toToolResult(result: ToolCallResult): ToolExecutionResult {
     );
     return text(`invalid: ${issues.join("; ")}`, true);
   }
-  if (result.outcome === "failed") return text(`failed: ${result.code}: ${result.message}`, true);
+  if (result.outcome === "failed") return text(failureText(result), true);
   return text(`${result.outcome}: ${result.message}`, true);
 }
 
