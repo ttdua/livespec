@@ -69,8 +69,8 @@ Blocked by: 7
 
 Blocked by: 8, 9
 
-- [ ] 10.1 Seeds and drives for Plan gates and a request that cites a session
-- [ ] 10.2 Technical checks for live changes, edits, blocked approvals, request counts and the `Session` button
+- [x] 10.1 Seeds and drives for Plan gates and a request that cites a session
+- [x] 10.2 Technical checks for live changes, edits, blocked approvals, request counts and the `Session` button
 
 ## 11. Journeys, documents and the full gate
 
