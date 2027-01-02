@@ -87,17 +87,19 @@ describe("plan gate service", () => {
   });
 });
 
-test("Base run ends while the gate is open: the runs are read before the issues", async () => {
-  const calls: string[] = [];
+test("Base run ends while the gate is open: one that ends after the units were read", async () => {
+  const request = requestView({ kind: "plan-gate" });
+  const running: UnitsView = {
+    ...viewOfUnits(),
+    units: [storedUnit("api", { baseRun: { state: "running", runId: idOf("verify-run", "v1") } })],
+  };
+  let stored = running;
   const gate = createPlanGate({
-    requests: { get: async () => ({ ok: true, value: requestView({ kind: "plan-gate" }) }) },
+    requests: { get: async () => ({ ok: true, value: request }) },
     units: {
-      listUnits: async () => {
-        calls.push("listUnits");
-        return viewOfUnits("api");
-      },
+      listUnits: async () => stored,
       exitIssues: async () => {
-        calls.push("exitIssues");
+        stored = viewOfUnits("api");
         return [];
       },
       planReview: async () => [],
@@ -114,7 +116,9 @@ test("Base run ends while the gate is open: the runs are read before the issues"
     planId: () => "unit-plan",
   });
 
-  await gate.view(idOf("request", "rq-1"));
+  const view = await gate.view(idOf("request", "rq-1"));
 
-  expect(calls).toEqual(["listUnits", "exitIssues"]);
+  const item = requestVersion(request, digestOf, runProgress(stored));
+  expect(view?.units[0]?.run.state).toBe("running");
+  expect(view?.version).not.toBe(itemVersion(item));
 });

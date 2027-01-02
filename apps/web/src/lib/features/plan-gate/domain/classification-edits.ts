@@ -72,10 +72,8 @@ export function reportOf(
   const proposal = edits.length === 0 ? "" : JSON.stringify(edits.map(({ edit }) => edit));
   return {
     approval: blocked === undefined ? { proposal } : { blocked },
-    changesComments: edits.map(({ unit, lines }) => ({
-      target: unit.target,
-      label: unit.name,
-      text: lines.join("\n"),
-    })),
+    changesComments: edits.flatMap(({ unit, lines }) =>
+      lines.map((text) => ({ target: unit.target, label: unit.name, text })),
+    ),
   };
 }

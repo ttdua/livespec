@@ -2,6 +2,7 @@ import { chatKind } from "#lib/features/chat/kinds.ts";
 import "#lib/features/chat/actions.ts";
 import { defineGateViews } from "#lib/features/define-gate/index.ts";
 import { registerDialogKinds } from "#lib/features/dialogs/index.ts";
+import { planGateViews } from "#lib/features/plan-gate/index.ts";
 import {
   registerRequestViews,
   requestKind,
@@ -24,5 +25,10 @@ export async function registerAppDialogKinds(): Promise<void> {
     ...timelineKinds,
     ...devExtensions.dialogKinds,
   ]);
-  registerRequestViews([...requestKindViews, ...defineGateViews, ...shapingReviewViews]);
+  registerRequestViews([
+    ...requestKindViews,
+    ...defineGateViews,
+    ...planGateViews,
+    ...shapingReviewViews,
+  ]);
 }

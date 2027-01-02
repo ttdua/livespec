@@ -246,7 +246,19 @@ describe("seedRequest", () => {
     });
   });
 
-  test("plan-gate: a change in plan citing the requirement, of a kind without a view", async () => {
+  test("ship-gate: a change in ship citing the requirement, of a kind without a view", async () => {
+    const seeded = await seed("ship-gate");
+    const view = await viewOf(seeded);
+    expect(view).toMatchObject({
+      kind: "ship-gate",
+      subject: { kind: "change", changeId: seeded.ids["per-ip-cap"] },
+      origin: { phaseId: "ship", phaseKind: "ship" },
+    });
+    expect(statusesOf(view)).toEqual(["requirement:current"]);
+    expect(view.content.options.map((o) => o.id)).toContain("approve");
+  });
+
+  test("plan-gate: a change in plan citing the requirement", async () => {
     const seeded = await seed("plan-gate");
     const view = await viewOf(seeded);
     expect(view).toMatchObject({

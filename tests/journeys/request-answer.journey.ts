@@ -167,7 +167,7 @@ test("Request changes in the dialog / Request changes on a gate", async ({ agent
 });
 
 test("Main view per request kind / Kind without a view", async ({ agent, screen }) => {
-  await open(screen, "plan-gate");
+  await open(screen, "ship-gate");
   await expect(topDialog(screen)).toContainText(
     "This request has no view of its own yet. Check the evidence before you answer.",
   );

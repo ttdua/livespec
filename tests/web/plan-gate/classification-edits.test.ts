@@ -72,6 +72,15 @@ describe("classification edits", () => {
     ]);
   });
 
+  test("Edits with Request changes: one comment for each changed field", () => {
+    const { changesComments } = reportOf(units, [stored({ buildMode: "inline" })], undefined);
+
+    expect(changesComments?.map(({ text }) => text)).toEqual([
+      "Difficulty: high",
+      "Build mode: inline",
+    ]);
+  });
+
   test("Plan changed for the worse: an issue blocks the approval, not the comments", () => {
     const report = reportOf(units, [stored()], "Fix it first.");
 
