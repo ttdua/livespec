@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2027-01-02T06:35:34.862Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Details of form\"",
+        "target": {
+          "name": "Details of form"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/review-plan-gate.journey.ts::Plan%20gate%20view%20%2F%20Plan%20is%20read%20in%20the%20gate",
+      "targetId": "journeys",
+      "instructionDigest": "bd28e31a3107fe1a7269b82fdb4effa58aa8659e76a43d85ca90ae75ec60974e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Details of form disclosure; its expanded details now show the file web/Form.svelte, the verification command, coverage information, and base-run output.",
+    "startPath": "/?d=request:01a2d51c-3ee5-72ba-98aa-f1e810eea85b",
+    "endPath": "/?d=request:01a2d51c-3ee5-72ba-98aa-f1e810eea85b",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Files"
+      },
+      {
+        "role": "listitem",
+        "name": "web/Form.svelte"
+      },
+      {
+        "role": "heading",
+        "name": "Verify"
+      },
+      {
+        "text": "bun test src/limits/form.test.ts"
+      },
+      {
+        "role": "heading",
+        "name": "Covers"
+      },
+      {
+        "text": "Client address"
+      },
+      {
+        "role": "listitem",
+        "name": "Header missing"
+      },
+      {
+        "role": "heading",
+        "name": "Output of the base run"
+      }
+    ],
+    "endWaitMs": 13544,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
