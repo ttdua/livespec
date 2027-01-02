@@ -79,4 +79,4 @@ Blocked by: 10
 - [x] 11.1 One replayed journey per user scenario, with recordings and the scenario and journey matrix
 - [x] 11.2 Design documents
 - [x] 11.3 Run with a real agent from an approved spec to `build`
-- [ ] 11.4 Full gate and the check of every case of #457
+- [x] 11.4 Full gate and the check of every case of #457
