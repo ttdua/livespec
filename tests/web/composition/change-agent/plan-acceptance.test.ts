@@ -167,15 +167,16 @@ describe("From an approved spec to build in the app", () => {
       `${ENDED}\n- form: could not run (cancelled)`,
     ]);
     const agent = await agentOf(after, current);
-    expect((await agent.answerOf("request_gate", GATE)).text).toContain(
-      '"code":"base-run-pending"',
-    );
+    const refused = (await agent.answerOf("request_gate", GATE)).text;
+    expect(refused).toContain('"code":"base-run-pending"');
+    expect(refused).toContain('"messageFollows":true');
     await verify.endNext();
-    await until(
-      async () => (await unitsOf(after)).every((unit) => unit.baseRun.state === "finished"),
-      "base runs finished",
-    );
+    await until(async () => (await reportsTo(after, current)).length > 1, "the second message");
     await settled(after, w.changeId, current);
+    expect((await reportsTo(after, current)).map((input) => input.text)).toEqual([
+      `${ENDED}\n- form: could not run (cancelled)`,
+      `${ENDED}\n- form: red`,
+    ]);
     expect((await agent.ok("request_gate", GATE)).round).toBe(1);
     expect(await openPlanGatesOf({ ...w, ...after })).toHaveLength(1);
   });
